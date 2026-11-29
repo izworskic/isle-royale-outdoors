@@ -2293,6 +2293,16 @@
     return officialPortages.promise;
   }
 
+  function validateMileagePairs(pairs){
+    const keys=new Set(),names=new Set();
+        for(const pair of pairs){
+          if(typeof pair?.from!=='string'||typeof pair?.to!=='string'||!pair.from.trim()||!pair.to.trim()||pair.from===pair.to||typeof pair.miles!=='number'||!Number.isFinite(pair.miles)||pair.miles<=0||pair.miles>100||(pair.miles_reverse!=null&&(typeof pair.miles_reverse!=='number'||!Number.isFinite(pair.miles_reverse)||pair.miles_reverse<=0||pair.miles_reverse>100)))throw Error('Invalid NPS trail mileage record');
+          const key=[pair.from,pair.to].sort().join('|');if(keys.has(key))throw Error('Duplicate NPS trail mileage pair');keys.add(key);names.add(pair.from);names.add(pair.to);
+        }
+        if(pairs.length!==210||keys.size!==210||names.size!==21)throw new Error('NPS trail mileage completeness validation failed');
+    return true;
+  }
+
   async function loadTrailMileage() {
     if(trailMileage.state==='ready')return trailMileage;
     if(trailMileage.promise)return trailMileage.promise;
@@ -2306,12 +2316,7 @@
         // Completeness check mirrors loadOfficialPortages(): 21 trail-connected campgrounds means
         // exactly 21*20/2 = 210 unique pairs. Catches a truncated or malformed fetch before it
         // silently renders a partial "nearest campgrounds" list as if it were complete.
-        const keys=new Set(),names=new Set();
-        for(const pair of pairs){
-          if(typeof pair?.from!=='string'||typeof pair?.to!=='string'||!pair.from.trim()||!pair.to.trim()||pair.from===pair.to||typeof pair.miles!=='number'||!Number.isFinite(pair.miles)||pair.miles<=0||pair.miles>100||(pair.miles_reverse!=null&&(typeof pair.miles_reverse!=='number'||!Number.isFinite(pair.miles_reverse)||pair.miles_reverse<=0||pair.miles_reverse>100)))throw Error('Invalid NPS trail mileage record');
-          const key=[pair.from,pair.to].sort().join('|');if(keys.has(key))throw Error('Duplicate NPS trail mileage pair');keys.add(key);names.add(pair.from);names.add(pair.to);
-        }
-        if(pairs.length!==210||keys.size!==210||names.size!==21)throw new Error('NPS trail mileage completeness validation failed');
+        validateMileagePairs(pairs);
         // Keyed by placeAliases() normalized alias, same as operational.campgroundByName -- the PDF's
         // own names ("Chickenbone E") don't always match the ArcGIS point layer's naming convention
         // exactly, so exact-string lookup would silently miss real matches.
