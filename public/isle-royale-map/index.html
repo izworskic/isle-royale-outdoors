@@ -195,6 +195,7 @@ button{cursor:pointer}
 .footer{padding:22px clamp(16px,4vw,54px);border-top:1px solid var(--line);background:#eae6db;color:#4d5954;font-size:12px}
 .footer a{margin-left:8px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#park-season{position:relative;z-index:1;margin:0;padding:10px 14px;background:#fff5e6;color:#653c1d;border-bottom:1px solid #dec9a9;font-size:13px;line-height:1.35;overflow-wrap:anywhere}#park-season a{color:inherit;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -211,6 +212,7 @@ button{cursor:pointer}
 <main>
 <section class="shell" aria-label="Interactive Isle Royale map and controls">
   <div class="map-wrap">
+    <div id="park-season" class="ops-summary" role="status">NPS annual island closure: November 1 through April 15. Verify current restrictions before visiting.</div>
     <div id="isle-map" aria-label="Interactive map of Isle Royale National Park"></div>
     <div class="map-toolbar">
       <button id="fit-island" type="button">Fit island</button>
@@ -273,7 +275,7 @@ button{cursor:pointer}
 
       <details class="map-shelf">
         <summary>Current NPS park state</summary>
-        <div id="park-season" class="ops-summary" role="status">NPS annual island closure: November 1 through April 15. Verify current restrictions before visiting.</div><div id="park-live-status" class="ops-summary" role="status" aria-live="polite">
+        <div id="park-live-status" class="ops-summary" role="status" aria-live="polite">
           <div class="ops-ok">Checking current NPS conditions and boat-in campground data…</div>
         </div>
         <p id="source-status" class="small">Loading current NPS map data…</p>
