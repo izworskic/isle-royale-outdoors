@@ -26,7 +26,7 @@
   "@context":"https://schema.org",
   "@graph":[
     {"@type":"Person","@id":"https://chrisizworski.com/#person","name":"Chris Izworski","url":"https://chrisizworski.com/"},
-    {"@type":"WebApplication","@id":"https://chrisizworski.com/isle-royale-map/#app","name":"Isle Royale Map Guide","url":"https://chrisizworski.com/isle-royale-map/","dateModified":"2026-09-08","applicationCategory":"TravelApplication","operatingSystem":"Any","isAccessibleForFree":true,"author":{"@id":"https://chrisizworski.com/#person"},"publisher":{"@id":"https://chrisizworski.com/#person"},"description":"Interactive Isle Royale planning map combining source-backed visitor geography — trails, portages, campgrounds, docks, lighthouses and shipwrecks — with a catalog for boating, maritime history, geology, vegetation and historical maps."},
+    {"@type":"WebApplication","@id":"https://chrisizworski.com/isle-royale-map/#app","name":"Isle Royale Map Guide","url":"https://chrisizworski.com/isle-royale-map/","dateModified":"2026-11-29","applicationCategory":"TravelApplication","operatingSystem":"Any","isAccessibleForFree":true,"author":{"@id":"https://chrisizworski.com/#person"},"publisher":{"@id":"https://chrisizworski.com/#person"},"description":"Interactive Isle Royale planning map combining source-backed visitor geography — trails, portages, campgrounds, docks, lighthouses and shipwrecks — with a catalog for boating, maritime history, geology, vegetation and historical maps."},
     {"@type":"Dataset","name":"Isle Royale map source catalog","url":"https://chrisizworski.com/isle-royale-map/catalog.json","dateModified":"2026-09-08","creator":{"@id":"https://chrisizworski.com/#person"},"isBasedOn":["https://www.nps.gov/isro/planyourvisit/mapsbrochures.htm","https://www.arcgis.com/home/item.html?id=75e3ceba038a45f7b4d5a9d7c6a46ccf","https://catalog.data.gov/dataset/geospatial-data-for-the-vegetation-mapping-inventory-project-of-isle-royale-national-park","https://catalog.data.gov/dataset/digital-geologic-gis-map-of-isle-royale-national-park-and-vicinity-michigan-nps-grd-g-1996"],"description":"A provenance-aware catalog of visitor, boating, science, history and reference map sources for Isle Royale National Park."}
   ]
 }
@@ -203,7 +203,7 @@ button{cursor:pointer}
     <div>
       <div class="crumb"><a href="/">Chris Izworski</a> / Michigan field tools / Isle Royale</div>
       <h1>Isle Royale Map Guide</h1>
-      <p>Every official NPS portage, campground, dock, ferry route and trail on one map. Tap any feature for sourced detail, and switch between map, satellite, USGS topo and NOAA nautical charts.</p>
+      <p>Official NPS portage facts and available visitor-map trails, camps, docks and ferry-route geometry on one map. Tap any feature for sourced detail, and switch between map, satellite, USGS topo and NOAA nautical charts.</p>
     </div>
     <div class="mast-note"><strong>Planning only.</strong><br>Verify current NPS maps, alerts and marine guidance.</div>
   </div>
@@ -273,7 +273,7 @@ button{cursor:pointer}
 
       <details class="map-shelf">
         <summary>Current NPS park state</summary>
-        <div id="park-live-status" class="ops-summary" role="status" aria-live="polite">
+        <div id="park-season" class="ops-summary" role="status">NPS annual island closure: November 1 through April 15. Verify current restrictions before visiting.</div><div id="park-live-status" class="ops-summary" role="status" aria-live="polite">
           <div class="ops-ok">Checking current NPS conditions and boat-in campground data…</div>
         </div>
         <p id="source-status" class="small">Loading current NPS map data…</p>
@@ -307,9 +307,9 @@ button{cursor:pointer}
   <h2>Isle Royale, answered plainly.</h2>
   <div class="guide-grid">
     <article class="guide-card"><h3>Is Isle Royale open year-round?</h3><p>No. It's the only U.S. national park that closes completely for the season, open April 16 through October 31 and closed November 1 through April 15 because of dangerous Lake Superior winter conditions. Ferries and seaplanes run mid-May through September, inside that window; outside it there's no scheduled way to reach the island at all.</p></article>
-    <article class="guide-card"><h3>Can you camp anywhere on Isle Royale?</h3><p>No. Camping is permit-only and limited to designated campgrounds, cross-country sites, docks, or anchor points, regardless of group size. Permits are free for parties of six or fewer and issued on arrival at Rock Harbor, Windigo, or aboard the Ranger III; sites are first-come, first-served, so a permit doesn't reserve a specific one. Fires are allowed only in designated metal rings or grills.</p></article>
-    <article class="guide-card"><h3>How do you get to Isle Royale?</h3><p>By ferry or seaplane only; there's no bridge or road access. Ferries and seaplanes depart from Houghton and Copper Harbor, Michigan, and Grand Portage, Minnesota, landing at Rock Harbor on the island's east end or Windigo on the west end. Crossings range from about 40 minutes by seaplane to roughly 6 hours by the Ranger III ferry.</p></article>
-    <article class="guide-card"><h3>What's the difference between Rock Harbor and Windigo?</h3><p>They're the island's two entry points, on opposite ends. Rock Harbor sits on the east end, reached from Houghton or Copper Harbor, Michigan. Windigo sits on the west end, reached from Grand Portage, Minnesota. Trails, campgrounds, and portages connect to one side or the other, so which one you arrive at shapes which routes are realistic for your trip.</p></article>
+    <article class="guide-card"><h3>Can you camp anywhere on Isle Royale?</h3><p>No. Camping is permit-only and limited to designated campgrounds, cross-country sites, docks, or anchor points, regardless of group size. Permits are free for parties of six or fewer and issued on arrival at Rock Harbor, Windigo, or aboard the Ranger III; small-party campsites are generally first-come, first-served, not reserved by the permit. Groups of seven or more require advance reservations; private boaters need advance permitting. Verify <a href="https://www.nps.gov/isro/planyourvisit/permitsandreservations.htm">NPS permit rules</a> and <a href="https://www.nps.gov/isro/planyourvisit/greenstone-campground-table.htm">campground restrictions</a>. Fires are allowed only in designated metal rings or grills.</p></article>
+    <article class="guide-card"><h3>How do you get to Isle Royale?</h3><p>By ferry, seaplane or permitted private boat; vehicles stay on the mainland. Ranger III departs Houghton, Queen IV departs Copper Harbor, and Voyageur II and Sea Hunter III depart Grand Portage. Seaplanes depart Hubbell, Michigan (Houghton area), not Copper Harbor or Grand Portage. Check <a href="https://www.nps.gov/isro/planyourvisit/directions.htm">NPS transportation guidance</a> and the operator for the actual travel date. Crossings range from about 40 minutes by seaplane to roughly 6 hours by the Ranger III ferry.</p></article>
+    <article class="guide-card"><h3>What's the difference between Rock Harbor and Windigo?</h3><p>They're the island's two entry points, on opposite ends. Rock Harbor is the eastern entry, served by Michigan ferries and Voyageur II. Windigo is the western entry, served by Minnesota ferries. Hubbell seaplanes serve both ends; schedules are seasonal. Trails, campgrounds, and portages connect to one side or the other, so which one you arrive at shapes which routes are realistic for your trip.</p></article>
   </div>
 </section>
 </main>
@@ -322,6 +322,6 @@ button{cursor:pointer}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/leaflet-gesture-handling@1.2.2/dist/leaflet-gesture-handling.min.js" crossorigin="anonymous"></script>
-<script src="/assets/isle-royale-map.js?v=20260908-trail-mileage-faq"></script>
+<script src="/assets/isle-royale-map.js?v=20261129-evidence"></script>
 </body>
 </html>

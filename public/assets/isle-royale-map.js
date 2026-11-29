@@ -115,6 +115,24 @@
     detailClose: document.getElementById('feature-detail-close')
   };
 
+  // Park calendar is independent of the operational feed or map library.
+  const seasonalDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Detroit',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const seasonalMonth=Number(seasonalDate.find(p=>p.type==='month')?.value),seasonalDay=Number(seasonalDate.find(p=>p.type==='day')?.value);
+  const seasonClosed=seasonalMonth>=11||seasonalMonth<=3||(seasonalMonth===4&&seasonalDay<=15);
+  const seasonNode=document.getElementById('park-season');
+  if(seasonNode){
+    seasonNode.textContent=seasonClosed?'Island closed for the season (November 1 through April 15). Map features are planning references only.':'Inside the annual visitor season (April 16 through October 31); current access is not guaranteed.';
+    const link=document.createElement('a');link.href='https://www.nps.gov/isro/planyourvisit/hours.htm';link.textContent=' NPS operating dates';seasonNode.appendChild(link);
+  }
+  if(typeof L==='undefined'){
+    els.status.textContent='Map library unavailable. Official sources and seasonal access information remain below.';
+    els.count.textContent='Map features unavailable';els.sourceStatus.textContent='Visitor geometry not loaded.';
+    els.liveStatus.textContent='Current NPS conditions not checked here. Use the official conditions link.';
+    const link=document.createElement('a');link.href=CONFIG.currentConditionsUrl;link.textContent='Open current NPS conditions';els.liveStatus.appendChild(link);
+    document.querySelectorAll('#layer-filters input,#feature-search,#fit-island,#basemap-standard,#basemap-imagery,#basemap-topo,#overlay-nautical,#load-osm,#clear-selection').forEach(el=>el.disabled=true);
+    document.getElementById('map-peek')?.addEventListener('click',()=>document.getElementById('park-season')?.scrollIntoView());
+    return;
+  }
   const coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
   const vectorRenderer = L.canvas({padding:.5, tolerance:coarsePointer ? 14 : 9});
   // Touching down inside a normal, always-interactive Leaflet map captures the whole gesture for
@@ -980,6 +998,9 @@
       : (layerLabels[record.category] || record.category);
     wrap.appendChild(meta);
 
+    if(seasonClosed){
+      const closure=document.createElement('div');closure.className='popup-alert';closure.textContent='Island closed for the season. This feature is a planning reference, not current access.';wrap.appendChild(closure);
+    }
     if (record.liveAlert) {
       const alert = document.createElement('div');
       alert.className = 'popup-alert';
@@ -1183,6 +1204,7 @@
 
   function addGeoJSONFeature(feature, context={}) {
     if (!feature || !feature.geometry) return 0;
+    if(feature.geometry.type==='Point'){const c=feature.geometry.coordinates;if(!Array.isArray(c)||typeof c[0]!=='number'||typeof c[1]!=='number'||!Number.isFinite(c[0])||!Number.isFinite(c[1])||c[0]<-180||c[0]>180||c[1]<-90||c[1]>90)return 0;}
     const {name, provenance:nameProvenance} = resolvedFeatureName(feature, context.layerTitle);
     const category = context.category || classify(feature, context.layerTitle);
     const sourceLabel = cleanText(context.sourceLabel || 'Public map source');
@@ -1572,7 +1594,7 @@
     if (!els.liveStatus) return;
     els.liveStatus.replaceChildren();
 
-    const conditionsAvailable = Boolean(operational.sources.current_conditions?.available);
+    const conditionsAvailable = operational.sources.current_conditions?.available===true;
     const boaterAvailable = Boolean(operational.sources.boater_campgrounds?.available);
     const campgroundProfilesAvailable = Boolean(operational.sources.campground_profiles?.available);
     const shipwreckAvailable = Boolean(operational.sources.shipwreck_buoys?.available);
@@ -1580,7 +1602,9 @@
 
     const state = document.createElement('div');
     state.className = conditionsAvailable && alertCount === 0 ? 'ops-ok' : alertCount ? 'ops-alert' : 'ops-ok';
-    if (!operational.loaded) {
+    if (seasonClosed) {
+      state.className='ops-alert';state.textContent='Island closed for the season. Current NPS source '+(conditionsAvailable?'retrieved; check detailed notices.':'unavailable or not yet checked; annual closure still applies.');
+    } else if (!operational.loaded) {
       state.textContent = 'Checking current NPS conditions and boat-in campground data…';
     } else if (!conditionsAvailable) {
       state.className = 'ops-alert';
@@ -1620,6 +1644,7 @@
     data.textContent = boaterAvailable
       ? `${boaterCount} NPS boat-in campground records available for popup enrichment${fetched ? ` · checked ${fetched}` : ''}. Page data updated June 23, 2026.`
       : `Boat-in campground enrichment unavailable${fetched ? ` · checked ${fetched}` : ''}.`;
+    const upstream=operational.sources.current_conditions?.upstream_last_updated; if(upstream)data.textContent+=' NPS conditions page last updated: '+upstream+'.';
     if (campgroundProfilesAvailable) data.textContent += ` ${operational.campgroundByName.size} normalized NPS campground-name aliases loaded for campground capacity cards.`;
     if (shipwreckAvailable) data.textContent += ` ${wreckCount} NPS shipwreck/dive buoy record${wreckCount === 1 ? '' : 's'} available for the maritime layer.`;
     els.liveStatus.appendChild(data);
@@ -1663,7 +1688,7 @@
     for (const wreck of operational.shipwrecks || []) {
       const lat = Number(wreck.lat);
       const lon = Number(wreck.lon);
-      if (!wreck.name || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      if (!wreck.name || wreck.lat==null || wreck.lon==null || !Number.isFinite(lat) || !Number.isFinite(lon)||lat<47.5||lat>48.6||lon< -90||lon> -87.8) continue;
       if (hasMappedNamedFeature(wreck.name, 'maritime-history')) continue;
       added += addGeoJSONFeature({
         type:'Feature',
@@ -1693,6 +1718,7 @@
     renderOperationalStatus();
     try {
       const data = await fetchJSON(CONFIG.operationsEndpoint, 12000);
+      const fetched=Date.parse(data?.fetched_at||'');if(!Number.isFinite(fetched)||fetched>Date.now()+60000||Date.now()-fetched>40*60000)throw Error('Operational packet stale or undated');
       operational.boaterByName.clear();
       for (const campground of data.boater_campgrounds || []) {
         for (const alias of placeAliases(campground.name)) operational.boaterByName.set(alias, campground);
@@ -1701,10 +1727,11 @@
       for (const campground of data.campground_profiles || []) {
         for (const alias of placeAliases(campground.name)) operational.campgroundByName.set(alias, campground);
       }
-      operational.alerts = Array.isArray(data.current_alerts) ? data.current_alerts : [];
+      operational.alerts = data.sources?.current_conditions?.available===true&&Array.isArray(data.current_alerts)?data.current_alerts:[];
       operational.shipwrecks = Array.isArray(data.shipwrecks) ? data.shipwrecks : [];
       operational.fetchedAt = data.fetched_at || null;
       operational.sources = data.sources || {};
+      if(!Array.isArray(data.current_alerts))operational.sources.current_conditions={...operational.sources.current_conditions,available:false};
       operational.loaded = true;
       enrichExistingRecords();
       addPendingShipwrecks();
@@ -1713,9 +1740,10 @@
       operational.loaded = true;
       operational.sources = {};
       operational.campgroundByName.clear();
+      operational.boaterByName.clear();operational.fetchedAt=null;
       operational.alerts = [];
       operational.shipwrecks = [];
-      renderOperationalStatus();
+      enrichExistingRecords();renderOperationalStatus();
     }
   }
 
@@ -2239,7 +2267,7 @@
         const data=await res.json();
         const rows=Array.isArray(data?.portages)?data.portages:[];
         const total=rows.reduce((sum,row)=>sum+(Number(row.distance_miles)||0),0);
-        if(rows.length!==16||Math.abs(total-9.5)>.001)throw new Error('NPS 2026 portage completeness validation failed');
+        if(rows.length!==16||Math.abs(total-9.5)>.001||new Set(rows.map(r=>r.number)).size!==16||rows.some(r=>!Number.isInteger(r.number)||r.number<1||r.number>16||typeof r.distance_miles!=='number'||!Number.isFinite(r.distance_miles)||r.distance_miles<=0||!r.from||!r.to||r.from===r.to))throw new Error('NPS 2026 portage completeness validation failed');
         officialPortages.portages=rows;
         officialPortages.anchors=data.endpoint_anchors||{};
         officialPortages.source={
@@ -2265,6 +2293,16 @@
     return officialPortages.promise;
   }
 
+  function validateMileagePairs(pairs){
+    const keys=new Set(),names=new Set();
+        for(const pair of pairs){
+          if(typeof pair?.from!=='string'||typeof pair?.to!=='string'||!pair.from.trim()||!pair.to.trim()||pair.from===pair.to||typeof pair.miles!=='number'||!Number.isFinite(pair.miles)||pair.miles<=0||pair.miles>100||(pair.miles_reverse!=null&&(typeof pair.miles_reverse!=='number'||!Number.isFinite(pair.miles_reverse)||pair.miles_reverse<=0||pair.miles_reverse>100)))throw Error('Invalid NPS trail mileage record');
+          const key=[pair.from,pair.to].sort().join('|');if(keys.has(key))throw Error('Duplicate NPS trail mileage pair');keys.add(key);names.add(pair.from);names.add(pair.to);
+        }
+        if(pairs.length!==210||keys.size!==210||names.size!==21)throw new Error('NPS trail mileage completeness validation failed');
+    return true;
+  }
+
   async function loadTrailMileage() {
     if(trailMileage.state==='ready')return trailMileage;
     if(trailMileage.promise)return trailMileage.promise;
@@ -2278,7 +2316,7 @@
         // Completeness check mirrors loadOfficialPortages(): 21 trail-connected campgrounds means
         // exactly 21*20/2 = 210 unique pairs. Catches a truncated or malformed fetch before it
         // silently renders a partial "nearest campgrounds" list as if it were complete.
-        if(pairs.length!==210)throw new Error('NPS trail mileage completeness validation failed');
+        validateMileagePairs(pairs);
         // Keyed by placeAliases() normalized alias, same as operational.campgroundByName -- the PDF's
         // own names ("Chickenbone E") don't always match the ArcGIS point layer's naming convention
         // exactly, so exact-string lookup would silently miss real matches.
