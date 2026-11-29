@@ -585,7 +585,7 @@ test('trail mileage between campgrounds is real NPS data, not a link out', () =>
   assert.ok(dataset.source_url.includes('nps.gov'), 'must cite the real NPS source, not be invented');
   assert.match(js, /trailMileage:\s*'\/isle-royale-map\/data\/isle-royale-trail-mileage-2026\.json'/);
   assert.match(js, /async function loadTrailMileage/);
-  assert.match(js, /if\(pairs\.length!==210\)throw new Error\('NPS trail mileage completeness validation failed'\)/,
+  assert.match(js, /if\(pairs\.length!==210\|\|keys\.size!==210\|\|names\.size!==21\)throw new Error\('NPS trail mileage completeness validation failed'\)/,
     'a truncated or malformed fetch must not silently render a partial list as if complete');
   assert.match(js, /function findTrailMileageNeighbors/);
   // Uses the same normalized-alias matching as findCampgroundProfile, not exact string equality --
