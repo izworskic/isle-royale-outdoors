@@ -11,7 +11,7 @@ export function createAtlas(L,map,controls){
  let active=null,kind=null,generation=0,timer=null;
  function state(value,message){
   controls.state.dataset.state=value;controls.state.textContent=message;
-  controls.state.hidden=value==='ready';
+  controls.state.hidden=value==='ready';controls.retry.hidden=!['partial','unavailable'].includes(value);
  }
  function select(name){
   const spec=basemaps[name];if(!spec)throw Error('Unknown map style');
