@@ -42,6 +42,14 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#finish').disabled);
   await page.locator('#finish').click();assert.match(await page.locator('#status').innerText(),/Trip finished/);
   const before=await page.locator('#summary').innerText();await page.locator('#paddle').fill('3.5');await page.locator('#paddle').dispatchEvent('change');assert.notEqual(await page.locator('#summary').innerText(),before);
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('isle-royale-expedition-v1')));
+  assert.equal(saved.trip.finished,true);assert.equal(saved.trip.days.length,2);
+  const dlPromise=page.waitForEvent('download');await page.locator('#export-gpx').click();const dl=await dlPromise;assert.equal(dl.suggestedFilename(),'isle-royale-trip.gpx');
+  await page.reload();await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+  await page.waitForFunction(()=>!document.querySelector('#restore').disabled);
+  await page.locator('#restore').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('restored without rerouting'));
+  assert.match(await page.locator('#days').innerText(),/Day 2/);
+  await page.locator('#undo').click();await page.locator('#redo').click();assert.match(await page.locator('#days').innerText(),/Day 2/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);await page.screenshot({path:out+'/'+viewport.width+'.png',fullPage:true});results.push({viewport,status:'synthetic-workflow-pass'});await page.close();
  }
