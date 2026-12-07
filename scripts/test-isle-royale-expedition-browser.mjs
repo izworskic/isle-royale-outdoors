@@ -25,6 +25,12 @@ try{
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
   const firstWater=page.locator('.leaflet-overlay-pane svg path').first();await firstWater.scrollIntoViewIfNeeded();const bounds=await firstWater.boundingBox();assert.ok(bounds);await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+  await page.locator('#find-camps').click();
+  await page.waitForFunction(()=>document.querySelector('#camp-results').textContent.includes('Fixture camp'));
+  await page.getByRole('button',{name:'Route to camp'}).click();
+  await page.waitForFunction(()=>!document.querySelector('#end').disabled);
+  assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
+  await page.locator('#undo').click();
   await page.locator('#cross').click();
   await page.waitForFunction(()=>document.querySelector('#days').textContent.includes('0.20 mi portage'));
   assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
