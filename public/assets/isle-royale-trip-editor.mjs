@@ -1,0 +1,37 @@
+import {metrics,settings} from './isle-royale-expedition-engine.mjs';
+// Waypoints are exact accepted route endpoints, not waterbody centroids.
+// A day boundary is independent of route extension. Pending results are tied to the exact trip revision.
+const copy=x=>structuredClone(x);
+export const newTrip=(prefs={})=>({version:1,revision:0,prefs:settings(prefs),days:[],finished:false});
+const current=s=>s.days.at(-1);
+const last=s=>current(s)?.waypoints.at(-1);
+function next(s){const v=copy(s);v.revision++;return v;}
+function waypoint(p){if(!p||typeof p.id!=='string'||!p.id||!Array.isArray(p.point)||p.point.length!==2||!p.point.every(Number.isFinite)||Math.abs(p.point[0])>90||Math.abs(p.point[1])>180||typeof p.evidenceId!=='string'||!p.evidenceId)throw Error('Unaccepted waypoint');return copy(p);}
+const same=(a,b)=>a?.id===b?.id&&a?.point?.[0]===b?.point?.[0]&&a?.point?.[1]===b?.point?.[1];
+export function startTrip(s,p){if(s.days.length||s.finished)throw Error('Trip already started');const v=next(s);v.days.push({waypoints:[waypoint(p)],legs:[],ended:false});return v;}
+export function requestExtension(s,p){if(!current(s)||current(s).ended||s.finished)throw Error('Start or open a day first');const to=waypoint(p),from=last(s);if(same(from,to))throw Error('Choose a different waypoint');return {revision:s.revision,from:copy(from),to,prefs:copy(s.prefs)};}
+export function appendExtension(s,request,result){
+ if(s.finished||current(s)?.ended||request.revision!==s.revision||!same(last(s),request.from))return {status:'stale',trip:s};
+ if(result?.status!=='ok'||!Array.isArray(result.legs)||!result.legs.length||result.legs.length>10000)return {status:'unroutable',trip:s};
+ let at=request.from.id,point=request.from.point;
+ for(const l of result.legs){
+  const geometry=l.geometry;
+  if(l.from!==at||!['paddle','portage'].includes(l.mode)||!Number.isFinite(l.miles)||l.miles<=0||typeof l.evidenceId!=='string'||!l.evidenceId||!Array.isArray(geometry)||geometry.length<2||!geometry.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)||geometry[0][0]!==point[0]||geometry[0][1]!==point[1]||(l.mode==='portage'&&!l.officialPortageId))return {status:'invalid-route',trip:s};
+  at=l.to;point=geometry.at(-1);
+ }
+ if(at!==request.to.id||point[0]!==request.to.point[0]||point[1]!==request.to.point[1])return {status:'invalid-route',trip:s};
+ const v=next(s),day=current(v);
+ day.waypoints.push(waypoint(request.to));day.legs.push(...copy(result.legs));
+ return {status:'ok',trip:v};
+}
+export function endDay(s,{overnightVerified=false,finish=false}={}){
+ if(!current(s)||current(s).ended||s.finished)throw Error('No open day');
+ if(!finish&&(!overnightVerified||last(s).kind!=='campground'||last(s).overnight!==true))throw Error('End an overnight day at a verified campground');
+ const v=next(s);current(v).ended=true;v.finished=finish;return v;
+}
+export function nextDay(s){
+ if(!current(s)?.ended||s.finished||s.days.length>=60)throw Error('Cannot start another day');
+ const v=next(s);v.days.push({waypoints:[copy(last(s))],legs:[],ended:false});return v;
+}
+export function updatePace(s,prefs){const v=next(s);v.prefs=settings({...s.prefs,...prefs});return v;}
+export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,...metrics(d.legs,s.prefs)}));}
