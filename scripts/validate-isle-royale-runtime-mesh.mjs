@@ -14,7 +14,7 @@ const results=[];
 for(const [from,to] of [[start,end],[end,start]]){
  t=performance.now();const r=meshWaterRoute(mask,mesh,from,to,{shoreWeight:0,maxChecks:100000000,maxExpanded:100000});
  const routeMs=performance.now()-t;
- if(r.status!=='ok'||!r.geometry.every((v,i)=>!i||mask.clear(r.geometry[i-1],v)))throw Error('Actual source mesh failed: '+r.status);
+ if(r.status!=='ok'||!r.geometry.every((v,i)=>!i||mask.clearWithMargin(r.geometry[i-1],v,4.8)))throw Error('Actual source mesh failed: '+r.status);
  const geometry=r.geometry.map(p.projection.inverse),miles=geometry.reduce((n,v,i)=>n+(i?distanceMiles(geometry[i-1],v):0),0);
  // A contained but circuitous portal trace is not a usable route. Compare
  // against the separate UTM/GEOS solution on the same approach hypotheses.
