@@ -1,0 +1,51 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const shore=import('../public/assets/isle-royale-shore-routing.mjs');
+const trip=import('../public/assets/isle-royale-trip-editor.mjs');
+// Synthetic fixtures: deliberately not actual Isle Royale geography or a navigation test.
+const outer=[[0,0],[1000,0],[1000,600],[0,600],[0,0]];
+const island=[[400,150],[600,150],[600,450],[400,450],[400,150]];
+const mask=(s,rings=[outer,island])=>s.compileWaterMask({schemaVersion:1,units:'meters',revision:'synthetic',evidenceId:'fixture-only',rings});
+test('water routes wrap around an island, never cut through it',async()=>{
+ const s=await shore,m=mask(s),a=[100,300],b=[900,300];
+ assert.equal(m.clear(a,b),false);
+ const r=s.shoreRoute(m,a,b,{step:25,shoreWeight:0});
+ assert.equal(r.status,'ok');assert.ok(r.meters>800);assert.deepEqual(r.geometry[0],a);assert.deepEqual(r.geometry.at(-1),b);
+ for(let i=1;i<r.geometry.length;i++)assert.ok(m.clear(r.geometry[i-1],r.geometry[i]));
+ assert.equal(s.shoreRoute(m,[500,300],b).status,'outside-water');
+});
+test('concave bay cannot be crossed through its peninsula',async()=>{
+ const s=await shore,m=mask(s,[[[0,0],[1000,0],[1000,600],[650,600],[650,200],[350,200],[350,600],[0,600],[0,0]]]);
+ const r=s.shoreRoute(m,[150,500],[850,500],{step:25,shoreWeight:0});
+ assert.equal(r.status,'ok');assert.ok(r.geometry.some(p=>p[1]<200));assert.ok(r.geometry.every((p,i)=>!i||m.clear(r.geometry[i-1],p)));
+});
+test('shore preference avoids longer offshore segments without changing reported physical distance',async()=>{
+ const s=await shore,m=mask(s,[outer]),a=[50,100],b=[950,100];
+ const direct=s.shoreRoute(m,a,b,{step:25,shoreWeight:0}),preferred=s.shoreRoute(m,a,b,{step:25,shoreWeight:3,preferredShore:30});
+ assert.equal(direct.meters,900);assert.equal(preferred.status,'ok');assert.ok(preferred.geometry.some(p=>p[1]<75));assert.ok(preferred.meters>=900);
+});
+test('budget exhaustion and boundary contact do not yield a fabricated route',async()=>{
+ const s=await shore,m=mask(s);
+ assert.equal(s.shoreRoute(m,[100,300],[900,300],{maxExpanded:1}).status,'budget-exceeded');
+ assert.equal(s.shoreRoute(m,[0,100],[900,300]).status,'outside-water');
+ assert.equal(m.clear([100,150],[900,150]),false);
+ assert.throws(()=>mask(s,[[[0,0],[1000,0],[0,600],[1,1]]]));
+});
+const w=(id,x,kind='waypoint')=>({id,point:[48,x],evidenceId:'synthetic-only',kind,overnight:kind==='campground'});
+const result=(a,b,mode='paddle')=>({status:'ok',legs:[{from:a.id,to:b.id,mode,miles:1,geometry:[a.point,b.point],evidenceId:'synthetic-only',...(mode==='portage'?{officialPortageId:'fixture'}:{})}]});
+test('click several waypoints and a portage, then start day two at exactly the previous camp',async()=>{
+ const t=await trip,a=w('start',-89),b=w('bend',-88.9),c=w('camp',-88.8,'campground'),d=w('pickup',-88.7);
+ let s=t.startTrip(t.newTrip(),a);
+ for(const [from,to,mode] of [[a,b,'paddle'],[b,c,'portage']]){const q=t.requestExtension(s,to),r=t.appendExtension(s,q,result(from,to,mode));assert.equal(r.status,'ok');s=r.trip;}
+ assert.equal(s.days.length,1);assert.equal(s.days[0].waypoints.length,3);
+ s=t.nextDay(t.endDay(s,{overnightVerified:true}));assert.deepEqual(s.days[1].waypoints[0],c);
+ s=t.appendExtension(s,t.requestExtension(s,d),result(c,d)).trip;
+ s=t.endDay(s,{finish:true});assert.equal(s.finished,true);assert.equal(t.tripSummary(s)[0].portage,1);assert.equal(t.tripSummary(s)[0].walking,3);assert.equal(s.days[1].waypoints.at(-1).id,'pickup');
+});
+test('late worker reply, discontinuous geometry, noncamp overnight and pace changes',async()=>{
+ const t=await trip,a=w('a',-89),b=w('b',-88.9),s=t.startTrip(t.newTrip(),a),q=t.requestExtension(s,b);
+ const changed=t.updatePace(s,{paddle:3});assert.equal(t.appendExtension(changed,q,result(a,b)).status,'stale');
+ const bad=result(a,b);bad.legs[0].geometry[1]=[48,-88];assert.equal(t.appendExtension(s,q,bad).status,'invalid-route');
+ const accepted=t.appendExtension(s,q,result(a,b)).trip;
+ assert.throws(()=>t.endDay(accepted,{overnightVerified:true}));
+ assert.equal(t.tripSummary(t.updatePace(accepted,{paddle:4}))[0].hours,.25);
+});
