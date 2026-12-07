@@ -1,24 +1,26 @@
 // Candidate data only; no automatically acquired geometry is certified for release.
 export const NHD='https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/12';
+export const MI_NHD='https://gisp.mcgi.state.mi.us/maps/rest/services/BaseMap/StreetMap/MapServer/2';
 export const TRAILS='https://services1.arcgis.com/XBhYkoXKJCRHbe7M/arcgis/rest/services/Isle_Royale_WFL1/FeatureServer/1';
 export const corridor=Object.freeze([-88.83,47.97,-88.62,48.11]);
 export function queryURL(base,{water=false,format='geojson'}={}){
- const p=new URLSearchParams({where:water?'FTYPE = 390':'1=1',geometry:corridor.join(','),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outSR:'4326',returnGeometry:'true',outFields:water?'OBJECTID,PERMANENT_IDENTIFIER,GNIS_NAME,FCODE,FDATE,RESOLUTION':'OBJECTID,MAPLABEL',f:format,resultRecordCount:'2000'});
+ const mi=base===MI_NHD;
+ const p=new URLSearchParams({where:water?(mi?'FType = 390':'FTYPE = 390'):'1=1',geometry:corridor.join(','),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outSR:'4326',returnGeometry:'true',outFields:water?(mi?'OBJECTID,Permanent_Identifier,GNIS_Name,FCode,FDate,Resolution':'OBJECTID,PERMANENT_IDENTIFIER,GNIS_NAME,FCODE,FDATE,RESOLUTION'):'OBJECTID_1,MAPLABEL,TRLALTNAME,OPENTOPUBL,TRLUSE',f:format,resultRecordCount:mi?'1000':'2000'});
  return base+'/query?'+p;
 }
 export async function getJSON(url,{fetcher=fetch,timeout=30000}={}){
  const res=await fetcher(url,{signal:AbortSignal.timeout(timeout)});
  if(!res.ok)throw Error('Source HTTP '+res.status);
  const raw=await res.text();if(raw.length>15000000)throw Error('Source size limit exceeded');
- const data=JSON.parse(raw);if(data.error||data.exceededTransferLimit||data.properties?.exceededTransferLimit)throw Error('Source query incomplete or failed');
+ const data=JSON.parse(raw);if(data.error)throw Error('Source error '+data.error.code+': '+String(data.error.message).slice(0,200)+' '+(data.error.details??[]).join(' ').slice(0,300));if(data.exceededTransferLimit||data.properties?.exceededTransferLimit)throw Error('Source query incomplete');
  return data;
 }
 const valid=p=>Array.isArray(p)&&p.length>=2&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[0]>=-89.5&&p[0]<=-88&&p[1]>=47.7&&p[1]<=48.4;
-export function candidates(data){
+export function candidates(data,source=NHD){
  if(data?.type!=='FeatureCollection'||!Array.isArray(data.features)||!data.features.length||data.features.length>=2000||data.exceededTransferLimit||data.properties?.exceededTransferLimit)throw Error('Incomplete waterbody response');
  const out=[];
  for(const f of data.features){
-  const p=f.properties??{},g=f.geometry;if(!g||!['Polygon','MultiPolygon'].includes(g.type))continue;
+  const p=Object.fromEntries(Object.entries(f.properties??{}).map(([k,v])=>[k.toUpperCase(),v])),g=f.geometry;if(!g||!['Polygon','MultiPolygon'].includes(g.type))continue;
   if(typeof p.GNIS_NAME!=='string'||!p.GNIS_NAME.trim()||/superior/i.test(p.GNIS_NAME)||![39000,39004,39009,39010,39011,39012].includes(Number(p.FCODE)))continue;
   const polygons=g.type==='Polygon'?[g.coordinates]:g.coordinates;
   for(const [i,rings] of polygons.entries()){
@@ -26,7 +28,7 @@ export function candidates(data){
    if(rings.reduce((n,r)=>n+r.length,0)>50000)continue;
    const id=p.PERMANENT_IDENTIFIER??p.OBJECTID;
    if(id===null||id===undefined)continue;
-   out.push({id:String(id)+':'+i,name:p.GNIS_NAME,rings:rings.map(r=>r.map(v=>[v[0],v[1]])),source:NHD,sourceDate:p.FDATE??null,resolution:p.RESOLUTION??null,review:'candidate-not-reviewed'});
+   out.push({id:String(id)+':'+i,name:p.GNIS_NAME,rings:rings.map(r=>r.map(v=>[v[0],v[1]])),source,sourceDate:p.FDATE??null,resolution:p.RESOLUTION??null,review:'candidate-not-reviewed'});
   }
  }
  if(!out.length)throw Error('No usable named inland waterbody candidates');
@@ -46,4 +48,9 @@ export function distanceMiles(a,b){
 export function maskFor(candidate){
  const p=projection(candidate);
  return {projection:p,mask:{schemaVersion:1,units:'meters',revision:candidate.id,evidenceId:candidate.source+'#'+candidate.id,rings:candidate.rings.map(r=>r.map(p.forward))}};
+}
+
+export async function loadWaterCandidates({fetcher=fetch,timeout=20000}={}){
+ const errors=[];for(const source of [NHD,MI_NHD])try{const url=queryURL(source,{water:true}),raw=await getJSON(url,{fetcher,timeout});return {source,url,raw,rows:candidates(raw,source),errors};}catch(e){errors.push({source,message:e.message});}
+ throw Error(errors.map(x=>x.source+': '+x.message).join('; '));
 }
