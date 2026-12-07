@@ -42,12 +42,12 @@ export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoi
 // Explicit edit transaction: split existing day into original user extensions using
 // ordered waypoint identities and exact geometry endpoints. Only the two adjacent
 // extensions change. Do not silently change an overnight boundary or a forced carry.
-export function dayExtensions(day){
+export function dayExtensions(day,{rehearsal=false}={}){
  if(!day||!Array.isArray(day.waypoints)||!day.waypoints.length||!Array.isArray(day.legs))throw Error('Invalid day');
  const out=[];let offset=0;
  for(const to of day.waypoints.slice(1)){
   let end=offset;
-  while(end<day.legs.length&&(day.legs[end].to!==to.id||!same({id:to.id,point:day.legs[end].toPoint??day.legs[end].geometry.at(-1)},to)))end++;
+  while(end<day.legs.length&&(day.legs[end].to!==to.id||!same({id:to.id,point:rehearsal&&day.legs[end].mode==='portage'&&day.legs[end].candidate===true?day.legs[end].toPoint:day.legs[end].geometry.at(-1)},to)))end++;
   if(end===day.legs.length)throw Error('Missing waypoint extension');
   out.push(day.legs.slice(offset,end+1));offset=end+1;
  }
