@@ -8,6 +8,7 @@ on:
       - 'scripts/validate-isle-royale-interior-corridor.mjs'
       - 'scripts/match-isle-royale-portage-candidates.mjs'
       - 'scripts/inspect-isle-royale-coastal-water.py'
+      - 'scripts/validate-isle-royale-candidate-chain.mjs'
       - 'public/assets/isle-royale-water-source.mjs'
       - '.github/workflows/isle-royale-routing-evidence.yml'
 permissions:
@@ -30,6 +31,8 @@ jobs:
       - run: node scripts/validate-isle-royale-interior-corridor.mjs
         if: always()
       - run: node scripts/match-isle-royale-portage-candidates.mjs
+        if: always()
+      - run: node scripts/validate-isle-royale-candidate-chain.mjs
         if: always()
       - uses: actions/setup-python@v5
         if: always()
