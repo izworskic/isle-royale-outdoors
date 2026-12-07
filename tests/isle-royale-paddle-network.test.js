@@ -41,3 +41,18 @@ test('reachable camps honor travel effort, carry settings and incomplete search 
  const far=n.reachableCamps(g,a,{...opt,hoursRemaining:.01});assert.equal(far.results[0].status,'outside-estimated-budget');
  const budget=n.reachableCamps(g,a,{...opt,hoursRemaining:3,maxTotalSearches:1});assert.equal(budget.coverage,'partial');assert.equal(budget.results[0].status,'budget-exceeded');
 });
+
+test('seven-day trip survives snapshot restore without rerouting and exports per-leg geometry',async()=>{
+ const n=await net,t=await trip,p=await import('../public/assets/isle-royale-trip-persistence.mjs'),g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),z=g.places.get('camp');
+ let s=t.startTrip(t.newTrip(),a),r=n.expeditionRoute(g,a,z,{waterOptions:{shoreWeight:0}});
+ assert.equal(r.status,'ok');s=t.appendExtension(s,t.requestExtension(s,z),r).trip;
+ for(let i=1;i<7;i++)s=t.nextDay(t.endDay(s,{overnightVerified:true}));
+ s=t.endDay(s,{finish:true});const doc=p.snapshotTrip(s,g.revision),restored=p.restoreTrip(g,JSON.parse(JSON.stringify(doc)));
+ assert.equal(restored.status,'ok');assert.deepEqual(restored.trip.days,s.days);assert.equal(restored.trip.finished,true);
+ const geo=p.tripGeoJSON(s,g.revision);assert.equal(geo.features.length,3);assert.deepEqual(geo.features[0].geometry.coordinates[0],[a.point[1],a.point[0]]);
+ assert.match(p.tripGPX(s,g.revision),/<trkpt lat="48.005" lon="-88.798">/);
+ assert.equal(p.restoreTrip(g,{...doc,networkRevision:'changed'}).status,'network-changed');
+ const bad=structuredClone(doc);bad.trip.days[0].legs[0].miles+=1;assert.throws(()=>p.restoreTrip(g,bad));
+ const wrong=structuredClone(doc);wrong.trip.days[0].legs[1].geometry[0][0]+=.0001;assert.throws(()=>p.restoreTrip(g,wrong));
+ const fake=structuredClone(doc);fake.trip.days[0].waypoints.at(-1).id='fake-camp';assert.throws(()=>p.restoreTrip(g,fake));
+});
