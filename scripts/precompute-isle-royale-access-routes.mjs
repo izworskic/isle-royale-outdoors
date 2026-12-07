@@ -1,0 +1,11 @@
+import {readFile,writeFile} from 'node:fs/promises';
+import {compilePaddleNetwork,precomputeFixedRoutes,seedFixedRoutes} from '../public/assets/isle-royale-paddle-network.mjs';
+const [input,output]=process.argv.slice(2);
+if(!input||!output)throw Error('Usage: node scripts/precompute-isle-royale-access-routes.mjs reviewed-network.json routes.json');
+const official=JSON.parse(await readFile('public/isle-royale-map/data/official-portages-2026.json','utf8'));
+const bundle=JSON.parse(await readFile(input,'utf8')),network=compilePaddleNetwork(bundle,official);
+const waterOptions={step:20,shoreWeight:1.5,maxChecks:100000000,maxExpanded:20000};
+const artifact=precomputeFixedRoutes(network,{waterOptions,maxPairs:256});
+const validated=seedFixedRoutes(compilePaddleNetwork(bundle,official),artifact);
+await writeFile(output,JSON.stringify(artifact));
+console.log(JSON.stringify({status:'compiled-reviewed-input',networkRevision:artifact.networkRevision,attempted:artifact.attempted,unattempted:artifact.unattempted,failures:artifact.failures,validated},null,2));
