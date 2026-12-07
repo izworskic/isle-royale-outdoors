@@ -17,7 +17,7 @@ try{
  for(const concept of ['atlas','daybook','gateway'])for(const width of [360,390,768,1440]){
   const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
-  await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
+  await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
   await page.goto('http://127.0.0.1:'+server.address().port+'/isle-royale-map/expedition-preview/planner.html?concept='+concept+'&evidence=pilot');
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('separate evidence'));
   assert.ok(await page.locator('.leaflet-overlay-pane svg path').count()>25);
@@ -28,7 +28,7 @@ try{
  for(const width of [360,390,768,1440]){
   const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
-  await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
+  await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
   await page.goto('http://127.0.0.1:'+server.address().port+'/isle-royale-map/expedition-preview/planner.html?concept=atlas&evidence=five-day');
   await page.waitForFunction(()=>document.querySelector('#trip-heading').textContent==='Five-day geographic rehearsal');
   assert.equal(await page.locator('#days .day').count(),5);assert.match(await page.locator('#days').innerText(),/Day 5.*Chippewa Harbor/);
@@ -43,7 +43,7 @@ try{
  for(const width of [390,1440]){
   const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
-  await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
+  await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
   const url='http://127.0.0.1:'+server.address().port+'/isle-royale-map/expedition-preview/planner.html';
   const input={name:'candidate-rehearsal.json',mimeType:'application/json',buffer:artifacts.get('interactive-rehearsal-network.json')};
   await page.goto(url);
@@ -71,4 +71,4 @@ try{
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:dir+'/interactive-rehearsal-'+width+'.png',fullPage:true});await page.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r));}
-console.log('Twelve candidate-geography concept renders, four five-day rehearsal renders and two interactive candidate-only rehearsals completed. External basemap tiles are stubbed; no routing acceptance claimed.');
+console.log('STUBBED ROUTING REGRESSION ONLY: twelve candidate-geography concept renders, four five-day rehearsal renders and two interactive candidate-only rehearsals completed. External basemap tiles are stubbed; no routing acceptance claimed.');
