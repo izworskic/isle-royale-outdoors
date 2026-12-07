@@ -92,16 +92,17 @@ export function crossPortage(network,from,id,options={}){
 // Hierarchical search: only reviewed landing transitions connect waterbody components.
 // Each expansion requests a bounded water path; time includes carrying and handling.
 // A failed/budget-limited edge is never replaced with a geometric shortcut.
-export function expeditionRoute(network,from,to,{prefs={},waterOptions={},maxSearches=48,avoidPortages=[]}={}){
+export function expeditionRoute(network,from,to,{prefs={},waterOptions={},maxSearches=48,avoidPortages=[],objective='effort'}={}){
  const a=network.point(from),z=network.point(to),pace=settings(prefs);
- if(!Number.isInteger(maxSearches)||maxSearches<1||maxSearches>128||!Array.isArray(avoidPortages)||avoidPortages.length>16)throw Error('Invalid expedition search limits');
+ if(!['effort','distance','carry'].includes(objective)||!Number.isInteger(maxSearches)||maxSearches<1||maxSearches>128||!Array.isArray(avoidPortages)||avoidPortages.length>16)throw Error('Invalid expedition search limits');
  if(a.waterId===z.waterId&&same(a.point,z.point))return {status:'same-point',legs:[]};
  const blocked=new Set(avoidPortages),states=new Map([['origin',{point:a,cost:0,legs:[]}]]),done=new Set();
  let searches=0,incomplete=false;
  const keyOf=p=>JSON.stringify([p.waterId,p.id,p.point]);
  const result=(state)=>({status:'ok',revision:network.revision,legs:state.legs,metrics:metrics(state.legs,pace),searches,coverage:incomplete?'partial-search':'evaluated-search'});
+ const costOf=legs=>{const m=metrics(legs,pace);return objective==='distance'?m.paddle+m.portage:objective==='carry'?m.walking*1000+m.hours:m.hours;};
  const relax=(key,point,legs,base)=>{
-  const cost=base.cost+metrics(legs,pace).hours;
+  const cost=base.cost+costOf(legs);
   if(cost<(states.get(key)?.cost??Infinity))states.set(key,{point,cost,legs:[...base.legs,...legs]});
  };
  while(done.size<=network.ports.size*2+2){
