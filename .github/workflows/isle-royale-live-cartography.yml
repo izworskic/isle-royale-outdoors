@@ -6,6 +6,8 @@ on:
     paths:
       - 'public/isle-royale-map/expedition-preview/**'
       - 'scripts/test-isle-royale-live-cartography.mjs'
+      - 'scripts/pressure-test-isle-royale-retained-pilot.mjs'
+      - 'public/assets/isle-royale-*.mjs'
       - '.github/workflows/isle-royale-live-cartography.yml'
 permissions:
   contents: read
@@ -54,7 +56,9 @@ jobs:
           path: routing-evidence
       - run: npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund playwright@1.56.1 leaflet@1.9.4
       - run: npx playwright install --with-deps chromium
+      - run: node scripts/pressure-test-isle-royale-retained-pilot.mjs
       - run: node scripts/test-isle-royale-live-cartography.mjs --pilot
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:
