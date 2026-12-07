@@ -1,14 +1,13 @@
 // Display only compiler-provided places and approach coordinates. No new geometry.
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const tent='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 16 10 3l8 13H2Zm8-7-4 7h8l-4-7Z" fill="currentColor"/></svg>';
-const anchor='<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="3" r="2" fill="none" stroke="currentColor"/><path d="M10 5v12M6 8h8M3 11c0 4 3 6 7 7 4-1 7-3 7-7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>';
+import {accessType,accessLabel,symbols} from './access-symbols.mjs';
 export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  const labelGroup=L.layerGroup().addTo(group),portGroup=L.layerGroup().addTo(group);
  const places=[];
  for(const p of network.places.values()){
-  const candidate=network.rehearsal,icon=L.divIcon({className:'planning-place '+(p.kind==='campground'?'camp':'dock')+(candidate?' candidate':''),html:p.kind==='campground'?tent:anchor,iconSize:[28,28],iconAnchor:[14,14]});
-  const m=L.marker(p.point,{icon,keyboard:true,title:p.name,alt:p.name,bubblingMouseEvents:false,zIndexOffset:1000}).addTo(group);
-  const el=m.getElement();el.setAttribute('data-place-id',p.id);el.setAttribute('role','button');el.setAttribute('aria-label',p.name+(candidate?', unverified access':''));
+  const candidate=network.rehearsal,type=p.kind==='campground'?'camp':accessType(p.name,p.kind),icon=L.divIcon({className:'planning-place '+type+(candidate?' candidate':''),html:symbols[type],iconSize:[28,28],iconAnchor:[14,14]});
+  const m=L.marker(p.point,{icon,keyboard:true,title:p.name+' · '+accessLabel(type)+(candidate?' · Unverified approach':''),alt:p.name,bubblingMouseEvents:false,zIndexOffset:1000}).addTo(group);
+  const el=m.getElement();el.setAttribute('data-place-id',p.id);el.setAttribute('role','button');el.setAttribute('aria-label',p.name+', '+accessLabel(type)+(candidate?', unverified access':''));
   m.on('click',()=>onPlace(p));places.push({p,m});
  }
  function labels(){
