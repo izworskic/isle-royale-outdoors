@@ -1,0 +1,64 @@
+import {maskFor,distanceMiles} from './isle-royale-water-source.mjs';
+import {compileWaterMask,shoreRoute} from './isle-royale-shore-routing.mjs';
+import {publishedPortages} from './isle-royale-expedition-engine.mjs';
+// Release input is a separately reviewed, versioned asset. Candidate harvests must never be passed here.
+const label=x=>typeof x==='string'&&x.trim().length>0;
+const coord=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
+const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+const lonlat=p=>[p[1],p[0]];
+function reviewed(x){return x?.review==='accepted'&&label(x.evidenceId)&&label(x.reviewReceipt);}
+export function compilePaddleNetwork(bundle,official){
+ if(bundle?.schemaVersion!==1||!reviewed(bundle)||!label(bundle.revision)||!Array.isArray(bundle.water)||!Array.isArray(bundle.portages)||!Array.isArray(bundle.places)||bundle.water.length>100||bundle.portages.length>16||bundle.places.length>300)throw Error('Unaccepted paddle network');
+ const waters=new Map(),ports=new Map(),places=new Map(),inventory=new Map(publishedPortages(official).map(p=>[p.id,p]));
+ for(const w of bundle.water){
+  if(!reviewed(w)||!label(w.id)||waters.has(w.id)||!label(w.source)||!Array.isArray(w.rings))throw Error('Unaccepted water geometry');
+  const c=maskFor(w);waters.set(w.id,{...w,...c,compiled:compileWaterMask(c.mask)});
+ }
+ function point(p){
+  const w=waters.get(p?.waterId);
+  if(!w||!label(p.id)||!coord(p.point)||!w.compiled.inside(w.projection.forward(lonlat(p.point))))throw Error('Point outside accepted water');
+  return {id:p.id,point:[...p.point],waterId:p.waterId,evidenceId:w.evidenceId,kind:'waypoint',overnight:false};
+ }
+ for(const p of bundle.portages){
+  const fact=inventory.get(p.officialPortageId);
+  if(!reviewed(p)||!fact||ports.has(p.officialPortageId)||!Array.isArray(p.geometry)||p.geometry.length<2||p.geometry.length>10000||!p.geometry.every(coord))throw Error('Unaccepted portage geometry');
+  const a=point(p.entry),z=point(p.exit);
+  if(a.waterId===z.waterId||!same(p.geometry[0],a.point)||!same(p.geometry.at(-1),z.point)||!reviewed(p.entry)||!reviewed(p.exit)||a.id===z.id)throw Error('Unaccepted landing transition');
+  if(waters.get(a.waterId).name!==fact.from||waters.get(z.waterId).name!==fact.to)throw Error('Portage waterbody identity mismatch');
+  ports.set(p.officialPortageId,{...p,entry:a,exit:z,miles:fact.miles,number:fact.number});
+ }
+ for(const p of bundle.places){
+  if(!reviewed(p)||!['campground','dock','pickup'].includes(p.kind)||places.has(p.id)||!label(p.name))throw Error('Unaccepted place');
+  const q=point(p);places.set(p.id,{...q,name:p.name,kind:p.kind,overnight:p.kind==='campground'&&p.overnight===true,evidenceId:p.evidenceId});
+ }
+ return {revision:bundle.revision,waters,ports,places,point};
+}
+export function clickWaypoint(network,p){
+ return network.point(p);
+}
+export function paddleBetween(network,from,to,options={}){
+ const a=network.point(from),b=network.point(to);
+ if(a.waterId!==b.waterId)return {status:'select-portage',legs:[]};
+ if(same(a.point,b.point))return {status:a.id===b.id?'same-point':'coincident-waypoints',legs:[]};
+ const w=network.waters.get(a.waterId),r=shoreRoute(w.compiled,w.projection.forward(lonlat(a.point)),w.projection.forward(lonlat(b.point)),options);
+ if(r.status!=='ok'||r.geometry.length<2||!r.geometry.every((p,i)=>!i||w.compiled.clear(r.geometry[i-1],p)))return {status:r.status==='ok'?'invalid-geometry':r.status,legs:[]};
+ const raw=r.geometry.map(w.projection.inverse);const geometry=raw.map(lonlat);geometry[0]=a.point;geometry[geometry.length-1]=b.point;
+ // Recheck the exact returned endpoint coordinates after inverse projection.
+ if(!geometry.every((p,i)=>!i||w.compiled.clear(w.projection.forward(lonlat(geometry[i-1])),w.projection.forward(lonlat(p)))))return {status:'invalid-geometry',legs:[]};
+ const miles=geometry.reduce((n,p,i)=>n+(i?distanceMiles(lonlat(geometry[i-1]),lonlat(p)):0),0);
+ return {status:'ok',revision:network.revision,legs:[{mode:'paddle',from:a.id,to:b.id,miles,geometry,evidenceId:w.evidenceId}]};
+}
+export function crossPortage(network,from,id,options={}){
+ const p=network.ports.get(id);if(!p)return {status:'unreviewed-portage',legs:[]};
+ const a=network.point(from),reverse=a.waterId===p.exit.waterId;
+ const entry=reverse?p.exit:p.entry,exit=reverse?p.entry:p.exit;
+ if(a.waterId!==entry.waterId)return {status:'wrong-waterbody',legs:[]};
+ const legs=[];
+ let startId=a.id;
+ if(!same(a.point,entry.point)){
+  const r=paddleBetween(network,a,entry,options);if(r.status!=='ok')return r;
+  legs.push(...r.legs);startId=entry.id;
+ }
+ legs.push({mode:'portage',from:startId,to:exit.id,miles:p.miles,officialPortageId:id,evidenceId:p.evidenceId,geometry:reverse?[...p.geometry].reverse():p.geometry});
+ return {status:'ok',revision:network.revision,legs,destination:exit};
+}
