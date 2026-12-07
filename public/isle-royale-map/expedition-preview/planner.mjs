@@ -180,7 +180,7 @@ try{
  $('check-transport').onclick=()=>{try{
   transport=transportPlan(trip,{arrivalDate:$('arrive-date').value,departureDate:$('depart-date').value,arrivalTime:$('arrive-time').value,departureTime:$('depart-time').value,departureDayStart:$('depart-start').value,checkInMinutes:Number($('check-in').value)});
   const p=document.createElement('p');p.textContent=transport.dateMatch?'Planned pickup: '+transport.pickupLocation+' · '+(transport.departureSlackMinutes<0?'Estimated clock shortfall '+Math.abs(transport.departureSlackMinutes)+' min':'Estimated clock margin '+transport.departureSlackMinutes+' min'):'Dates span '+transport.expectedDays+' days, but your itinerary has '+transport.plannedDays+' days. Align these before assessing the pickup margin.';
-  const note=document.createElement('p');note.className='fine';note.textContent=transport.notice;$('transport-result').replaceChildren(p,note);
+  const note=document.createElement('p');note.className='fine';note.textContent=transport.notice;const closure=document.createElement('p');closure.textContent=transport.access.status==='published-seasonal-closure'?'Trip overlaps published island seasonal closure (Nov 1–Apr 15). Adjust dates and check current park rules.':transport.access.notice;$('transport-result').replaceChildren(p,closure,note);
  }catch(e){clearTransport();say(e.message);}};
  for(const id of ['arrive-date','arrive-time','depart-date','depart-time','depart-start','check-in'])$(id).oninput=clearTransport;
  $('export-field').onclick=()=>downloadFile('isle-royale-field-notebook.html','text/html',fieldNotebook(trip,network.revision,transport));
