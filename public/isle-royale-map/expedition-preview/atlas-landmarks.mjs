@@ -9,6 +9,7 @@ const dock='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v12M7 5h6M
 export async function installLandmarks(L,map,{panel,landmarkState,toggle,directory}){
  const [ref,official]=await Promise.all([fetch('./atlas-reference.json').then(r=>{if(!r.ok)throw Error('Facility references unavailable');return r.json();}),fetch('../data/official-portages-2026.json').then(r=>{if(!r.ok)throw Error('Portage directory unavailable');return r.json();})]);
  if(ref.schemaVersion!==1||!Array.isArray(ref.points)||ref.points.length!==38||!Array.isArray(official.portages)||official.portages.length!==16)throw Error('Invalid atlas reference inventory');
+ const pane=map.createPane('atlasReferencePane');pane.style.zIndex=390;
  const layer=L.layerGroup().addTo(map),entries=[];
  let networkNames=new Set(),enabled=true;
  function detail(title,description){
@@ -17,9 +18,9 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  function marker(p){
   const gateway=p.kind==='gateway'||ferry.has(p.name);
   const label=escape(p.name);
-  const m=L.marker(p.point,{keyboard:true,interactive:true,bubblingMouseEvents:false,title:p.name,icon:L.divIcon({className:'atlas-landmark '+(gateway?'gateway':'camp'),html:gateway?dock:tent,iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:gateway?60:20});
+  const m=L.marker(p.point,{pane:'atlasReferencePane',keyboard:true,interactive:true,bubblingMouseEvents:false,title:p.name,icon:L.divIcon({className:'atlas-landmark '+(gateway?'gateway':'camp'),html:gateway?dock:tent,iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:gateway?60:20});
   m.bindTooltip(label,{direction:'right',offset:[11,0],className:'atlas-name',permanent:false,opacity:1});
-  m.on('click',()=>{detail(p.name,(p.kind==='gateway'?'Visitor gateway reference.': 'NPS campground reference.')+(gateway?' Scheduled ferry service may require advance arrangements; confirm operator stops.':'')+' Reference position, not a verified landing.');if(map.getZoom()<12)map.setView(p.point,12,{animate:false});});
+  m.on('click',()=>{detail(p.name,(p.kind==='gateway'?'Visitor gateway reference.': 'NPS campground reference.')+(gateway?' Ferry service may be available by advance arrangement; confirm operator stops and schedule.':'')+' Reference position, not a verified landing.');if(map.getZoom()<12)map.setView(p.point,12,{animate:false});});
   return m;
  }
  for(const p of ref.points){
@@ -32,7 +33,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  // The published endpoint anchors are approximate named-area labels only.
  for(const a of Object.values(official.endpoint_anchors??{})){
   if(a.role?.includes('centroid')&&Number.isFinite(a.lat)&&Number.isFinite(a.lng)&&typeof a.label==='string'){
-   const name=a.label,point=[a.lat,a.lng],m=L.marker(point,{interactive:false,keyboard:false,icon:L.divIcon({className:'atlas-water-label',html:escape(name),iconSize:[108,20],iconAnchor:[54,10]})});
+   const name=a.label,point=[a.lat,a.lng],m=L.marker(point,{pane:'atlasReferencePane',interactive:false,keyboard:false,icon:L.divIcon({className:'atlas-water-label',html:escape(name),iconSize:[108,20],iconAnchor:[54,10]})});
    entries.push({name,point,kind:'water',marker:m,priority:lakeOverview.has(name)?65:10});
   }
  }
@@ -44,7 +45,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
    const p=map.latLngToContainerPoint(e.point),w=e.kind==='water'?108:24,h=24,rect=[p.x-w/2,p.y-h/2,p.x+w/2,p.y+h/2];
    if(occupied.some(b=>rect[0]<b[2]+3&&rect[2]>b[0]-3&&rect[1]<b[3]+3&&rect[3]>b[1]-3))continue;
    occupied.push(rect);layer.addLayer(e.marker);
-   if(e.kind!=='water'&&(e.kind==='gateway'||(zoom>=12&&core.has(e.name)))){
+   if(e.kind!=='water'&&(e.kind==='gateway'||((zoom>=12&&core.has(e.name))||overview.has(e.name)))){
     const tw=Math.min(130,e.name.length*6+20),t=[p.x+11,p.y-10,p.x+11+tw,p.y+10];
     if(t[2]<size.x-5&&!occupied.slice(0,-1).some(b=>t[0]<b[2]+3&&t[2]>b[0]-3&&t[1]<b[3]+3&&t[3]>b[1]-3)){
      occupied.push(t);e.marker.openTooltip();
@@ -60,5 +61,5 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  }
  toggle.addEventListener('click',()=>{enabled=!enabled;toggle.setAttribute('aria-pressed',String(enabled));render();});
  map.on('zoomend moveend resize',render);render();
- return {setNetwork(network){networkNames=new Set([...network.places.values()].map(p=>p.name.replace(/ \\(candidate\\)$/,'' ).replace(/ area$/,'')));render();}};
+ return {setNetwork(network){networkNames=new Set([...network.places.values()].map(p=>p.name.replace(/ \(candidate\)$/,'' ).replace(/ area$/,'')));render();}};
 }
