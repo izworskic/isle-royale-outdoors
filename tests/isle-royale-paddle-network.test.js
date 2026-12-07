@@ -95,3 +95,14 @@ test('transport clock assumptions and offline field notebook preserve dates and 
  assert.throws(()=>f.transportPlan(s,{...opt,arrivalDate:'2027-02-30'}));
  const html=f.fieldNotebook(s,'<script>unsafe</script>',p);assert.match(html,/Geographic revision: &lt;script&gt;/);assert.match(html,/Day 1/);assert.match(html,/Transportation assumptions/);assert.doesNotMatch(html,/<script|https?:\/\//);
 });
+
+test('ordinary restore strips untrusted rehearsal endpoint overrides before rendering',async()=>{
+ const n=await net,t=await trip,p=await import('../public/assets/isle-royale-trip-persistence.mjs'),g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),z=g.places.get('camp');
+ let s=t.startTrip(t.newTrip(),a),r=n.expeditionRoute(g,a,z,{waterOptions:{shoreWeight:0}});assert.equal(r.status,'ok');
+ s=t.appendExtension(s,t.requestExtension(s,z),r).trip;
+ const doc=p.snapshotTrip(s,g.revision),last=doc.trip.days[0].legs.at(-1);
+ last.toPoint=[48.1,-88.8];last.fromPoint=[48.2,-88.9];last.accessGapsMeters=[10,20];last.candidate=true;
+ const restored=p.restoreTrip(g,doc);assert.equal(restored.status,'ok');assert.deepEqual(restored.trip.days,s.days);
+ assert.equal(t.dayExtensions(restored.trip.days[0]).length,1);
+ assert.equal(t.dayExtensions(doc.trip.days[0]).length,1);
+});
