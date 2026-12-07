@@ -36,7 +36,7 @@ function drawNetwork(){
  base.clearLayers();
  for(const w of network.waters.values())L.polygon(w.rings.map(r=>r.map(p=>[p[1],p[0]])),{color:'#187083',weight:1,fillColor:'#8bc5d3',fillOpacity:.2,interactive:false}).addTo(base);
  for(const p of network.ports.values())L.polyline(p.geometry,{color:'#a36b2f',weight:3,dashArray:'6 5',interactive:false}).addTo(base);
- for(const p of network.places.values()){const marker=L.circleMarker(p.point,{radius:7,color:'#fff',weight:2,fillColor:p.kind==='campground'?'#2b7d52':'#1c6f96',fillOpacity:1}).addTo(base);const tip=document.createElement('span');tip.textContent=p.name;marker.bindTooltip(tip);marker.on('click',e=>{L.DomEvent.stopPropagation(e);go(p);});}
+ for(const p of network.places.values()){const marker=L.circleMarker(p.point,{radius:7,bubblingMouseEvents:false,color:'#fff',weight:2,fillColor:p.kind==='campground'?'#2b7d52':'#1c6f96',fillOpacity:1}).addTo(base);const tip=document.createElement('span');tip.textContent=p.name;marker.bindTooltip(tip);const el=marker.getElement();if(el){el.setAttribute('data-place-id',p.id);el.setAttribute('role','button');el.setAttribute('aria-label',p.name);el.setAttribute('tabindex','0');el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(p);}});}marker.on('click',()=>go(p));}
  if(base.getLayers().length)map.fitBounds(base.getBounds(),{padding:[20,20]});
 }
 function render(){
