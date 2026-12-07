@@ -52,7 +52,9 @@ async function inspect(page,style,label,width,responses){
  assert.ok(stats.quantizedColors>=12&&stats.dominantFraction<.97,'Map screenshot lacks geographic color variation: '+JSON.stringify(stats));
  const genuine=responses.filter(x=>x.status===200&&x.url.includes('/'+service+'/')&&x.image);
  assert.ok(genuine.length>=2,'No genuine provider image responses');
- assert.match(await page.locator('.leaflet-control-attribution').innerText(),/USGS The National Map/);
+ const credit=await page.locator('.leaflet-control-attribution').innerText();assert.match(credit,/USGS The National Map/);
+ if(style==='topo')assert.doesNotMatch(credit,/historical orthoimagery/,'Stale imagery attribution after layer transition');
+ assert.equal(await page.locator('#map .leaflet-tile-pane > .leaflet-layer').count(),1,'Stale basemap layer');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.evaluate(()=>window.scrollTo(0,0));
  await page.screenshot({path:out+'/'+label+'-'+width+'.png'});
