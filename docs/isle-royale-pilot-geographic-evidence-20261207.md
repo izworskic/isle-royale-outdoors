@@ -32,3 +32,26 @@ The existing point reference table is orientation only. Direct UTM measurement f
 
 ## Priority decision
 Keep the NPS-published McCargoe–Richie–Chippewa route as a validation scenario, but do not block independent evidence for the alternate interior corridor Richie–Intermediate–Siskiwit–Wood–Whittlesey–Chippewa. First release pilot should cover a fully reviewed connected subnetwork and verified overnight access; neither corridor is yet accepted. Continue #6 discrepancy investigation independently. New national POI acquisition and UTM audit scripts are committed and wired into evidence CI. East water acquisition omits redundant full-Lake-Superior geometry and retries; no successful retry yet confirmed. Final landing geometry, permits/closures, alias/channel, independent review and real browser itinerary evidence remain required. No production changes or new paid infrastructure.
+
+## Follow-up — source acquisition and clearance
+At head ce1211d34116a939f6f4ff23e0c646e23878b6a2, repository, forecast, browser and geographic source workflows all completed successfully; Vercel also passed. Geographic run 47907071082 artifact 16096824559 was downloaded and inspected. All six regional acquisition tasks completed. National NPS POI source returned 69 points, all classified as arbitrary points with unknown accuracy. These are substantially better references, not accepted landings:
+- West Chickenbone (OBJECTID 16331): 19.4 m outside water; prior reference 1164.9 m.
+- East Chickenbone (14668): 43.9 m outside; not a shoreline campsite.
+- Intermediate (15040): 1.7 m outside; prior 1576.3 m.
+- Lake Richie Canoe (16631): inside water, 9.5 m from boundary; not a legitimate surveyed campsite or landing position.
+- McCargoe (14986): 23.7 m outside; Chippewa (16059): inside water, 6.4 m from boundary.
+- Whittlesey (15086): 3.2 m outside; Wood (14317): in water, 1.3 m from boundary.
+Use actual landing/dock and access geometry, not these facility points, for the final network.
+
+Independent local UTM test on actual downloaded source geometry, 5 m modeled inward buffer (not a safe-water distance), 15 m search grid:
+| Water leg | Candidate miles | Modeled minimum boundary distance (m) | Unresolved trail-to-approach offsets (m) |
+|---|---:|---:|---|
+| Chickenbone #11 to #10 | 1.2374 | 5.05 | 30.17 / 4.90 |
+| Livermore #10 to #9 | 0.4291 | 5.05 | 0 / 25.09 |
+| LeSage #9 to #8 | 0.6210 | 5.05 | 14.27 / 17.25 |
+| Richie #8 to #3 | 1.0705 | 5.05 | 25.18 / 20.20 |
+| Intermediate #3 to #2 | 1.0539 | 5.05 | 0 / 30.23 |
+| Siskiwit #2 to #4 | 2.4470 | 5.05 | 14.18 / 17.65 |
+| Whittlesey #4 to #5 | 1.9750 | 5.05 | 10.20 / 15.76 |
+
+Six grid tests passed. Siskiwit grid exhausted 60k expansions; coarser grids also failed. The eroded polygon remains one connected component. A local constrained Delaunay triangulation of 4365 triangles connected endpoints through actual shared triangle edges, then exact-predicate shortcuts produced an eight-vertex 2.447-mile trace. Every final segment contained in original water; minimum distance 5.05 m. This is a route candidate, not physical access proof. The offline audit now implements that bounded fallback; workflow pinned Shapely 2.1.2. New exact-head CI still needs confirmation. No candidate trail-to-water gaps were filled, no visitor routing network accepted, no overnight access certified. The runtime JS water routing does not yet use the independent mesh fallback or eroded mask. Next: review true landing/access transitions with corroborating evidence, validate Wood–Siskiwit semantic relationship, then compile accepted runtime geometry and verify actual browser itinerary.
