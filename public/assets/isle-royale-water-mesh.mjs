@@ -46,8 +46,23 @@ export function meshWaterRoute(mask,mesh,start,end,{shoreWeight=1.5,preferredSho
    if(done.size>=maxExpanded)return fail('budget-exceeded');done.add(i);
    if(i===t){
     const geometry=[];let k=t;while(k!==undefined){geometry.unshift([...points[k]]);k=prev.get(k);}
-    let meters=0;for(let j=1;j<geometry.length;j++){if(!clear(geometry[j-1],geometry[j]))return fail('invalid-geometry');meters+=d(geometry[j-1],geometry[j]);}
-    return {status:'ok',geometry,meters,revision:mask.revision,method:'mesh',checks,expanded:done.size};
+    // Triangle centroids/portals are connectivity scaffolding, not a paddle track.
+    // Simplify through exact visibility, retaining the original path if the bounded
+    // shortcut search is exhausted. For shoreline preference retain its estimated cost.
+    const prefix=[0];for(let j=1;j<geometry.length;j++)prefix.push(prefix.at(-1)+cost(geometry[j-1],geometry[j]));
+    const reduced=[geometry[0]];let cursor=0,attempts=0;
+    while(cursor<geometry.length-1){
+     if(attempts>=100000){reduced.push(...geometry.slice(cursor+1));break;}
+     let chosen=cursor+1;
+     for(let j=geometry.length-1;j>cursor+1;j--){
+      if(++attempts>100000)break;
+      if(shoreWeight&&cost(geometry[cursor],geometry[j])>prefix[j]-prefix[cursor]+1e-7)continue;
+      if(clear(geometry[cursor],geometry[j])){chosen=j;break;}
+     }
+     reduced.push(geometry[chosen]);cursor=chosen;
+    }
+    let meters=0;for(let j=1;j<reduced.length;j++){if(!clear(reduced[j-1],reduced[j]))return fail('invalid-geometry');meters+=d(reduced[j-1],reduced[j]);}
+    return {status:'ok',geometry:reduced,meters,revision:mask.revision,method:'mesh',checks,expanded:done.size,rawVertices:geometry.length,shortcutAttempts:attempts};
    }
    const next=i===s?[...a,...(direct?[t]:[])]:[...mesh.adj[i],...(b.has(i)?[t]:[])];
    for(const j of next){if(done.has(j))continue;const v=g+cost(points[i],points[j]);if(v>=(best.get(j)??Infinity))continue;best.set(j,v);prev.set(j,i);q.push({i:j,g:v,f:v+d(points[j],end)});}
