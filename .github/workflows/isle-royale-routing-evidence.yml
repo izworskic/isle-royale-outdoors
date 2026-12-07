@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/harvest-isle-royale-routing-candidates.mjs'
+      - 'scripts/validate-isle-royale-interior-corridor.mjs'
       - 'public/assets/isle-royale-water-source.mjs'
       - '.github/workflows/isle-royale-routing-evidence.yml'
 permissions:
@@ -24,6 +25,8 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/harvest-isle-royale-routing-candidates.mjs
+      - run: node scripts/validate-isle-royale-interior-corridor.mjs
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:
