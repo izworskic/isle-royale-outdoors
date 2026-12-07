@@ -22,6 +22,32 @@ function pointSegment(p,a,b){
  const t=den?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/den)):0;
  return distance(p,[a[0]+t*dx,a[1]+t*dy]);
 }
+// Bounding-volume hierarchy over the ORIGINAL edges. No coastline simplification or
+// coarse occupancy grid is allowed to certify a route. Query cost counts tree visits
+// and exact edge predicates, not the total number of edges in a large coastal mask.
+function edgeTree(edges){
+ const bounds=edges.reduce((v,e)=>[Math.min(v[0],e.box[0]),Math.min(v[1],e.box[1]),Math.max(v[2],e.box[2]),Math.max(v[3],e.box[3])],[Infinity,Infinity,-Infinity,-Infinity]);
+ if(edges.length<=12)return {bounds,edges};
+ const axis=bounds[2]-bounds[0]>=bounds[3]-bounds[1]?0:1;
+ edges.sort((a,b)=>(a.box[axis]+a.box[axis+2])-(b.box[axis]+b.box[axis+2]));
+ const half=edges.length>>1;
+ return {bounds,left:edgeTree(edges.slice(0,half)),right:edgeTree(edges.slice(half))};
+}
+const overlaps=(a,b)=>a[0]<=b[2]+EPS&&a[2]>=b[0]-EPS&&a[1]<=b[3]+EPS&&a[3]>=b[1]-EPS;
+const boxDistance=(p,b)=>Math.hypot(Math.max(b[0]-p[0],0,p[0]-b[2]),Math.max(b[1]-p[1],0,p[1]-b[3]));
+function visit(tree,box,fn,spend){
+ spend();if(!overlaps(tree.bounds,box))return false;
+ if(tree.edges){for(const e of tree.edges){spend();if(overlaps(e.box,box)&&fn(e))return true;}return false;}
+ return visit(tree.left,box,fn,spend)||visit(tree.right,box,fn,spend);
+}
+function nearest(tree,p,best,spend){
+ spend();if(boxDistance(p,tree.bounds)>best)return best;
+ if(tree.edges){for(const e of tree.edges){spend();if(boxDistance(p,e.box)<=best)best=Math.min(best,pointSegment(p,e.a,e.b));}return best;}
+ const a=boxDistance(p,tree.left.bounds),b=boxDistance(p,tree.right.bounds);
+ const first=a<=b?tree.left:tree.right,second=a<=b?tree.right:tree.left;
+ return nearest(second,p,nearest(first,p,best,spend),spend);
+}
+const noop=()=>{};
 export function compileWaterMask(input){
  if(input?.schemaVersion!==1||input.units!=='meters'||typeof input.revision!=='string'||!input.revision||typeof input.evidenceId!=='string'||!input.evidenceId||!Array.isArray(input.rings)||input.rings.length<1||input.rings.length>400)throw Error('Invalid water-mask contract');
  let count=0;const rings=input.rings.map(r=>{
@@ -29,12 +55,25 @@ export function compileWaterMask(input){
   count+=r.length;if(count>50000)throw Error('Water-mask vertex budget exceeded');
   return r.slice(0,-1).map(p=>[...p]);
  });
- const edges=rings.flatMap(r=>r.map((a,i)=>[a,r[(i+1)%r.length]]));
+ const edges=rings.flatMap((r,ring)=>r.map((a,i)=>{const b=r[(i+1)%r.length];return {a,b,ring,box:[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]};}));
  const outer=rings[0], bounds=[Math.min(...outer.map(p=>p[0])),Math.min(...outer.map(p=>p[1])),Math.max(...outer.map(p=>p[0])),Math.max(...outer.map(p=>p[1]))];
- const inside=p=>valid(p)&&pointInRing(p,outer)&&!rings.slice(1).some(r=>pointInRing(p,r))&&!edges.some(([a,b])=>on(a,b,p));
- const clear=(a,b)=>inside(a)&&inside(b)&&!edges.some(([c,d])=>intersects(a,b,c,d));
- const shore=p=>edges.reduce((v,[a,b])=>Math.min(v,pointSegment(p,a,b)),Infinity);
- return {revision:input.revision,evidenceId:input.evidenceId,bounds,inside,clear,shore,edgeCount:edges.length};
+ const tree=edgeTree([...edges]);
+ const inside=(p,spend=noop)=>{
+  if(!valid(p)||p[0]<bounds[0]||p[0]>bounds[2]||p[1]<bounds[1]||p[1]>bounds[3])return false;
+  const parity=new Set();
+  const boundary=visit(tree,[p[0],p[1],bounds[2],p[1]],e=>{
+   const {a,b,ring}=e;
+   if(on(a,b,p))return true;
+   if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]){
+    if(parity.has(ring))parity.delete(ring);else parity.add(ring);
+   }
+   return false;
+  },spend);
+  return !boundary&&parity.has(0)&&parity.size===1;
+ };
+ const clear=(a,b,spend=noop)=>inside(a,spend)&&inside(b,spend)&&!visit(tree,[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])],e=>intersects(a,b,e.a,e.b),spend);
+ const shore=(p,spend=noop)=>nearest(tree,p,Infinity,spend);
+ return {revision:input.revision,evidenceId:input.evidenceId,bounds,inside,clear,shore,edgeCount:edges.length,indexed:true};
 }
 class Queue{
  constructor(){this.a=[];}
@@ -46,13 +85,13 @@ class Queue{
 // Large coverage should be compiled into a spatially indexed multi-resolution graph offline.
 export function shoreRoute(mask,start,end,{step=40,shoreWeight=1.5,preferredShore=80,maxExpanded=20000,maxChecks=20000000}={}){
  if(!valid(start)||!valid(end)||!Number.isFinite(step)||step<5||step>200||!Number.isFinite(shoreWeight)||shoreWeight<0||shoreWeight>10||!Number.isFinite(preferredShore)||preferredShore<0||preferredShore>1000||!Number.isInteger(maxExpanded)||maxExpanded<1||maxExpanded>100000||!Number.isInteger(maxChecks)||maxChecks<1||maxChecks>100000000)throw Error('Invalid shoreline route request');
- let checks=0;const spend=(factor=1)=>{checks+=mask.edgeCount*factor;if(checks>maxChecks)throw Error('budget');};
- const empty=status=>({status,geometry:[],meters:null});
+ let checks=0;const spend=()=>{if(++checks>maxChecks)throw Error('budget');};
+ const empty=status=>({status,geometry:[],meters:null,checks});
  try{
-  const inside=p=>{spend(3);return mask.inside(p);}, clear=(a,b)=>{spend(7);return mask.clear(a,b);}, shore=p=>{spend();return mask.shore(p);};
+  const inside=p=>mask.inside(p,spend), clear=(a,b)=>mask.clear(a,b,spend), shore=p=>mask.shore(p,spend);
   if(!inside(start)||!inside(end))return empty('outside-water');
-  if(distance(start,end)<EPS)return {status:'ok',geometry:[[...start]],meters:0,revision:mask.revision};
-  if(shoreWeight===0&&clear(start,end))return {status:'ok',geometry:[[...start],[...end]],meters:distance(start,end),revision:mask.revision};
+  if(distance(start,end)<EPS)return {status:'ok',geometry:[[...start]],meters:0,revision:mask.revision,checks};
+  if(shoreWeight===0&&clear(start,end))return {status:'ok',geometry:[[...start],[...end]],meters:distance(start,end),revision:mask.revision,checks};
   const q=new Queue(),best=new Map(),prev=new Map(),points=new Map([['start',start],['end',end]]),settled=new Set(),cache=new Map();
   const [ox,oy]=mask.bounds;
   const grid=(i,j)=>[ox+i*step,oy+j*step],id=(i,j)=>i+','+j;
@@ -63,7 +102,7 @@ export function shoreRoute(mask,start,end,{step=40,shoreWeight=1.5,preferredShor
    if(settled.has(k)||!isWater(k,p)||!clear(points.get(from),p))return;
    const a=points.get(from),d=distance(a,p);if(d<EPS&&k!=='end')return;
    const midpoint=[(a[0]+p[0])/2,(a[1]+p[1])/2];
-   const offshore=Math.max(0,shore(midpoint)-preferredShore)/Math.max(1,preferredShore,step);
+   const offshore=shoreWeight===0?0:Math.max(0,shore(midpoint)-preferredShore)/Math.max(1,preferredShore,step);
    const cost=base+d*(1+shoreWeight*Math.min(8,offshore));
    if(cost>=(best.get(k)??Infinity))return;
    points.set(k,p);best.set(k,cost);prev.set(k,from);q.push({k,g:cost,f:cost+distance(p,end)});
@@ -75,7 +114,7 @@ export function shoreRoute(mask,start,end,{step=40,shoreWeight=1.5,preferredShor
    if(k==='end'){
     const geometry=[];let cursor=k;while(cursor){geometry.unshift([...points.get(cursor)]);cursor=prev.get(cursor);}
     let meters=0;for(let i=1;i<geometry.length;i++){if(!clear(geometry[i-1],geometry[i]))return empty('invalid-geometry');meters+=distance(geometry[i-1],geometry[i]);}
-    return {status:'ok',geometry,meters,revision:mask.revision,expanded:settled.size};
+    return {status:'ok',geometry,meters,revision:mask.revision,expanded:settled.size,checks};
    }
    if(k==='start'){for(const [v,p] of startNeighbors)push(v,p,k,g);if(distance(start,end)<=step*2.2)push('end',end,k,g);}
    else{
