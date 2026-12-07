@@ -1,4 +1,4 @@
-import {NHD,queryURL,getJSON,candidates,maskFor,distanceMiles} from '../../assets/isle-royale-water-source.mjs';
+import {loadWaterCandidates,maskFor,distanceMiles} from '../../assets/isle-royale-water-source.mjs';
 import {compileWaterMask} from '../../assets/isle-royale-shore-routing.mjs';
 const $=id=>document.getElementById(id),say=s=>$('status').textContent=s;
 let map,lakes=[],active,projection,mask,worker,seq=0,pending=null,loaded=false,points=[],legs=[],polygon,routeLayer;
@@ -42,7 +42,7 @@ try{
  if(!window.L)throw Error('Map library unavailable');
  map=L.map('map',{scrollWheelZoom:false}).fitBounds([[47.97,-88.83],[48.11,-88.62]]);
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:18}).addTo(map);routeLayer=L.layerGroup().addTo(map);
- lakes=candidates(await getJSON(queryURL(NHD,{water:true}))).sort((a,b)=>a.name.localeCompare(b.name));
+ lakes=(await loadWaterCandidates()).rows.sort((a,b)=>a.name.localeCompare(b.name));
  $('lake').replaceChildren(...lakes.map(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.name;return o;}));$('lake').disabled=false;
  const richie=lakes.find(x=>/richie|ritchie/i.test(x.name));if(richie)$('lake').value=richie.id;
  $('lake').addEventListener('change',()=>{try{choose();}catch(e){say(e.message);}});
