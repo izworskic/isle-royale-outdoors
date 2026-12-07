@@ -37,6 +37,6 @@ if not all(water.contains(Point(p)) for p in nodes):raise ValueError("Node outsi
 if not all(water.contains(LineString([nodes[a],nodes[b]])) for a,b in edges):raise ValueError("Edge outside original water")
 if len(nodes)>50000 or len(edges)>150000:raise ValueError("Mesh artifact exceeds runtime limits")
 id="siskiwit-candidate"
-artifact={"status":"candidate-only","water":{"id":id,"name":"Siskiwit Lake","source":"USGS NHD original waterbody","rings":f["geometry"]["coordinates"]},"mesh":{"schemaVersion":1,"waterId":id,"nodes":[list(inverse(*p)) for p in nodes],"edges":edges},"start":list(inverse(start.x,start.y)),"end":list(inverse(end.x,end.y)),"sourceMarginMeters":5,"triangles":len(triangles)}
+artifact={"status":"candidate-only","water":{"id":id,"name":"Siskiwit Lake","source":"USGS NHD original waterbody","rings":f["geometry"]["coordinates"]},"mesh":{"schemaVersion":1,"waterId":id,"modeledMarginMeters":4.8,"nodes":[list(inverse(*p)) for p in nodes],"edges":edges},"start":list(inverse(start.x,start.y)),"end":list(inverse(end.x,end.y)),"sourceMarginMeters":5,"triangles":len(triangles)}
 (root/"runtime-mesh-candidate.json").write_text(json.dumps(artifact,separators=(",",":")))
 print(json.dumps({"status":"candidate-only","triangles":len(triangles),"nodes":len(nodes),"edges":len(edges)},indent=2))
