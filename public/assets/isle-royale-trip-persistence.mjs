@@ -32,7 +32,7 @@ export function restoreTrip(network,doc){
   if(l.mode==='portage'){
    const p=network.ports.get(l.officialPortageId);
    if(!p||p.evidenceId!==l.evidenceId||p.miles!==l.miles||p.geometry.length!==l.geometry.length||![p.geometry,[...p.geometry].reverse()].some(g=>g.every((v,i)=>same(v,l.geometry[i]))))throw Error('Saved portage differs from accepted geometry');
-   return {...l,miles:p.miles};
+   return {mode:'portage',from:l.from,to:l.to,geometry:structuredClone(l.geometry),officialPortageId:l.officialPortageId,evidenceId:p.evidenceId,miles:p.miles};
   }
   if(l.mode!=='paddle')throw Error('Unsupported leg');
   let accepted=false;
@@ -46,7 +46,7 @@ export function restoreTrip(network,doc){
   if(!accepted)throw Error('Saved paddle geometry is not within reviewed water');
   const miles=l.geometry.reduce((n,p,i)=>n+(i?distanceMiles(ll(l.geometry[i-1]),ll(p)):0),0);
   if(!Number.isFinite(l.miles)||Math.abs(l.miles-miles)>1e-6||miles<=0)throw Error('Saved distance does not match geometry');
-  return {...l,miles};
+  return {mode:'paddle',from:l.from,to:l.to,geometry:structuredClone(l.geometry),evidenceId:l.evidenceId,miles};
  };
  for(const [i,d] of raw.days.entries()){
   if(!Array.isArray(d.waypoints)||!d.waypoints.length||d.waypoints.length>1000||!Array.isArray(d.legs)||d.legs.length>1000||typeof d.ended!=='boolean')throw Error('Invalid saved day');
