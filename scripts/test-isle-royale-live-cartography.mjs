@@ -37,7 +37,7 @@ async function inspect(page,style,label,width,responses){
   const covered=tiles.reduce((a,t)=>a+Math.max(0,Math.min(t.right,b.right)-Math.max(t.left,b.left))*Math.max(0,Math.min(t.bottom,b.bottom)-Math.max(t.top,b.top)),0);
   return tiles.length>=2&&covered>=b.width*b.height*.95;
  },{service,style},{timeout:35000});
- try{await wait();}catch(e){console.log('Live tile retry',label,width,await page.locator('#basemap-state').getAttribute('data-state'));await page.locator('[data-basemap="'+style+'"]').click();await wait();}
+ try{await wait();}catch(e){console.log('Live tile retry',label,width,await page.locator('#basemap-state').getAttribute('data-state'));await page.locator('button[data-basemap="'+style+'"]').click();await wait();}
  await page.locator('#map').scrollIntoViewIfNeeded();
  const png=await page.locator('#map').screenshot();
  const stats=await page.evaluate(async data=>{
@@ -107,9 +107,9 @@ try{
     assert.equal(await page.locator('[data-route-emphasis="muted"]').count(),0);
    }
    if(width===390||width===1440){
-    await page.locator('[data-basemap="imagery"]').click();
+    await page.locator('button[data-basemap="imagery"]').click();
     await inspect(page,'imagery',pilot?'five-day-aerial':'whole-island-aerial',width,responses);
-    await page.locator('[data-basemap="topo"]').click();
+    await page.locator('button[data-basemap="topo"]').click();
     await page.locator('#fit-island').click();
     await inspect(page,'topo','returned-to-island',width,responses);
    }
