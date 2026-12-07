@@ -18,6 +18,8 @@ on:
       - 'scripts/compile-isle-royale-pilot-review-map.py'
       - 'scripts/rehearse-isle-royale-five-day.py'
       - 'scripts/render-isle-royale-pilot-evidence.mjs'
+      - 'scripts/test-isle-royale-live-cartography.mjs'
+      - 'public/isle-royale-map/expedition-preview/**'
       - 'scripts/validate-isle-royale-runtime-mesh.mjs'
       - 'scripts/harvest-isle-royale-landing-imagery.mjs'
       - 'public/assets/isle-royale-water-mesh.mjs'
@@ -88,7 +90,7 @@ jobs:
     needs: collect
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,10 +105,19 @@ jobs:
       - run: npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund playwright@1.56.1 leaflet@1.9.4
       - run: npx playwright install --with-deps chromium
       - run: node scripts/render-isle-royale-pilot-evidence.mjs
+      - run: node scripts/test-isle-royale-live-cartography.mjs --pilot
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: isle-royale-pilot-visual-evidence
           path: pilot-visual-evidence/
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isle-royale-live-pilot-cartography
+          path: live-cartography-evidence/
           retention-days: 7
           if-no-files-found: warn
