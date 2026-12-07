@@ -111,3 +111,47 @@ for i,(a,b,legs) in enumerate(scenarios,1):
 receipt={'status':'candidate-five-day-rehearsal','days':rows,'anchors':list(anchors.values()),'acceptedLandings':0,'acceptedOvernightApproaches':0,'notice':'Logical day continuity only. Mapped water and carry lines deliberately disconnected at unresolved access gaps. No claim of verified pickup, landing or campsite access. Time excludes access gaps, breaks, weather and permits.'}
 (root/'five-day-rehearsal.json').write_text(json.dumps(receipt,indent=2));(root/'five-day-rehearsal.geojson').write_text(json.dumps({'type':'FeatureCollection','properties':{'status':'candidate-only'},'features':features},separators=(',',':')))
 print(json.dumps({'status':receipt['status'],'days':rows,'maxGapMeters':max(a['gapMeters'] for a in anchors.values()),'anchors':len(anchors),'paddleMiles':round(sum(r['paddleMiles'] for r in rows),3),'carryMiles':round(sum(r['officialPortageMiles'] for r in rows),3)},indent=2))
+
+# Build an isolated, non-release interactive test input. The accepted-network
+# compiler must reject this artifact without the explicit rehearsal mode.
+import hashlib,re
+review={'review':'candidate-only'}
+used={a['water'] for a in anchors.values()}
+waterrows={}
+for row in queue['water']:
+ if row['name'] not in used or row['status']!='candidate-water':continue
+ name=row['name'];f=read('island-review-queue/'+row['file']);g=shape(f['geometry'])
+ parts=list(g.geoms) if g.geom_type=='MultiPolygon' else [g]
+ points=[Point(a['point']) for a in anchors.values() if a['water']==name]
+ matches=[p for p in parts if all(p.contains(q) for q in points)]
+ if len(matches)!=1:raise ValueError('No unique original water component '+name)
+ id=re.sub(r'[^a-z0-9]+','-',name.lower()).strip('-')
+ aliases={'Siskiwit Lake':['Wood Lake'],'Lake LeSage':['LeSage Lake']}.get(name,[])
+ waterrows[name]={'id':id,'name':name,'candidateAliases':aliases,'source':'USGS NHD original source mask','rings':mapping(matches[0])['coordinates'],'evidenceId':'NHD-candidate:'+id,**review}
+def latlon(p):return [p[1],p[0]]
+def point(id):
+ a=anchors[id]
+ return {'id':id,'waterId':waterrows[a['water']]['id'],'point':latlon(a['point']),'evidenceId':a['source'],**review}
+official=json.loads(Path('public/isle-royale-map/data/official-portages-2026.json').read_text())
+facts={p['number']:p for p in official['portages']}
+portrows=[{'officialPortageId':facts[n]['id'],'entry':point(p['from']['id']),'exit':point(p['to']['id']),'geometry':[latlon(v) for v in p['geometry']],'evidenceId':'NPS-carry-candidate:'+str(n),**review} for n,p in sorted(ports.items())]
+places=[{**point('p11-a'),'id':'arrival','name':'McCargoe dock area (candidate)','kind':'dock'}]
+for id,name in [('west-chickenbone','West Chickenbone'),('richie-canoe','Lake Richie Canoe'),('intermediate','Intermediate Lake'),('wood','Wood Lake'),('chippewa-area','Chippewa Harbor area')]:
+ places.append({**point(id),'name':name+' (candidate)','kind':'pickup' if id=='chippewa-area' else 'campground','overnightCandidate':id!='chippewa-area'})
+bundle={'schemaVersion':1,'purpose':'geographic-rehearsal-not-release','evidenceId':'NPS-USGS-candidate-rehearsal',**review,'water':list(waterrows.values()),'portages':portrows,'places':places}
+bundle['revision']='rehearsal-'+hashlib.sha256(json.dumps(bundle,sort_keys=True).encode()).hexdigest()[:20]
+def hav(a,b):
+ r=math.pi/180;dy=(b[0]-a[0])*r;dx=(b[1]-a[1])*r
+ h=math.sin(dy/2)**2+math.cos(a[0]*r)*math.cos(b[0]*r)*math.sin(dx/2)**2
+ return 2*6371008.8*math.asin(math.sqrt(min(1,h)))/1609.344
+routes=[]
+for f in features:
+ p=f['properties']
+ if p.get('mode')!='paddle':continue
+ a,b=p['from'],p['to'];geo=[latlon(v) for v in f['geometry']['coordinates']];geo[0]=point(a)['point'];geo[-1]=point(b)['point']
+ miles=sum(hav(x,y) for x,y in zip(geo,geo[1:]));ev=waterrows[p['water']]['evidenceId']
+ for x,y,g in [(a,b,geo),(b,a,list(reversed(geo)))]:
+  routes.append({'from':x,'to':y,'leg':{'mode':'paddle','from':x,'to':y,'geometry':g,'miles':miles,'evidenceId':ev}})
+bundle['precomputed']={'schemaVersion':1,'networkRevision':bundle['revision'],'waterOptions':{'step':20,'shoreWeight':0,'maxChecks':100000000,'maxExpanded':20000},'routes':routes}
+(root/'interactive-rehearsal-network.json').write_text(json.dumps(bundle,separators=(',',':')))
+print(json.dumps({'rehearsalNetwork':bundle['revision'],'waterComponents':len(waterrows),'portages':len(portrows),'candidatePlaces':len(places),'precomputedRoutes':len(routes),'acceptedLandings':0},indent=2))
