@@ -38,6 +38,17 @@ for(const host of ['https://overpass.kumi.systems/api/interpreter','https://over
   receipt.sources.push({name:'osm-candidate-trails',url,count:raw.elements.length,sha256:digest(s),bytes:Buffer.byteLength(s),license:'ODbL',attribution:'OpenStreetMap contributors',names:[...new Set(raw.elements.map(e=>e.tags?.name??e.tags?.portage??e.tags?.canoe??'unnamed'))]});break;
  }catch(e){receipt.errors.push({source:host,message:e.message});}
 }
+// Creek approach investigation: retain areas, waterbodies and flowlines separately.
+const creekBounds='-88.71,48.015,-88.64,48.055';
+for(const [name,layer,where] of [['chippewa-areas',9,'1=1'],['chippewa-flowlines',6,'1=1'],['chippewa-waterbodies',12,'1=1']]){
+ const url='https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/'+layer+'/query?'+new URLSearchParams({where,geometry:creekBounds,geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outSR:'4326',returnGeometry:'true',outFields:'OBJECTID,PERMANENT_IDENTIFIER,GNIS_NAME,FTYPE,FCODE',f:'geojson',resultRecordCount:'2000'});
+ try{
+  const raw=await getJSON(url,{timeout:25000});if(!Array.isArray(raw.features)||raw.features.length>=2000)throw Error('Incomplete creek evidence');
+  const s=JSON.stringify(raw);await writeFile(out+'/'+name+'.json',s);
+  receipt.sources.push({name,url,count:raw.features.length,sha256:digest(s),bytes:Buffer.byteLength(s),types:[...new Set(raw.features.map(f=>f.properties?.FCODE))]});
+ }catch(e){receipt.errors.push({source:name,message:e.message});}
+}
 await writeFile(out+'/receipt.json',JSON.stringify(receipt,null,2));
 console.log(JSON.stringify(receipt,null,2));
-if(receipt.errors.length)process.exitCode=1;
+// Preserve source errors, but do not confuse optional fallback failure with missing required inputs.
+if(!receipt.sources.some(s=>s.name==='nhd-water')||!receipt.sources.some(s=>['nps-trails','nps-national-trails'].includes(s.name)))process.exitCode=1;
