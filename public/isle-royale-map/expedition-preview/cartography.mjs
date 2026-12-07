@@ -16,8 +16,10 @@ export function createAtlas(L,map,controls){
  function select(name){
   const spec=basemaps[name];if(!spec)throw Error('Unknown map style');
   clearTimeout(timer);clearTimeout(refreshTimer);const token=++generation;
-  if(active){active.off();map.removeLayer(active);}
-  kind=name;let loaded=0,errors=0;
+  // Leaflet owns remove listeners for attribution and map event cleanup.
+  // Removing listeners before removing the layer leaks those map listeners.
+  if(active){map.removeLayer(active);active.off();}
+  kind=name;
   const layer=L.tileLayer(spec.url,{attribution:spec.attribution,maxZoom:18,maxNativeZoom:spec.maxNativeZoom,keepBuffer:1,detectRetina:false,updateWhenIdle:true});
   active=layer;
   for(const el of controls.buttons)el.setAttribute('aria-pressed',String(el.dataset.basemap===name));
@@ -40,10 +42,10 @@ export function createAtlas(L,map,controls){
    if(coverage>=.99&&!layer.isLoading()){clearTimeout(timer);state('ready','Map tiles loaded');}
    else if(!layer.isLoading())state(coverage>0?'partial':'unavailable',coverage>0?'Some map tiles are missing. Try another map style.':'Map tiles unavailable. Try another map style.');
   },300);};
-  const begin=()=>{if(!isCurrent())return;loaded=0;errors=0;state('loading','Loading '+spec.label.toLowerCase()+' map…');clearTimeout(timer);timer=setTimeout(()=>{if(isCurrent())state('unavailable','Map tiles are slow or unavailable. Try another map style.');},12000);};
+  const begin=()=>{if(!isCurrent())return;state('loading','Loading '+spec.label.toLowerCase()+' map…');clearTimeout(timer);timer=setTimeout(()=>{if(isCurrent())state('unavailable','Map tiles are slow or unavailable. Try another map style.');},12000);};
   layer.on('loading',begin);
-  layer.on('tileload',()=>{if(isCurrent()){loaded++;refresh();}});
-  layer.on('tileerror',()=>{if(isCurrent()){errors++;refresh();}});
+  layer.on('tileload',()=>{if(isCurrent())refresh();});
+  layer.on('tileerror',()=>{if(isCurrent())refresh();});
   layer.on('load',()=>{if(!isCurrent())return;clearTimeout(timer);refresh();});
   layer.on('add',refresh);layer.on('remove',()=>{clearTimeout(refreshTimer);});
   if(controls.refreshMap)map.off('moveend zoomend resize',controls.refreshMap);controls.refreshMap=refresh;map.on('moveend zoomend resize',refresh);
