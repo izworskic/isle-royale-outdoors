@@ -8,7 +8,7 @@ export const basemaps=Object.freeze({
 });
 export const islandBounds=[[47.84,-89.25],[48.20,-88.41]];
 export function createAtlas(L,map,controls){
- let active=null,kind=null,generation=0,timer=null;
+ let active=null,kind=null,generation=0,timer=null,refreshTimer=null;
  function state(value,message){
   controls.state.dataset.state=value;controls.state.textContent=message;
   controls.state.hidden=value==='ready';controls.retry.hidden=!['partial','unavailable'].includes(value);
@@ -23,11 +23,30 @@ export function createAtlas(L,map,controls){
   for(const el of controls.buttons)el.setAttribute('aria-pressed',String(el.dataset.basemap===name));
   controls.map.dataset.basemap=name;
   const isCurrent=()=>token===generation;
+  const visibleCoverage=()=>{
+   const container=layer.getContainer(),b=controls.map.getBoundingClientRect();
+   if(!container||!b.width||!b.height)return 0;
+   const rects=[...container.querySelectorAll('img.leaflet-tile-loaded')].filter(i=>i.complete&&i.naturalWidth>0&&i.naturalHeight>0).map(i=>i.getBoundingClientRect()).map(t=>[Math.max(t.left,b.left),Math.max(t.top,b.top),Math.min(t.right,b.right),Math.min(t.bottom,b.bottom)]).filter(t=>t[2]>t[0]&&t[3]>t[1]);
+   // Union coverage, not a sum of overlapping tiles during zoom transitions.
+   const xs=[...new Set(rects.flatMap(t=>[t[0],t[2]]))].sort((a,b)=>a-b);let area=0;
+   for(let i=1;i<xs.length;i++){const x=(xs[i-1]+xs[i])/2,ys=rects.filter(t=>t[0]<=x&&t[2]>=x).map(t=>[t[1],t[3]]).sort((a,b)=>a[0]-b[0]);let top=-Infinity,length=0;
+    for(const [a,z] of ys){length+=Math.max(0,z-Math.max(a,top));top=Math.max(top,z);}
+    area+=(xs[i]-xs[i-1])*length;
+   }return area/(b.width*b.height);
+  };
+  const refresh=()=>{if(!isCurrent())return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{
+   if(!isCurrent())return;const coverage=visibleCoverage();
+   controls.state.dataset.coverage=coverage.toFixed(3);
+   if(coverage>=.99&&!layer.isLoading()){clearTimeout(timer);state('ready','Map tiles loaded');}
+   else if(!layer.isLoading())state(coverage>0?'partial':'unavailable',coverage>0?'Some map tiles are missing. Try another map style.':'Map tiles unavailable. Try another map style.');
+  },300);};
   const begin=()=>{if(!isCurrent())return;loaded=0;errors=0;state('loading','Loading '+spec.label.toLowerCase()+' map…');clearTimeout(timer);timer=setTimeout(()=>{if(isCurrent())state('unavailable','Map tiles are slow or unavailable. Try another map style.');},12000);};
   layer.on('loading',begin);
-  layer.on('tileload',()=>{if(isCurrent())loaded++;});
-  layer.on('tileerror',()=>{if(isCurrent())errors++;});
-  layer.on('load',()=>{if(!isCurrent())return;clearTimeout(timer);if(loaded>0&&!errors)state('ready','Map tiles loaded');else state(loaded?'partial':'unavailable',loaded?'Some map tiles are missing. Try another map style.':'Map tiles unavailable. Try another map style.');});
+  layer.on('tileload',()=>{if(isCurrent()){loaded++;refresh();}});
+  layer.on('tileerror',()=>{if(isCurrent()){errors++;refresh();}});
+  layer.on('load',()=>{if(!isCurrent())return;clearTimeout(timer);refresh();});
+  layer.on('add',refresh);layer.on('remove',()=>{clearTimeout(refreshTimer);});
+  map.off('moveend zoomend resize',controls.refreshMap);controls.refreshMap=refresh;map.on('moveend zoomend resize',refresh);
   begin();layer.addTo(map);
  }
  const fitIsland=()=>map.fitBounds(islandBounds,{padding:[16,16],animate:false});
