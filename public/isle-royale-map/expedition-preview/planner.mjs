@@ -6,6 +6,9 @@ let transport=null,weatherRequest=0;
 const storageKey='isle-royale-expedition-v1';
 let future=[],preserveDraft=true,editing=null,comparing=false,comparisonLayer=null;
 const $=id=>document.getElementById(id),say=s=>$('status').textContent=s;
+const concept=new URLSearchParams(location.search).get('concept');
+if(['atlas','daybook','gateway'].includes(concept))document.body.dataset.concept=concept;
+if(concept==='gateway')$('transport-panel').open=true;
 let map,base,lines,network,bundle,official,worker,pending=null,loaded=false,seq=0,trip=newTrip(),past=[];
 const colors=['#1c6f96','#2b7d52','#8055a1','#ae6629','#256d75'];
 const current=()=>trip.days.at(-1),last=()=>current()?.waypoints.at(-1);
@@ -38,7 +41,7 @@ function startWorker(){
  worker.onmessage=({data:r})=>{
   if(!pending||r.id!==pending.id)return;
   const p=pending;pending=null;
-  if(p.kind==='load'){loaded=r.status==='loaded-network'&&r.revision===network.revision;say(loaded?'Click water or a place marker to set your start.':'Routing network did not load.');render();return;}
+  if(p.kind==='load'){loaded=r.status==='loaded-network'&&r.revision===network.revision;if(loaded)$('network-panel').open=false;say(loaded?'Click water or a place marker to set your start.':'Routing network did not load.');render();return;}
   if(p.kind==='compare'){
    comparing=false;
    if(r.status!=='ok'||r.revision!==network.revision||p.request.revision!==trip.revision){say('Comparison unavailable; current route retained.');render();return;}
@@ -119,6 +122,11 @@ function drawNetwork(){
 }
 function render(){
  const ready=loaded&&!pending,active=ready&&!editing&&!comparing,d=current(),p=last(),open=active&&d&&!d.ended&&!trip.finished;
+ $('day-indicator').textContent=d?'Day '+trip.days.length+' · '+(trip.finished?'Trip complete':d.ended?'Day complete':'Planning'):'Your expedition';
+ $('trip-heading').textContent=trip.finished?'Your expedition is ready to review':d?.ended?'Ready for the next day':d?'Build your day':'Start on the map';
+ $('map-prompt').textContent=pending?'Calculating…':editing?'Choose the new waypoint':comparing?'Choose a destination to compare':trip.finished?'Review your route':d?.ended?'Start the next day':d?'Click to add your next waypoint':'Choose your starting water or dock';
+ $('pace-chip').textContent=trip.prefs.paddle+' mph · '+(['','single','double','triple'][trip.prefs.carries]??'')+' carry';
+ $('fit-route').disabled=!loaded;
  const available=p&&network?[...network.ports.values()].filter(x=>[x.entry.waterId,x.exit.waterId].includes(p.waterId)):[];
  const prior=$('portage').value;$('portage').replaceChildren(...available.map(x=>{const o=document.createElement('option');o.value=x.officialPortageId;o.textContent='P'+x.number+' · '+(x.entry.waterId===p.waterId?network.waters.get(x.exit.waterId).name:network.waters.get(x.entry.waterId).name)+' · '+x.miles.toFixed(1)+' mi';return o;}));if(available.some(x=>x.officialPortageId===prior))$('portage').value=prior;
  $('portage').disabled=!open||!available.length;$('cross').disabled=$('portage').disabled;$('cancel').disabled=!editing&&!comparing&&!['route','camps','edit','compare'].includes(pending?.kind);$('find-camps').disabled=!open;$('compare').disabled=!open;$('remaining').disabled=!!pending;
@@ -128,7 +136,7 @@ function render(){
  for(const id of ['export-trip','export-gpx','export-geojson','export-field'])$(id).disabled=!active||!d;
  for(const k of ['paddle','walk','carries','handling'])$(k).disabled=!!pending||!!editing||comparing;
  if(lines){lines.clearLayers();for(const [i,day] of trip.days.entries()){for(const l of day.legs)L.polyline(l.geometry,{color:colors[i%colors.length],weight:4,dashArray:l.mode==='portage'?'7 5':null,interactive:false}).addTo(lines);for(const w of day.waypoints)L.circleMarker(w.point,{radius:5,color:'#fff',weight:2,fillColor:colors[i%colors.length],fillOpacity:1,interactive:false}).addTo(lines);}}
- let total=0,hours=0;const rows=tripSummary(trip);$('days').replaceChildren(...rows.map(row=>{total+=row.paddle+row.portage;hours+=row.hours;const a=document.createElement('article');a.className='day';const h=document.createElement('strong');h.textContent='Day '+row.day+' · '+(row.ended?'Closed':'Planning');const p=document.createElement('p');p.textContent=row.paddle.toFixed(2)+' mi paddle · '+row.portage.toFixed(2)+' mi portage · '+row.walking.toFixed(2)+' mi walked · '+Math.round(row.hours*60)+' min';a.append(h,p);
+ let total=0,hours=0;const rows=tripSummary(trip);$('days').replaceChildren(...rows.map(row=>{total+=row.paddle+row.portage;hours+=row.hours;const a=document.createElement('article');a.className='day';const h=document.createElement('strong');h.textContent='Day '+row.day+' · '+(row.ended?'Complete':'Planning');h.style.borderLeft='4px solid '+colors[(row.day-1)%colors.length];h.style.paddingLeft='8px';const endpoints=document.createElement('p');endpoints.className='fine';endpoints.textContent=(row.start.name??network?.waters.get(row.start.waterId)?.name??'Water waypoint')+' → '+(row.end.name??network?.waters.get(row.end.waterId)?.name??'Water waypoint');const p=document.createElement('p');p.textContent=row.paddle.toFixed(2)+' mi paddle · '+row.portage.toFixed(2)+' mi portage · '+row.walking.toFixed(2)+' mi walked · '+Math.round(row.hours*60)+' min';a.append(h,endpoints,p);
  const day=trip.days[row.day-1],extensions=dayExtensions(day);
  for(let i=1;i<day.waypoints.length-1;i++){
   if([extensions[i-1],extensions[i]].some(legs=>legs.some(l=>l.mode==='portage')))continue;
@@ -145,6 +153,7 @@ try{
  const response=await fetch('../data/official-portages-2026.json');if(!response.ok)throw Error('Official portage table unavailable');official=await response.json();
  $('network').onchange=async()=>{try{const f=$('network').files[0];if(!f||f.size>15000000)throw Error('Network file missing or too large');const candidate=JSON.parse(await f.text()),compiled=compilePaddleNetwork(candidate,official);if(trip.days.length&&!window.confirm('Replace current draft with a new geographic network?'))return;bundle=candidate;network=compiled;editing=null;clearCamps();trip=newTrip(prefs());past=[];future=[];preserveDraft=true;drawNetwork();$('availability').textContent='Development network loaded · '+network.revision;startWorker();}catch(e){say('Network not accepted: '+e.message);}};
  map.on('click',e=>{if(!loaded||pending)return;const point=[e.latlng.lat,e.latlng.lng],matches=[...network.waters.values()].filter(w=>w.compiled.inside(w.projection.forward([point[1],point[0]])));if(matches.length!==1){say('Click a single mapped waterbody or choose a place marker.');return;}go(clickWaypoint(network,{id:'waypoint-'+(++seq),waterId:matches[0].id,point}));});
+ $('fit-route').onclick=()=>{const points=trip.days.flatMap(d=>d.legs.flatMap(l=>l.geometry).concat(d.waypoints.map(w=>w.point)));if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[30,30],maxZoom:15});else if(base.getLayers().length)map.fitBounds(base.getBounds(),{padding:[20,20]});};
  $('cross').onclick=()=>{try{if(!loaded||pending||!last())return;const id=String(++seq);pending={id,kind:'route'};worker.postMessage({id,type:'cross-portage',revision:network.revision,from:last(),portageId:$('portage').value,options:{step:20,shoreWeight:1.5,maxChecks:100000000,maxExpanded:20000}});say('Calculating approach and carry…');render();}catch(e){say(e.message);}};
  $('compare').onclick=()=>{clearComparison();comparing=true;say('Click a destination to compare route strategies.');render();};
  $('wind-from').oninput=$('wind-speed').oninput=()=>{if(!pending&&!comparing){clearComparison();render();}};
