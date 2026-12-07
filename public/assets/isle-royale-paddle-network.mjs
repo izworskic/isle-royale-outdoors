@@ -44,6 +44,7 @@ export function paddleBetween(network,from,to,options={}){
  // Geometry cache belongs to one immutable compiled network. Key includes exact endpoints
  // and every supported search option; pace and waypoint IDs are deliberately not geometry inputs.
  const keys=['step','shoreWeight','preferredShore','maxExpanded','maxChecks'];
+ if(keys.some(k=>options[k]!==undefined&&!Number.isFinite(options[k])))throw Error('Invalid water search options');
  const key=JSON.stringify([a.waterId,a.point,b.point,keys.map(k=>options[k]??null)]);
  const cache=network.routeCache;
  if(cache.has(key)){
