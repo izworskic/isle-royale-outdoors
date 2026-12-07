@@ -134,7 +134,13 @@ def point(id):
  return {'id':id,'waterId':waterrows[a['water']]['id'],'point':latlon(a['point']),'evidenceId':a['source'],**review}
 official=json.loads(Path('public/isle-royale-map/data/official-portages-2026.json').read_text())
 facts={p['number']:p for p in official['portages']}
-portrows=[{'officialPortageId':facts[n]['id'],'entry':point(p['from']['id']),'exit':point(p['to']['id']),'geometry':[latlon(v) for v in p['geometry']],'evidenceId':'NPS-carry-candidate:'+str(n),**review} for n,p in sorted(ports.items())]
+portrows=[]
+def physical(name):return {'Wood Lake':'Siskiwit Lake','LeSage Lake':'Lake LeSage'}.get(name,name)
+for n,p in sorted(ports.items()):
+ fact=facts[n];a,b=p['from'],p['to'];g=p['geometry']
+ if (a['water'],b['water'])==(physical(fact['to']),physical(fact['from'])):a,b=b,a;g=list(reversed(g))
+ if (a['water'],b['water'])!=(physical(fact['from']),physical(fact['to'])):raise ValueError('Carry identity mismatch '+str(n))
+ portrows.append({'officialPortageId':fact['id'],'entry':point(a['id']),'exit':point(b['id']),'geometry':[latlon(v) for v in g],'evidenceId':'NPS-carry-candidate:'+str(n),**review})
 places=[{**point('p11-a'),'id':'arrival','name':'McCargoe dock area (candidate)','kind':'dock'}]
 for id,name in [('west-chickenbone','West Chickenbone'),('richie-canoe','Lake Richie Canoe'),('intermediate','Intermediate Lake'),('wood','Wood Lake'),('chippewa-area','Chippewa Harbor area')]:
  places.append({**point(id),'name':name+' (candidate)','kind':'pickup' if id=='chippewa-area' else 'campground','overnightCandidate':id!='chippewa-area'})
