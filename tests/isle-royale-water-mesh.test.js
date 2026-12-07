@@ -1,0 +1,12 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const shore=import('../public/assets/isle-royale-shore-routing.mjs'),mesh=import('../public/assets/isle-royale-water-mesh.mjs');
+const ring=[[0,0],[200,0],[200,80],[380,80],[380,0],[580,0],[580,200],[380,200],[380,90],[200,90],[200,200],[0,200],[0,0]];
+const fixture={schemaVersion:1,waterId:'channel',nodes:[[100,100],[190,85],[290,85],[390,85],[480,100]],edges:[[0,1],[1,2],[2,3],[3,4]]};
+test('mesh routes through narrow mapped channel without a land shortcut',async()=>{
+ const s=await shore,m=await mesh,w=s.compileWaterMask({schemaVersion:1,units:'meters',revision:'channel',evidenceId:'synthetic',rings:[ring]}),g=m.compileWaterMesh(w,fixture,p=>p);
+ const r=m.meshWaterRoute(w,g,[100,150],[480,150],{shoreWeight:0});
+ assert.equal(r.status,'ok');assert.deepEqual(r.geometry[0],[100,150]);assert.deepEqual(r.geometry.at(-1),[480,150]);assert.ok(r.geometry.every((p,i)=>!i||w.clear(r.geometry[i-1],p)));assert.equal(w.clear([100,150],[480,150]),false);
+ assert.equal(m.meshWaterRoute(w,g,[100,150],[480,150],{maxChecks:1}).status,'budget-exceeded');
+ const bad=structuredClone(fixture);bad.nodes.push([480,150],[100,150]);bad.edges.push([5,6]);assert.throws(()=>m.compileWaterMesh(w,bad,p=>p),/crosses/);
+ assert.throws(()=>m.compileWaterMesh(w,{...fixture,waterId:'wrong'},p=>p));
+});
