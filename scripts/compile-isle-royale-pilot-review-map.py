@@ -12,7 +12,7 @@ for row in queue["water"]:
  f=read("island-review-queue/"+row["file"])
  g=shape(f["geometry"])
  if not g.is_valid or g.is_empty:raise ValueError("Invalid source water geometry")
- features.append({"type":"Feature","properties":{"kind":"water","name":row["name"],"review":"candidate-only"},"geometry":f["geometry"]})
+ features.append({"type":"Feature","properties":{"kind":"water","name":row["name"],"artificialClip":bool(f["properties"].get("artificialClip")),"review":"candidate-only"},"geometry":f["geometry"]})
 for f in read("pilot-margin-routes.geojson")["features"]:
  features.append({"type":"Feature","properties":{"kind":"paddle","name":f["properties"]["water"],"miles":f["properties"]["miles"],"review":"candidate-only"},"geometry":f["geometry"]})
 for p in read("portage-candidates.json")["portages"]:
