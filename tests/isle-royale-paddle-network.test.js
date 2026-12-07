@@ -56,3 +56,11 @@ test('seven-day trip survives snapshot restore without rerouting and exports per
  const wrong=structuredClone(doc);wrong.trip.days[0].legs[1].geometry[0][0]+=.0001;assert.throws(()=>p.restoreTrip(g,wrong));
  const fake=structuredClone(doc);fake.trip.days[0].waypoints.at(-1).id='fake-camp';assert.throws(()=>p.restoreTrip(g,fake));
 });
+
+test('water geometry cache reuses exact endpoints across waypoint IDs without sharing mutable results',async()=>{
+ const n=await net,g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'a1',waterId:'a',point:[48.005,-88.798]}),b=n.clickWaypoint(g,{id:'b1',waterId:'a',point:[48.005,-88.793]});
+ const opt={shoreWeight:0},r=n.paddleBetween(g,a,b,opt);assert.equal(r.status,'ok');assert.equal(g.cacheHits,0);
+ const q=n.paddleBetween(g,{...a,id:'a2'},{...b,id:'b2'},opt);assert.equal(g.cacheHits,1);assert.equal(q.legs[0].from,'a2');assert.equal(q.legs[0].to,'b2');assert.deepEqual(q.legs[0].geometry,r.legs[0].geometry);
+ q.legs[0].geometry[0][0]=0;const z=n.paddleBetween(g,a,b,opt);assert.equal(z.legs[0].geometry[0][0],48.005);assert.equal(g.cacheHits,2);
+ n.paddleBetween(g,a,b,{shoreWeight:1});assert.equal(g.cacheHits,2);
+});
