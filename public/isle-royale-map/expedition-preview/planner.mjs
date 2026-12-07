@@ -29,7 +29,7 @@ function go(point){
   if(!current()){apply(startTrip(trip,point));say('Start set. Click another water point.');return;}
   if(current().ended){say('Start the next day before extending the trip.');return;}
   const q=requestExtension(trip,point),id=String(++seq);pending={id,kind:'route',request:q};
-  worker.postMessage({id,type:'paddle-between',revision:network.revision,from:q.from,to:q.to,options:{step:20,shoreWeight:1.5,maxChecks:100000000,maxExpanded:20000}});say('Calculating water-only route…');render();
+  worker.postMessage({id,type:'expedition-route',revision:network.revision,from:q.from,to:q.to,options:{prefs:q.prefs,waterOptions:{step:20,shoreWeight:1.5,maxChecks:100000000,maxExpanded:20000}}});say('Calculating paddling and portage route…');render();
  }catch(e){say(e.message);}
 }
 function drawNetwork(){
