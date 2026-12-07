@@ -37,6 +37,7 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#end').disabled);
   assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
   await page.locator('#undo').click();
+  await page.locator('details').filter({has:page.locator('#cross')}).locator('summary').click();
   await page.locator('#cross').click();
   await page.waitForFunction(()=>document.querySelector('#days').textContent.includes('0.20 mi portage'));
   assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
@@ -47,21 +48,41 @@ try{
   await page.locator('[data-place-id="pickup"]').click();
   await page.waitForFunction(()=>!document.querySelector('#finish').disabled);
   await page.locator('#finish').click();assert.match(await page.locator('#status').innerText(),/Trip finished/);
+  await page.locator('details').filter({has:page.locator('#paddle')}).locator('summary').click();
   const before=await page.locator('#summary').innerText();await page.locator('#paddle').fill('3.5');await page.locator('#paddle').dispatchEvent('change');assert.notEqual(await page.locator('#summary').innerText(),before);
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('isle-royale-expedition-v1')));
   assert.equal(saved.trip.finished,true);assert.equal(saved.trip.days.length,2);
+  await page.locator('#transport-panel summary').click();
   await page.locator('#arrive-date').fill('2027-07-01');await page.locator('#depart-date').fill('2027-07-02');
   await page.locator('#arrive-time').fill('10:00');await page.locator('#depart-time').fill('16:00');
   await page.locator('#check-transport').click();assert.match(await page.locator('#transport-result').innerText(),/Fixture pickup/);
+  await page.locator('details').filter({has:page.locator('#export-field')}).locator('summary').click();
   const fieldPromise=page.waitForEvent('download');await page.locator('#export-field').click();const field=await fieldPromise;assert.equal(field.suggestedFilename(),'isle-royale-field-notebook.html');
   const dlPromise=page.waitForEvent('download');await page.locator('#export-gpx').click();const dl=await dlPromise;assert.equal(dl.suggestedFilename(),'isle-royale-trip.gpx');
   await page.reload();await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
   await page.waitForFunction(()=>!document.querySelector('#restore').disabled);
+  await page.locator('details').filter({has:page.locator('#restore')}).locator('summary').click();
   await page.locator('#restore').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('restored without rerouting'));
   assert.match(await page.locator('#days').innerText(),/Day 2/);
   await page.locator('#undo').click();await page.locator('#redo').click();assert.match(await page.locator('#days').innerText(),/Day 2/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  assert.deepEqual(errors,[]);await page.screenshot({path:out+'/'+viewport.width+'.png',fullPage:true});results.push({viewport,status:'synthetic-workflow-pass'});await page.close();
+  assert.deepEqual(errors,[]);await page.locator('#workspace').scrollIntoViewIfNeeded();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/'+viewport.width+'.png',fullPage:true});results.push({viewport,status:'synthetic-workflow-pass'});await page.close();
+ }
+ // Distinct layout concepts: render actual working UI at four target widths.
+ for(const concept of ['atlas','daybook','gateway'])for(const width of [360,390,768,1440]){
+  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
+  await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
+  await page.goto(url+'?concept='+concept);
+  await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'));
+  assert.equal(await page.locator('body').getAttribute('data-concept'),concept);
+  await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-start.png'});
+  await page.locator('[data-place-id="start"]').click();await page.locator('[data-place-id="camp"]').click();
+  await page.waitForFunction(()=>!document.querySelector('#end').disabled);
+  await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-trip.png'});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.deepEqual(errors,[]);results.push({concept,width,status:'concept-rendered-with-synthetic-fixture'});await page.close();
  }
  console.log(JSON.stringify(results,null,2));
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
