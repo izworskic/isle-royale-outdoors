@@ -45,7 +45,7 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#end').disabled);
   await page.locator('#end').click();await page.locator('#next').click();
   assert.match(await page.locator('#days').innerText(),/Day 2/);
-  await page.locator('[data-place-id="pickup"]').click();
+  await page.locator('#places-panel summary').click();await page.locator('#place-choice').selectOption('pickup');await page.locator('#go-place').click();
   await page.waitForFunction(()=>!document.querySelector('#finish').disabled);
   await page.locator('#finish').click();assert.match(await page.locator('#status').innerText(),/Trip finished/);
   await page.locator('details').filter({has:page.locator('#paddle')}).locator('summary').click();
