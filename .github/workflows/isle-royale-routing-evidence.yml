@@ -11,6 +11,8 @@ on:
       - 'scripts/diagnose-chippewa-portage.py'
       - 'scripts/compile-isle-royale-geographic-review-queue.py'
       - 'scripts/harvest-isle-royale-island-coverage.mjs'
+      - 'scripts/harvest-isle-royale-national-pois.mjs'
+      - 'scripts/audit-isle-royale-pilot-geography.py'
       - 'scripts/validate-isle-royale-candidate-chain.mjs'
       - 'public/assets/isle-royale-water-source.mjs'
       - '.github/workflows/isle-royale-routing-evidence.yml'
@@ -37,7 +39,7 @@ jobs:
         if: always()
         with:
           python-version: '3.12'
-      - run: python -m pip install --disable-pip-version-check shapely==2.0.7
+      - run: python -m pip install --disable-pip-version-check shapely==2.0.7 pyproj==3.7.2
         if: always()
       - run: python scripts/inspect-isle-royale-coastal-water.py
         if: always()
@@ -50,6 +52,10 @@ jobs:
       - run: node scripts/harvest-isle-royale-island-coverage.mjs
         if: always()
       - run: python scripts/compile-isle-royale-geographic-review-queue.py
+        if: always()
+      - run: node scripts/harvest-isle-royale-national-pois.mjs
+        if: always()
+      - run: python scripts/audit-isle-royale-pilot-geography.py
         if: always()
       - uses: actions/upload-artifact@v4
         if: always()
