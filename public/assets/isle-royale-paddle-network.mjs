@@ -1,5 +1,6 @@
 import {maskFor,distanceMiles} from './isle-royale-water-source.mjs';
 import {compileWaterMask,shoreRoute} from './isle-royale-shore-routing.mjs';
+import {compileWaterMesh,meshWaterRoute} from './isle-royale-water-mesh.mjs';
 import {publishedPortages,metrics,settings} from './isle-royale-expedition-engine.mjs';
 // Release input is a separately reviewed, versioned asset. Candidate harvests must never be passed here.
 const label=x=>typeof x==='string'&&x.trim().length>0;
@@ -12,7 +13,10 @@ export function compilePaddleNetwork(bundle,official){
  const waters=new Map(),ports=new Map(),places=new Map(),inventory=new Map(publishedPortages(official).map(p=>[p.id,p]));
  for(const w of bundle.water){
   if(!reviewed(w)||!label(w.id)||waters.has(w.id)||!label(w.source)||!Array.isArray(w.rings))throw Error('Unaccepted water geometry');
-  const c=maskFor(w);waters.set(w.id,{...w,...c,compiled:compileWaterMask(c.mask)});
+  const c=maskFor(w),compiled=compileWaterMask(c.mask);
+  let mesh=null;
+  if(w.mesh!==undefined){if(!reviewed(w.mesh)||w.mesh.evidenceId!==w.evidenceId)throw Error('Unaccepted water mesh evidence');mesh=compileWaterMesh(compiled,w.mesh,c.projection.forward);}
+  waters.set(w.id,{...w,...c,compiled,mesh});
  }
  function point(p){
   const w=waters.get(p?.waterId);
@@ -64,7 +68,11 @@ export function paddleBetween(network,from,to,options={}){
   const hit=cache.get(key);cache.delete(key);cache.set(key,hit);network.cacheHits++;
   return {status:'ok',revision:network.revision,legs:[{...structuredClone(hit),from:a.id,to:b.id}]};
  }
- const r=shoreRoute(w.compiled,w.projection.forward(lonlat(a.point)),w.projection.forward(lonlat(b.point)),options);
+ const start=w.projection.forward(lonlat(a.point)),end=w.projection.forward(lonlat(b.point));
+ // An accepted mesh is optional and can resolve narrow channels the grid misses.
+ // Both methods have independent bounded work; exact original-mask verification follows.
+ let r=w.mesh?meshWaterRoute(w.compiled,w.mesh,start,end,options):shoreRoute(w.compiled,start,end,options);
+ if(w.mesh&&['no-mesh-attachment','no-mesh-path','budget-exceeded'].includes(r.status))r=shoreRoute(w.compiled,start,end,options);
  if(r.status!=='ok'||r.geometry.length<2||!r.geometry.every((p,i)=>!i||w.compiled.clear(r.geometry[i-1],p)))return {status:r.status==='ok'?'invalid-geometry':r.status,legs:[]};
  const raw=r.geometry.map(w.projection.inverse);const geometry=raw.map(lonlat);geometry[0]=a.point;geometry[geometry.length-1]=b.point;
  // Recheck the exact returned endpoint coordinates after inverse projection.
