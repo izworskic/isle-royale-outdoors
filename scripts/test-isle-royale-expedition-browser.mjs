@@ -1,0 +1,41 @@
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import {readFile,mkdir} from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const root=path.resolve('public'),out='expedition-browser-evidence';await mkdir(out,{recursive:true});
+const official=JSON.parse(await readFile(root+'/isle-royale-map/data/official-portages-2026.json','utf8'));
+const p=official.portages.find(p=>p.number===10),review={review:'accepted',evidenceId:'synthetic-only',reviewReceipt:'browser-fixture-not-geographic-review'};
+const ring=x=>[[x,48],[x+.01,48],[x+.01,48.01],[x,48.01],[x,48]];
+const bundle={schemaVersion:1,revision:'synthetic-browser-fixture',...review,water:[{id:'a',name:p.from,rings:[ring(-88.8)],source:'synthetic',...review},{id:'b',name:p.to,rings:[ring(-88.78)],source:'synthetic',...review}],portages:[{officialPortageId:p.id,...review,entry:{id:'in',waterId:'a',point:[48.005,-88.792],...review},exit:{id:'out',waterId:'b',point:[48.005,-88.778],...review},geometry:[[48.005,-88.792],[48.005,-88.778]]}],places:[{id:'start',name:'Fixture drop-off',kind:'dock',waterId:'a',point:[48.004,-88.798],...review},{id:'camp',name:'Fixture camp',kind:'campground',overnight:true,waterId:'b',point:[48.006,-88.775],...review},{id:'pickup',name:'Fixture pickup',kind:'pickup',waterId:'b',point:[48.008,-88.772],...review}]};
+const server=createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(url.pathname));if(!file.startsWith(root+path.sep))throw Error('Invalid path');const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json','.css':'text/css'};res.writeHead(200,{'Content-Type':types[path.extname(file)]??'application/octet-stream'});res.end(await readFile(file));}catch{res.writeHead(404);res.end();}});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const url='http://127.0.0.1:'+server.address().port+'/isle-royale-map/expedition-preview/planner.html';
+const browser=await chromium.launch({headless:true});
+const results=[];
+try{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  // Deterministic synthetic browser workflow; do not claim external tile delivery or real geographic acceptance.
+  await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
+  await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
+  await page.goto(url);await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'));
+  await page.locator('[data-place-id="start"]').click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
+  await page.locator('#cross').click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+  assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
+  await page.locator('[data-place-id="camp"]').click();
+  await page.waitForFunction(()=>!document.querySelector('#end').disabled);
+  await page.locator('#end').click();await page.locator('#next').click();
+  assert.match(await page.locator('#days').innerText(),/Day 2/);
+  await page.locator('[data-place-id="pickup"]').click();
+  await page.waitForFunction(()=>!document.querySelector('#finish').disabled);
+  await page.locator('#finish').click();assert.match(await page.locator('#status').innerText(),/Trip finished/);
+  const before=await page.locator('#summary').innerText();await page.locator('#paddle').fill('3.5');await page.locator('#paddle').dispatchEvent('change');assert.notEqual(await page.locator('#summary').innerText(),before);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.deepEqual(errors,[]);await page.screenshot({path:out+'/'+viewport.width+'.png',fullPage:true});results.push({viewport,status:'synthetic-workflow-pass'});await page.close();
+ }
+ console.log(JSON.stringify(results,null,2));
+}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
