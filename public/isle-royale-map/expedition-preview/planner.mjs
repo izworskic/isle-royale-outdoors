@@ -15,7 +15,7 @@ function saveDraft(){
  try{const doc=JSON.stringify(snapshotTrip(trip,network.revision));if(doc.length>2500000)throw Error('Large draft');localStorage.setItem(storageKey,doc);$('save-state').textContent='Draft saved on this device.';}
  catch{$('save-state').textContent='Local save unavailable. Export a trip file to keep your work.';}
 }
-function apply(next){clearCamps();past.push(trip);if(past.length>100)past.shift();future=[];trip=next;preserveDraft=false;saveDraft();render();}
+function apply(next){clearCamps();past.push(trip);if(past.length>100)past.shift();future=[];trip=next;if(trip.days.length||!preserveDraft){preserveDraft=false;saveDraft();}render();}
 function syncPace(){for(const [k,v] of Object.entries(trip.prefs))if($(k))$(k).value=v;}
 function requestRestore(doc){
  if(!loaded||pending)return;
@@ -51,7 +51,7 @@ function startWorker(){
 function go(point){
  if(!loaded||pending)return;
  try{
-  if(!current()){apply(startTrip(trip,point));say('Start set. Click another water point.');return;}
+  if(!current()){if(preserveDraft&&readSaved()&&!window.confirm('Start a new draft and replace the saved trip? Restore or export it first if you want to keep it.'))return;apply(startTrip(trip,point));say('Start set. Click another water point.');return;}
   if(current().ended){say('Start the next day before extending the trip.');return;}
   const q=requestExtension(trip,point),id=String(++seq);pending={id,kind:'route',request:q};
   worker.postMessage({id,type:'expedition-route',revision:network.revision,from:q.from,to:q.to,options:{prefs:q.prefs,waterOptions:{step:20,shoreWeight:1.5,maxChecks:100000000,maxExpanded:20000}}});say('Calculating paddling and portage route…');render();
