@@ -10,6 +10,7 @@ class Heap{
 }
 export function compileWaterMesh(mask,artifact,project,{maxChecks=100000000}={}){
  if(artifact?.schemaVersion!==1||artifact.waterId!==mask.revision||!Array.isArray(artifact.nodes)||!Array.isArray(artifact.edges)||artifact.nodes.length<2||artifact.nodes.length>50000||artifact.edges.length>150000)throw Error('Invalid water mesh contract');
+ const margin=artifact.modeledMarginMeters??0;if(!Number.isFinite(margin)||margin<0||margin>20)throw Error('Invalid mesh margin');
  let checks=0;const spend=()=>{if(++checks>maxChecks)throw Error('Mesh validation budget exceeded');};
  const nodes=artifact.nodes.map(p=>{if(!valid(p))throw Error('Invalid mesh point');const q=project(p);if(!mask.inside(q,spend))throw Error('Mesh point outside water');return q;});
  const adj=nodes.map(()=>[]),seen=new Set();
@@ -17,10 +18,10 @@ export function compileWaterMesh(mask,artifact,project,{maxChecks=100000000}={})
   if(!Array.isArray(edge)||edge.length!==2||!edge.every(i=>Number.isInteger(i)&&i>=0&&i<nodes.length)||edge[0]===edge[1])throw Error('Invalid mesh edge');
   const [a,b]=edge,k=Math.min(a,b)+':'+Math.max(a,b);
   if(seen.has(k))throw Error('Duplicate mesh edge');seen.add(k);
-  if(!mask.clear(nodes[a],nodes[b],spend))throw Error('Mesh edge crosses water boundary');
+  if(!mask.clearWithMargin(nodes[a],nodes[b],margin,spend))throw Error('Mesh edge crosses water boundary');
   adj[a].push(b);adj[b].push(a);
  }
- return {nodes,adj,revision:mask.revision,checks};
+ return {nodes,adj,revision:mask.revision,checks,margin};
 }
 export function meshWaterRoute(mask,mesh,start,end,{shoreWeight=1.5,preferredShore=80,maxChecks=20000000,maxExpanded=20000}={}){
  if(mesh.revision!==mask.revision||!valid(start)||!valid(end)||!Number.isFinite(shoreWeight)||shoreWeight<0||shoreWeight>10||!Number.isFinite(preferredShore)||preferredShore<0||preferredShore>1000||!Number.isInteger(maxExpanded)||maxExpanded<1||maxExpanded>100000||!Number.isInteger(maxChecks)||maxChecks<1||maxChecks>100000000)throw Error('Invalid mesh route request');
@@ -28,7 +29,9 @@ export function meshWaterRoute(mask,mesh,start,end,{shoreWeight=1.5,preferredSho
  const fail=status=>({status,geometry:[],meters:null,checks});
  try{
   if(!mask.inside(start,spend)||!mask.inside(end,spend))return fail('outside-water');
-  const clear=(a,b)=>mask.clear(a,b,spend);
+  const boundaryDistances=new Map();
+  const shore=p=>{if(!boundaryDistances.has(p))boundaryDistances.set(p,mask.shore(p,spend));return boundaryDistances.get(p);};
+  const clear=(a,b)=>mask.clearWithMargin(a,b,mesh.margin?Math.max(0,Math.min(mesh.margin,shore(a)-.01,shore(b)-.01)):0,spend);
   const n=mesh.nodes.length,points=[...mesh.nodes,start,end],s=n,t=n+1;
   // The original mask must validate every arbitrary-click attachment. Limit
   // candidates and retain explicit incomplete-search status if none are visible.
