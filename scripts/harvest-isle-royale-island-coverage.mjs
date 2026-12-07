@@ -8,7 +8,7 @@ const sha=s=>createHash('sha256').update(s).digest('hex');
 function query(kind,bbox){
  const u=new URL(queryURL(kind==='water'?NHD:trails,{water:kind==='water'}));
  if(kind==='water')u.searchParams.set('where',"FTYPE = 390 AND (GNIS_NAME IS NULL OR GNIS_NAME <> 'Lake Superior')");
- u.searchParams.set('geometry',bbox.join(','));u.searchParams.set('geometryType','esriGeometryEnvelope');u.searchParams.set('inSR','4326');u.searchParams.set('spatialRel','esriSpatialRelIntersects');return u.toString();
+ u.searchParams.set('geometry',bbox.map(v=>v.toFixed(6)).join(','));u.searchParams.set('geometryType','esriGeometryEnvelope');u.searchParams.set('inSR','4326');u.searchParams.set('spatialRel','esriSpatialRelIntersects');return u.toString();
 }
 function tiles([x,y,X,Y]){const a=(x+X)/2,b=(y+Y)/2;return [[x,y,a,b],[a,y,X,b],[x,b,a,Y],[a,b,X,Y]];}
 async function acquire(kind,bbox,allowEmpty=false){
@@ -18,13 +18,34 @@ async function acquire(kind,bbox,allowEmpty=false){
  if(raw.type!=='FeatureCollection'||!Array.isArray(raw.features)||(!allowEmpty&&!raw.features.length)||raw.features.length>=2000)throw Error('Empty or incomplete response');
  return {raw,receipt:{url,bounds:bbox,features:raw.features.length,sha256:sha(JSON.stringify(raw))}};
 }
+// ArcGIS returnIdsOnly enumerates the complete matching ID set before requesting
+// expensive geometries. No partial batch is published as a complete region.
+async function acquireByIds(kind,bbox){
+ const url=new URL(query(kind,bbox));url.searchParams.set('f','json');url.searchParams.set('returnIdsOnly','true');url.searchParams.set('returnGeometry','false');
+ const manifest=await getJSON(url.toString(),{timeout:30000});
+ if(!Array.isArray(manifest.objectIds)||manifest.objectIds.length>5000||manifest.objectIds.some(id=>!Number.isSafeInteger(id)))throw Error('Invalid source ID manifest');
+ const ids=[...new Set(manifest.objectIds)].sort((a,b)=>a-b),parts=[],features=[];
+ for(let i=0;i<ids.length;i+=20){
+  const batch=ids.slice(i,i+20),u=new URL(query(kind,bbox));
+  for(const k of ['geometry','geometryType','inSR','spatialRel'])u.searchParams.delete(k);
+  u.searchParams.set('objectIds',batch.join(','));
+  let raw,last;for(let j=0;j<2;j++)try{raw=await getJSON(u.toString(),{timeout:25000});break;}catch(e){last=e;}
+  if(!raw)throw last;
+  if(raw.type!=='FeatureCollection'||!Array.isArray(raw.features))throw Error('Invalid batch response');
+  const actual=raw.features.map(f=>Number(f.properties?.OBJECTID??f.id)).sort((a,b)=>a-b);
+  if(JSON.stringify(actual)!==JSON.stringify(batch))throw Error('Incomplete geometry batch');
+  features.push(...raw.features);parts.push({url:u.toString(),ids:batch,features:raw.features.length,sha256:sha(JSON.stringify(raw))});
+ }
+ if(!features.length)throw Error('Empty regional ID manifest');
+ return {raw:{type:'FeatureCollection',features},parts:[{url:url.toString(),enumeratedIds:ids.length,sha256:sha(JSON.stringify(manifest))},...parts]};
+}
 const tasks=regions.flatMap(region=>['water','trails'].map(kind=>({region,kind})));
 const records=await Promise.all(tasks.map(async({region,kind})=>{
  const file=region.id+'-'+kind+'.json',url=query(kind,region.bbox),parts=[];let raw,initialError=null;
  try{
   // The central NHD request repeatedly returned HTTP 502. Query smaller complete
   // envelopes instead; every tile must succeed. Retain exact geometry and provenance.
-  if(kind==='water'&&region.id==='central')initialError='central region proactively tiled after repeated upstream 502';
+  if(kind==='water'&&region.id==='central'){try{const a=await acquireByIds(kind,region.bbox);raw=a.raw;parts.push(...a.parts);}catch(e){initialError='ID batch acquisition failed: '+e.message;}}
   else try{const r=await acquire(kind,region.bbox);raw=r.raw;parts.push(r.receipt);}catch(e){initialError=e.message;}
   if(!raw){
    const byId=new Map();
@@ -42,7 +63,7 @@ const records=await Promise.all(tasks.map(async({region,kind})=>{
    raw={type:'FeatureCollection',features:[...byId.values()]};
   }
   const data=JSON.stringify(raw);await writeFile(dir+'/'+file,data);
-  return {region:region.id,kind,file,bounds:region.bbox,url,status:'acquired-candidate',strategy:parts.length>1?'complete-tiles':'whole-region',initialError,parts,features:raw.features.length,sha256:sha(data),bytes:Buffer.byteLength(data)};
+  return {region:region.id,kind,file,bounds:region.bbox,url,status:'acquired-candidate',strategy:parts[0]?.enumeratedIds!==undefined?'complete-object-id-batches':parts.length>1?'complete-tiles':'whole-region',initialError,parts,features:raw.features.length,sha256:sha(data),bytes:Buffer.byteLength(data)};
  }catch(e){return {region:region.id,kind,bounds:region.bbox,url,status:'unavailable',initialError,parts,error:e.message};}
 }));
 const receipt={status:'candidate-only',retrievedAt:new Date().toISOString(),regions:records};
