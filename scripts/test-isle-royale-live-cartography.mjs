@@ -98,6 +98,11 @@ try{
     await page.locator('#days .day-focus').nth(1).click();
     assert.ok(await page.locator('[data-route-day="2"][data-route-emphasis="active"]').count()>0);
     await inspect(page,'topo','focused-day-two',width,responses);
+    const entrance=page.locator('.planning-carry:visible').first();
+    await entrance.waitFor({state:'visible'});await entrance.click();
+    assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage \d+.*mi[\s\S]*Candidate approach; access not accepted/);
+    assert.equal(await page.getByRole('button',{name:'Route to this approach'}).isDisabled(),true);
+    await page.locator('.leaflet-popup-close-button').click();
     await page.locator('#route-overview').click();
     assert.equal(await page.locator('[data-route-emphasis="muted"]').count(),0);
    }
