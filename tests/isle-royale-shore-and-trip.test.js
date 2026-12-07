@@ -49,3 +49,16 @@ test('late worker reply, discontinuous geometry, noncamp overnight and pace chan
  assert.throws(()=>t.endDay(accepted,{overnightVerified:true}));
  assert.equal(t.tripSummary(t.updatePace(accepted,{paddle:4}))[0].hours,.25);
 });
+
+test('indexed coastline predicates match brute-force ray tests and exact edge distances',async()=>{
+ const s=await shore;
+ const many=Array.from({length:2048},(_,i)=>[1500*Math.cos(i*Math.PI/1024),1500*Math.sin(i*Math.PI/1024)]);many.push([...many[0]]);
+ const hole=[[100,100],[400,100],[400,400],[100,400],[100,100]],rings=[many,hole],m=mask(s,rings);
+ const bruteInside=(p,r)=>{let hit=false;for(let i=1;i<r.length;i++){const a=r[i-1],b=r[i];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
+ const bruteDist=p=>Math.min(...rings.flatMap(r=>r.slice(1).map((b,i)=>{const a=r[i],x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y)));return Math.hypot(p[0]-a[0]-t*x,p[1]-a[1]-t*y);})));
+ for(let i=0;i<100;i++){const p=[Math.sin(i*17.37)*1700+.123,Math.cos(i*9.63)*1700+.456];assert.equal(m.inside(p),bruteInside(p,many)&&!bruteInside(p,hole));assert.ok(Math.abs(m.shore(p)-bruteDist(p))<1e-7);}
+ assert.equal(m.clear([0,200],[500,200]),false);assert.equal(m.inside([100,200]),false);
+ let checks=0;assert.equal(m.clear([-800,50],[-700,50],()=>checks++),true);assert.ok(checks<m.edgeCount,'short segment should not scan entire coastline');
+ const r=s.shoreRoute(m,[0,200],[500,200],{step:25,shoreWeight:0,maxChecks:1000000});assert.equal(r.status,'ok');assert.ok(r.geometry.every((p,i)=>!i||m.clear(r.geometry[i-1],p)));
+ assert.equal(s.shoreRoute(m,[0,200],[500,200],{maxChecks:1}).status,'budget-exceeded');
+});
