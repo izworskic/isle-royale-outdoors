@@ -29,14 +29,15 @@ const receipts=[];
 async function inspect(page,style,label,width,responses){
  const service=style==='topo'?'USGSTopo':'USGSImageryOnly';
  // Do not intercept, fulfill, replace, or synthesize any successful map response.
- await page.waitForFunction(({service,style})=>{
+ const wait=()=>page.waitForFunction(({service,style})=>{
   const map=document.querySelector('#map'),state=document.querySelector('#basemap-state');
   if(map.dataset.basemap!==style||state.dataset.state!=='ready')return false;
   const b=map.getBoundingClientRect();
   const tiles=[...map.querySelectorAll('img.leaflet-tile-loaded')].filter(i=>i.src.includes('/'+service+'/')&&i.complete&&i.naturalWidth>=256&&i.naturalHeight>=256).map(i=>i.getBoundingClientRect()).filter(t=>t.right>b.left&&t.left<b.right&&t.bottom>b.top&&t.top<b.bottom);
   const covered=tiles.reduce((a,t)=>a+Math.max(0,Math.min(t.right,b.right)-Math.max(t.left,b.left))*Math.max(0,Math.min(t.bottom,b.bottom)-Math.max(t.top,b.top)),0);
   return tiles.length>=2&&covered>=b.width*b.height*.95;
- },{service,style},{timeout:60000});
+ },{service,style},{timeout:35000});
+ try{await wait();}catch(e){console.log('Live tile retry',label,width,await page.locator('#basemap-state').getAttribute('data-state'));await page.locator('[data-basemap="'+style+'"]').click();await wait();}
  await page.locator('#map').scrollIntoViewIfNeeded();
  const png=await page.locator('#map').screenshot();
  const stats=await page.evaluate(async data=>{
@@ -85,10 +86,20 @@ try{
     for(const [i,id] of ['west-chickenbone','richie-canoe','intermediate','wood','chippewa-area'].entries()){
      await page.locator('[data-place-id="'+id+'"]').click();
      await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'),{},{timeout:60000});
-     if(i<4){await page.locator('#end').click();await page.locator('#next').click();}else await page.locator('#finish').click();
+     assert.ok(await page.locator('[data-route-day="'+(i+1)+'"][data-route-emphasis="active"]').count()>0);
+     if(i>0)assert.ok(await page.locator('[data-route-emphasis="muted"]').count()>0);
+     if(i<4){await page.locator('#end').click();await page.locator('#next').click();}else{
+      await page.locator('#fit-route').click();await inspect(page,'topo','active-day-topo',width,responses);await page.locator('#finish').click();
+     }
     }
     assert.equal(await page.locator('#days .day').count(),5);assert.equal(await page.locator('#export-gpx').isDisabled(),true);
     await inspect(page,'topo','five-day-topo',width,responses);
+    assert.equal(await page.locator('[data-route-emphasis="active"]').count(),0);
+    await page.locator('#days .day-focus').nth(1).click();
+    assert.ok(await page.locator('[data-route-day="2"][data-route-emphasis="active"]').count()>0);
+    await inspect(page,'topo','focused-day-two',width,responses);
+    await page.locator('#route-overview').click();
+    assert.equal(await page.locator('[data-route-emphasis="muted"]').count(),0);
    }
    if(width===390||width===1440){
     await page.locator('[data-basemap="imagery"]').click();
@@ -100,7 +111,7 @@ try{
    assert.deepEqual(errors,[]);
   }catch(e){
    await page.screenshot({path:out+'/failed-'+width+'.png',fullPage:true}).catch(()=>{});
-   receipts.push({width,status:'failed',error:e.message,responses});throw e;
+   receipts.push({width,status:'failed',error:e.message,basemapState:await page.locator('#basemap-state').getAttribute('data-state').catch(()=>null),coverage:await page.locator('#basemap-state').getAttribute('data-coverage').catch(()=>null),responses});throw e;
   }finally{await page.close();}
  }
 }finally{
