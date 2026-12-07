@@ -87,7 +87,7 @@ export function expeditionRoute(network,from,to,{prefs={},waterOptions={},maxSea
   if(s.point.waterId===z.waterId){
    if(same(s.point.point,z.point)&&s.legs.length){
     const legs=structuredClone(s.legs);legs.at(-1).to=z.id;
-    states.set('destination',{point:z,cost:s.cost,legs});
+    if(s.cost<(states.get('destination')?.cost??Infinity))states.set('destination',{point:z,cost:s.cost,legs});
    }else{
     if(searches>=maxSearches)return {status:'budget-exceeded',legs:[],searches};
     searches++;const r=paddleBetween(network,s.point,z,waterOptions);
@@ -105,4 +105,29 @@ export function expeditionRoute(network,from,to,{prefs={},waterOptions={},maxSea
   }
  }
  return {status:incomplete?'search-incomplete':'no-verified-connection',legs:[],searches};
+}
+
+// Reachability is an estimate of travel effort, never a promise of campsite capacity,
+// weather, permits or overnight legality on the intended date. Only accepted access points
+// are evaluated. Search budget exhaustion stays visible and is not classified as unreachable.
+export function reachableCamps(network,from,{hoursRemaining,prefs={},waterOptions={},maxCandidates=8,maxTotalSearches=48,avoidPortages=[]}={}){
+ const start=network.point(from),pace=settings(prefs);
+ if(!Number.isFinite(hoursRemaining)||hoursRemaining<0||hoursRemaining>24||!Number.isInteger(maxCandidates)||maxCandidates<1||maxCandidates>20||!Number.isInteger(maxTotalSearches)||maxTotalSearches<1||maxTotalSearches>128)throw Error('Invalid reachability request');
+ const camps=[...network.places.values()].filter(p=>p.kind==='campground'&&p.overnight===true);
+ const lower=p=>distanceMiles(lonlat(start.point),lonlat(p.point))/Math.max(pace.paddle,pace.walk);
+ camps.sort((a,b)=>lower(a)-lower(b)||a.id.localeCompare(b.id));
+ const results=[],unassessed=[];let searches=0,evaluated=0;
+ for(const camp of camps){
+  if(lower(camp)>hoursRemaining){results.push({id:camp.id,name:camp.name,status:'outside-budget-lower-bound'});continue;}
+  if(evaluated>=maxCandidates||searches>=maxTotalSearches){unassessed.push(camp.id);continue;}
+  evaluated++;
+  if(start.waterId===camp.waterId&&same(start.point,camp.point)){results.push({id:camp.id,name:camp.name,status:'within-budget',hours:0,paddle:0,portage:0,walking:0,remainingHours:hoursRemaining,coverage:'evaluated-search'});continue;}
+  const r=expeditionRoute(network,start,camp,{prefs:pace,waterOptions,maxSearches:Math.min(48,maxTotalSearches-searches),avoidPortages});
+  searches+=r.searches??0;
+  if(r.status!=='ok'){results.push({id:camp.id,name:camp.name,status:r.status});continue;}
+  const m=r.metrics;
+  results.push({id:camp.id,name:camp.name,status:m.hours<=hoursRemaining?'within-budget':r.coverage==='partial-search'?'search-incomplete':'outside-estimated-budget',hours:m.hours,paddle:m.paddle,portage:m.portage,walking:m.walking,remainingHours:hoursRemaining-m.hours,coverage:r.coverage});
+ }
+ results.sort((a,b)=>(a.hours??Infinity)-(b.hours??Infinity));
+ return {status:'ok',revision:network.revision,hoursRemaining,results,unassessed,searches,coverage:unassessed.length||results.some(r=>['search-incomplete','budget-exceeded'].includes(r.status)||r.coverage==='partial-search')?'partial':'evaluated',caveat:'Estimated movement and handling only; no weather, availability or permit confirmation.'};
 }
