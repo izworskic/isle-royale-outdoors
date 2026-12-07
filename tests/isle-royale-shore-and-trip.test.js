@@ -62,3 +62,16 @@ test('indexed coastline predicates match brute-force ray tests and exact edge di
  const r=s.shoreRoute(m,[0,200],[500,200],{step:25,shoreWeight:0,maxChecks:1000000});assert.equal(r.status,'ok');assert.ok(r.geometry.every((p,i)=>!i||m.clear(r.geometry[i-1],p)));
  assert.equal(s.shoreRoute(m,[0,200],[500,200],{maxChecks:1}).status,'budget-exceeded');
 });
+
+test('edit a completed day atomically while preserving later days, overnight points and finish state',async()=>{
+ const t=await trip,a=w('start',-89),b=w('bend',-88.9),c=w('camp',-88.8,'campground'),d=w('pickup',-88.7),e=w('replacement',-88.95);
+ let s=t.startTrip(t.newTrip(),a);
+ for(const [from,to] of [[a,b],[b,c]])s=t.appendExtension(s,t.requestExtension(s,to),result(from,to)).trip;
+ s=t.nextDay(t.endDay(s,{overnightVerified:true}));s=t.appendExtension(s,t.requestExtension(s,d),result(c,d)).trip;s=t.endDay(s,{finish:true});
+ const q=t.requestDayEdit(s,0,1,e),out=t.applyDayEdit(s,q,result(a,e),result(e,c));
+ assert.equal(out.status,'ok');assert.deepEqual(out.trip.days[0].waypoints,[a,e,c]);assert.deepEqual(out.trip.days[1],s.days[1]);assert.equal(out.trip.finished,true);
+ assert.equal(t.applyDayEdit(t.updatePace(s,{paddle:3}),q,result(a,e),result(e,c)).status,'stale');
+ const rejected=t.applyDayEdit(s,q,result(a,e),{status:'no-water-path'});assert.equal(rejected.status,'unroutable');assert.equal(rejected.trip,s);
+ assert.throws(()=>t.requestDayEdit(s,0,2,e));
+ const forced=structuredClone(s);forced.days[0].legs[1]={...forced.days[0].legs[1],mode:'portage',officialPortageId:'fixture'};assert.throws(()=>t.requestDayEdit(forced,0,1,e));
+});
