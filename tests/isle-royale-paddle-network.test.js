@@ -22,3 +22,14 @@ test('reviewed geometry contract rejects candidate inputs and unsupported crosse
  assert.equal(n.paddleBetween(g,a,z).status,'select-portage');assert.equal(n.crossPortage(g,a,'unreviewed').status,'unreviewed-portage');
  assert.throws(()=>n.clickWaypoint(g,{id:'land',waterId:'a',point:[48.005,-88.785]}));
 });
+
+test('automatic route between waterbodies includes carries and preserves direction and endpoints',async()=>{
+ const n=await net,t=await trip,f=fixture(),g=n.compilePaddleNetwork(f,official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),z=g.places.get('camp');
+ const options={waterOptions:{shoreWeight:0},prefs:{paddle:3,carries:2}};
+ const r=n.expeditionRoute(g,a,z,options);assert.equal(r.status,'ok');assert.deepEqual(r.legs.map(x=>x.mode),['paddle','portage','paddle']);assert.equal(r.metrics.walking,.2*3);
+ const s=t.startTrip(t.newTrip(),a);assert.equal(t.appendExtension(s,t.requestExtension(s,z),r).status,'ok');
+ const reverse=n.expeditionRoute(g,z,a,options);assert.equal(reverse.status,'ok');assert.deepEqual(reverse.legs[1].geometry,[...r.legs[1].geometry].reverse());
+ assert.equal(n.expeditionRoute(g,a,z,{...options,avoidPortages:[f.portages[0].officialPortageId]}).status,'no-verified-connection');
+ assert.equal(n.expeditionRoute(g,a,z,{...options,maxSearches:1}).status,'budget-exceeded');
+ const direct=n.expeditionRoute(g,a,g.ports.values().next().value.exit,options);assert.equal(direct.status,'ok');assert.equal(direct.legs.at(-1).mode,'portage');
+});
