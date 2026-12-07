@@ -1,11 +1,9 @@
 // Reference labels are not surveyed landing coordinates or routing waypoints.
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ferry=new Set(['Rock Harbor','Windigo','McCargoe Cove','Belle Isle','Daisy Farm','Chippewa Harbor','Malone Bay']);
+import {accessType,accessLabel,accessNote,symbols,cleanName} from './access-symbols.mjs';
 const core=new Set(['West Chickenbone','Lake Richie Canoe','Intermediate Lake','Wood Lake','Lake Whittlesey','McCargoe Cove','Chippewa Harbor']);
 const overview=new Set(['Windigo','Rock Harbor','McCargoe Cove','Chippewa Harbor','Malone Bay','Todd Harbor','Siskiwit Bay']);
 const lakeOverview=new Set(['Siskiwit Lake','Chickenbone Lake','Lake Richie']);
-const tent='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 16 10 3l8 13H2Zm8-7-4 7h8l-4-7Z" fill="currentColor"/></svg>';
-const dock='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v12M7 5h6M3 10c0 5 3 7 7 8 4-1 7-3 7-8M3 10l-1 3m15-3 1 3" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="2.5" r="1.5" fill="none" stroke="currentColor"/></svg>';
 export async function installLandmarks(L,map,{panel,landmarkState,toggle,directory}){
  const [ref,official]=await Promise.all([fetch('./atlas-reference.json').then(r=>{if(!r.ok)throw Error('Facility references unavailable');return r.json();}),fetch('../data/official-portages-2026.json').then(r=>{if(!r.ok)throw Error('Portage directory unavailable');return r.json();})]);
  if(ref.schemaVersion!==1||!Array.isArray(ref.points)||ref.points.length!==38||!Array.isArray(official.portages)||official.portages.length!==16)throw Error('Invalid atlas reference inventory');
@@ -16,11 +14,11 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
   panel.replaceChildren();const name=document.createElement('strong');name.textContent=title;const body=document.createElement('p');body.textContent=description;panel.append(name,body);panel.hidden=false;
  }
  function marker(p){
-  const gateway=p.kind==='gateway'||ferry.has(p.name);
+  const type=accessType(p.name,p.kind),gateway=type==='ferry';
   const label=escape(p.name);
-  const m=L.marker(p.point,{pane:'atlasReferencePane',keyboard:true,interactive:true,bubblingMouseEvents:false,title:p.name,icon:L.divIcon({className:'atlas-landmark '+(gateway?'gateway':'camp'),html:gateway?dock:tent,iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:gateway?60:20});
+  const m=L.marker(p.point,{pane:'atlasReferencePane',keyboard:true,interactive:true,bubblingMouseEvents:false,title:p.name+' · '+accessLabel(type)+' reference',icon:L.divIcon({className:'atlas-landmark '+type+' reference',html:symbols[type],iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:gateway?60:20});
   m.bindTooltip(label,{direction:'right',offset:[11,0],className:'atlas-name',permanent:false,opacity:1});
-  m.on('click',()=>{detail(p.name,(p.kind==='gateway'?'Visitor gateway reference.': 'NPS campground reference.')+(gateway?' Ferry service may be available by advance arrangement; confirm operator stops and schedule.':'')+' Reference position, not a verified landing.');if(map.getZoom()<12)map.setView(p.point,12,{animate:false});});
+  m.on('click',()=>{detail(p.name,(p.kind==='gateway'?'Visitor gateway reference. ': 'NPS campground reference. ')+accessNote(type)+' Reference position, not a verified landing.');if(map.getZoom()<12)map.setView(p.point,12,{animate:false});});
   return m;
  }
  for(const p of ref.points){
@@ -28,7 +26,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
   // Rock Harbor gateway and campground nearly overlap. Keep both in inventory,
   // choose gateway at overview scale and avoid double marker at detailed scale.
   if(p.kind==='camp'&&p.name==='Rock Harbor')continue;
-  entries.push({name:p.name,kind:p.kind,point:p.point,marker:marker(p),priority:p.kind==='gateway'?100:ferry.has(p.name)?90:core.has(p.name)?70:20});
+  entries.push({name:p.name,kind:p.kind,point:p.point,marker:marker(p),priority:p.kind==='gateway'?100:accessType(p.name,p.kind)==='ferry'?90:core.has(p.name)?70:20});
  }
  // The published endpoint anchors are approximate named-area labels only.
  for(const a of Object.values(official.endpoint_anchors??{})){
@@ -61,5 +59,5 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  }
  toggle.addEventListener('click',()=>{enabled=!enabled;toggle.setAttribute('aria-pressed',String(enabled));render();});
  map.on('zoomend moveend resize',render);render();
- return {setNetwork(network){networkNames=new Set([...network.places.values()].map(p=>p.name.replace(/ \(candidate\)$/,'' ).replace(/ area$/,'')));render();}};
+ return {setNetwork(network){networkNames=new Set([...network.places.values()].map(p=>cleanName(p.name)));render();}};
 }
