@@ -154,18 +154,27 @@ try{
  map=L.map('map',{scrollWheelZoom:false}).fitBounds([[47.97,-88.83],[48.11,-88.62]]);
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:18}).addTo(map);base=L.featureGroup().addTo(map);lines=L.layerGroup().addTo(map);comparisonLayer=L.layerGroup().addTo(map);
  // Research-only overlay is served by the evidence harness, never a routable bundle.
- if(new URLSearchParams(location.search).get('evidence')==='pilot'){
+ const evidenceMode=new URLSearchParams(location.search).get('evidence');
+ if(['pilot','five-day'].includes(evidenceMode)){
   const res=await fetch('./pilot-review-map.geojson');
   if(!res.ok)throw Error('Pilot evidence artifact is not available in this preview');
   const doc=await res.json();
   if(doc.type!=='FeatureCollection'||doc.properties?.status!=='candidate-only'||!Array.isArray(doc.features)||doc.features.length>300)throw Error('Invalid pilot evidence overlay');
+  let rehearsal=null;
+  if(evidenceMode==='five-day'){
+   const [a,b]=await Promise.all([fetch('./five-day-rehearsal.json'),fetch('./five-day-rehearsal.geojson')]);
+   if(!a.ok||!b.ok)throw Error('Five-day evidence unavailable');
+   rehearsal=await a.json();const traces=await b.json();
+   if(rehearsal.status!=='candidate-five-day-rehearsal'||rehearsal.days?.length!==5||rehearsal.acceptedLandings!==0||traces.properties?.status!=='candidate-only'||traces.features?.length>100)throw Error('Invalid five-day evidence');
+   doc.features=[...doc.features.filter(f=>f.properties.kind==='water'),...traces.features];
+  }
   const labels=L.geoJSON(doc,{style:f=>{
-   const k=f.properties.kind;
-   return k==='water'?{color:'#52899b',weight:1.5,fillColor:'#b3d8df',fillOpacity:.45,interactive:false}:k==='paddle'?{color:'#25698e',weight:4,interactive:false}:{color:'#a06f35',weight:3,dashArray:'5 5',interactive:false};
+   const k=f.properties.kind??f.properties.mode;
+   return k==='water'?{color:'#52899b',weight:1.5,fillColor:'#b3d8df',fillOpacity:.45,interactive:false}:k==='paddle'?{color:f.properties.day?colors[(f.properties.day-1)%colors.length]:'#25698e',weight:4,interactive:false}:{color:'#a06f35',weight:3,dashArray:'5 5',interactive:false};
   },pointToLayer:(f,ll)=>{
    const k=f.properties.kind;return L.circleMarker(ll,{radius:k==='camp-reference'?6:4,color:k==='camp-reference'?'#276744':'#a36d32',fillColor:k==='water-approach'?'#fff':'#e7b574',fillOpacity:1,weight:2});
   },onEachFeature:(f,layer)=>{
-   const p=f.properties,tip=document.createElement('span');tip.textContent=p.name??('Portage '+p.number);if(layer.bindTooltip)layer.bindTooltip(tip);
+   const p=f.properties,tip=document.createElement('span');tip.textContent=p.name??p.id??(p.mode==='paddle'?p.water:'Portage '+p.number);if(layer.bindTooltip)layer.bindTooltip(tip);
   }}).addTo(base);
   map.fitBounds(labels.getBounds(),{padding:[22,22]});
   $('availability').textContent='Candidate-only source overlay. No landing has been accepted.';
@@ -175,6 +184,20 @@ try{
   $('network').disabled=true;
   $('network-panel').open=false;
   document.querySelector('.legend').insertAdjacentText('beforeend',' · Amber circles: unresolved access · Green outlines: campground references');
+  if(rehearsal){
+   $('trip-heading').textContent='Five-day geographic rehearsal';
+   $('day-indicator').textContent='Evidence · not accepted for routing';
+   $('summary').textContent=rehearsal.days.reduce((n,d)=>n+d.paddleMiles+d.officialPortageMiles,0).toFixed(2)+' mi modeled';
+   $('status').textContent='Five-day candidate: paddle and carry traces are separate evidence. Access gaps and overnight approaches remain unresolved.';
+   $('days').replaceChildren(...rehearsal.days.map(d=>{
+    const el=document.createElement('article');el.className='day';
+    const title=document.createElement('strong');title.textContent='Day '+d.day+' · '+d.start+' → '+d.end;
+    title.style.borderLeft='4px solid '+colors[(d.day-1)%colors.length];title.style.paddingLeft='8px';
+    const desc=document.createElement('p');desc.textContent=d.paddleMiles.toFixed(2)+' mi paddle · '+d.officialPortageMiles.toFixed(2)+' mi carry · '+d.movementHandlingMinutes+' min estimated';
+    const note=document.createElement('p');note.className='fine';note.textContent='Unresolved access; not an accepted overnight or pickup.';
+    el.append(title,desc,note);return el;
+   }));
+  }
   // Skip interactive route initialization entirely in evidence mode.
  } else {
  const response=await fetch('../data/official-portages-2026.json');if(!response.ok)throw Error('Official portage table unavailable');official=await response.json();
