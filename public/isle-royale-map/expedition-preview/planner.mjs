@@ -150,6 +150,30 @@ try{
  if(!window.L)throw Error('Map library unavailable');
  map=L.map('map',{scrollWheelZoom:false}).fitBounds([[47.97,-88.83],[48.11,-88.62]]);
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:18}).addTo(map);base=L.featureGroup().addTo(map);lines=L.layerGroup().addTo(map);comparisonLayer=L.layerGroup().addTo(map);
+ // Research-only overlay is served by the evidence harness, never a routable bundle.
+ if(new URLSearchParams(location.search).get('evidence')==='pilot'){
+  const res=await fetch('./pilot-review-map.geojson');
+  if(!res.ok)throw Error('Pilot evidence artifact is not available in this preview');
+  const doc=await res.json();
+  if(doc.type!=='FeatureCollection'||doc.properties?.status!=='candidate-only'||!Array.isArray(doc.features)||doc.features.length>300)throw Error('Invalid pilot evidence overlay');
+  const labels=L.geoJSON(doc,{style:f=>{
+   const k=f.properties.kind;
+   return k==='water'?{color:'#52899b',weight:1.5,fillColor:'#b3d8df',fillOpacity:.45,interactive:false}:k==='paddle'?{color:'#25698e',weight:4,interactive:false}:{color:'#a06f35',weight:3,dashArray:'5 5',interactive:false};
+  },pointToLayer:(f,ll)=>{
+   const k=f.properties.kind;return L.circleMarker(ll,{radius:k==='camp-reference'?6:4,color:k==='camp-reference'?'#276744':'#a36d32',fillColor:k==='water-approach'?'#fff':'#e7b574',fillOpacity:1,weight:2});
+  },onEachFeature:(f,layer)=>{
+   const p=f.properties,tip=document.createElement('span');tip.textContent=p.name??('Portage '+p.number);if(layer.bindTooltip)layer.bindTooltip(tip);
+  }}).addTo(base);
+  map.fitBounds(labels.getBounds(),{padding:[22,22]});
+  $('availability').textContent='Candidate-only source overlay. No landing has been accepted.';
+  $('map-prompt').textContent='Review actual geography and unresolved access points';
+  $('trip-heading').textContent='Pilot geographic review';
+  $('status').textContent='Paddle and carry traces are separate evidence. Unresolved endpoints are not connected.';
+  $('network').disabled=true;
+  $('network-panel').open=false;
+  document.querySelector('.legend').insertAdjacentText('beforeend',' · Amber circles: unresolved access · Green outlines: campground references');
+  // Skip interactive route initialization entirely in evidence mode.
+ } else {
  const response=await fetch('../data/official-portages-2026.json');if(!response.ok)throw Error('Official portage table unavailable');official=await response.json();
  $('network').onchange=async()=>{try{const f=$('network').files[0];if(!f||f.size>15000000)throw Error('Network file missing or too large');const candidate=JSON.parse(await f.text()),compiled=compilePaddleNetwork(candidate,official);if(trip.days.length&&!window.confirm('Replace current draft with a new geographic network?'))return;bundle=candidate;network=compiled;editing=null;clearCamps();trip=newTrip(prefs());past=[];future=[];preserveDraft=true;drawNetwork();$('availability').textContent='Development network loaded · '+network.revision;startWorker();}catch(e){say('Network not accepted: '+e.message);}};
  map.on('click',e=>{if(!loaded||pending)return;const point=[e.latlng.lat,e.latlng.lng],matches=[...network.waters.values()].filter(w=>w.compiled.inside(w.projection.forward([point[1],point[0]])));if(matches.length!==1){say('Click a single mapped waterbody or choose a place marker.');return;}go(clickWaypoint(network,{id:'waypoint-'+(++seq),waterId:matches[0].id,point}));});
@@ -197,4 +221,5 @@ try{
  $('clear').onclick=()=>{if(window.confirm('Clear this draft?'))apply(newTrip(prefs()));};
  for(const k of ['paddle','walk','carries','handling'])$(k).onchange=()=>{try{apply(updatePace(trip,prefs()));}catch(e){say(e.message);}};
  render();
+ }
 }catch(e){say(e.message);}
