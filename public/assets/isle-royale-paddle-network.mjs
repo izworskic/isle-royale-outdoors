@@ -118,7 +118,6 @@ export function reachableCamps(network,from,{hoursRemaining,prefs={},waterOption
  camps.sort((a,b)=>lower(a)-lower(b)||a.id.localeCompare(b.id));
  const results=[],unassessed=[];let searches=0,evaluated=0;
  for(const camp of camps){
-  if(lower(camp)>hoursRemaining){results.push({id:camp.id,name:camp.name,status:'outside-budget-lower-bound'});continue;}
   if(evaluated>=maxCandidates||searches>=maxTotalSearches){unassessed.push(camp.id);continue;}
   evaluated++;
   if(start.waterId===camp.waterId&&same(start.point,camp.point)){results.push({id:camp.id,name:camp.name,status:'within-budget',hours:0,paddle:0,portage:0,walking:0,remainingHours:hoursRemaining,coverage:'evaluated-search'});continue;}
