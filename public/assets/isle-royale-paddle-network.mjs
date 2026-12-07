@@ -162,7 +162,7 @@ export function reachableCamps(network,from,{hoursRemaining,prefs={},waterOption
 // The artifact is an optimization; it cannot add a landing, carry or new water coverage.
 export function fixedAccessPoints(network){
  const out=new Map();
- for(const p of network.ports.values())for(const q of [p.entry,p.exit])out.set(q.id,q);
+ for(const p of network.ports.values())for(const q of [p.entry,p.exit]){const old=out.get(q.id);if(old&&(!same(old.point,q.point)||old.waterId!==q.waterId))throw Error('Conflicting fixed access ID');out.set(q.id,q);}
  for(const p of network.places.values()){
   if(out.has(p.id))throw Error('Duplicate fixed access ID');
   out.set(p.id,p);
