@@ -1,6 +1,6 @@
 import {maskFor,distanceMiles} from './isle-royale-water-source.mjs';
 import {compileWaterMask,shoreRoute} from './isle-royale-shore-routing.mjs';
-import {publishedPortages} from './isle-royale-expedition-engine.mjs';
+import {publishedPortages,metrics,settings} from './isle-royale-expedition-engine.mjs';
 // Release input is a separately reviewed, versioned asset. Candidate harvests must never be passed here.
 const label=x=>typeof x==='string'&&x.trim().length>0;
 const coord=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
@@ -61,4 +61,48 @@ export function crossPortage(network,from,id,options={}){
  }
  legs.push({mode:'portage',from:startId,to:exit.id,miles:p.miles,officialPortageId:id,evidenceId:p.evidenceId,geometry:reverse?[...p.geometry].reverse():p.geometry});
  return {status:'ok',revision:network.revision,legs,destination:exit};
+}
+
+// Hierarchical search: only reviewed landing transitions connect waterbody components.
+// Each expansion requests a bounded water path; time includes carrying and handling.
+// A failed/budget-limited edge is never replaced with a geometric shortcut.
+export function expeditionRoute(network,from,to,{prefs={},waterOptions={},maxSearches=48,avoidPortages=[]}={}){
+ const a=network.point(from),z=network.point(to),pace=settings(prefs);
+ if(!Number.isInteger(maxSearches)||maxSearches<1||maxSearches>128||!Array.isArray(avoidPortages)||avoidPortages.length>16)throw Error('Invalid expedition search limits');
+ if(a.waterId===z.waterId&&same(a.point,z.point))return {status:'same-point',legs:[]};
+ const blocked=new Set(avoidPortages),states=new Map([['origin',{point:a,cost:0,legs:[]}]]),done=new Set();
+ let searches=0,incomplete=false;
+ const keyOf=p=>JSON.stringify([p.waterId,p.id,p.point]);
+ const result=(state)=>({status:'ok',revision:network.revision,legs:state.legs,metrics:metrics(state.legs,pace),searches,coverage:incomplete?'partial-search':'evaluated-search'});
+ const relax=(key,point,legs,base)=>{
+  const cost=base.cost+metrics(legs,pace).hours;
+  if(cost<(states.get(key)?.cost??Infinity))states.set(key,{point,cost,legs:[...base.legs,...legs]});
+ };
+ while(done.size<=network.ports.size*2+2){
+  let key=null,best=Infinity;
+  for(const [k,v] of states)if(!done.has(k)&&v.cost<best){key=k;best=v.cost;}
+  if(key===null)break;
+  const s=states.get(key);done.add(key);
+  if(key==='destination')return result(s);
+  if(s.point.waterId===z.waterId){
+   if(same(s.point.point,z.point)&&s.legs.length){
+    const legs=structuredClone(s.legs);legs.at(-1).to=z.id;
+    states.set('destination',{point:z,cost:s.cost,legs});
+   }else{
+    if(searches>=maxSearches)return {status:'budget-exceeded',legs:[],searches};
+    searches++;const r=paddleBetween(network,s.point,z,waterOptions);
+    if(r.status==='ok')relax('destination',z,r.legs,s);
+    else incomplete=true;
+   }
+  }
+  for(const p of network.ports.values()){
+   if(blocked.has(p.officialPortageId)||![p.entry.waterId,p.exit.waterId].includes(s.point.waterId))continue;
+   const exit=s.point.waterId===p.entry.waterId?p.exit:p.entry,k=keyOf(exit);
+   if(done.has(k))continue;
+   if(searches>=maxSearches)return {status:'budget-exceeded',legs:[],searches};
+   searches++;const r=crossPortage(network,s.point,p.officialPortageId,waterOptions);
+   if(r.status==='ok')relax(k,r.destination,r.legs,s);else incomplete=true;
+  }
+ }
+ return {status:incomplete?'search-incomplete':'no-verified-connection',legs:[],searches};
 }
