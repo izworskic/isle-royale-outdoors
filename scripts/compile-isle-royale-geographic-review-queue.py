@@ -11,6 +11,11 @@ from shapely.ops import unary_union
 root=Path(sys.argv[1] if len(sys.argv)>1 else "routing-evidence")
 official=json.loads(Path("public/isle-royale-map/data/official-portages-2026.json").read_text())
 poi=json.loads(Path("public/isle-royale-map/data/poi-name-reference.json").read_text())
+# Do not combine the 2012 state fallback with federal NHD regional geometry.
+source_receipt=json.loads((root/"receipt.json").read_text())
+source=next((s for s in source_receipt["sources"] if s["name"]=="nhd-water"),None)
+if not source or not source["url"].startswith("https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/12/query?"):
+ raise ValueError("Federal NHD corridor evidence unavailable; non-equivalent fallback cannot qualify")
 raw=json.loads((root/"nhd-water.json").read_text())
 coverage=[]
 try:
