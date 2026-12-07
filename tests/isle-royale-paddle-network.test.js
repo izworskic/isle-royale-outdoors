@@ -75,3 +75,23 @@ test('fixed landing route artifacts are revision bound, validated atomically and
  const corrupt=structuredClone(artifact);corrupt.routes[0].leg.geometry.splice(1,0,[48.005,-88.9]);const clean=n.compilePaddleNetwork(fixture(),official);assert.throws(()=>n.seedFixedRoutes(clean,corrupt));assert.equal(clean.routeCache.size,0);
  assert.throws(()=>n.paddleBetween(fresh,port.exit,camp,{shoreWeight:null}));
 });
+
+test('compare route strategies without altering trip and report sampled exposure honestly',async()=>{
+ const n=await net,d=await import('../public/assets/isle-royale-expedition-decisions.mjs'),g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),z=g.places.get('camp');
+ const result=d.compareExpeditionRoutes(g,a,z,{waterOptions:{step:25},wind:{fromDegrees:270,speedMph:10}});
+ assert.equal(result.status,'ok');assert.equal(result.results.length,3);
+ for(const v of result.results){assert.equal(v.status,'ok');assert.ok(v.route.metrics.portage===.2);assert.ok(v.exposure.sampled>0);assert.ok(v.exposure.wind.meanHeadwindComponentMph<=10);}
+ assert.throws(()=>d.exposureSummary(g,result.results[0].route.legs,{wind:{fromDegrees:360,speedMph:1}}));
+ const short=d.exposureSummary(g,result.results[0].route.legs,{maxSamples:1});assert.equal(short.coverage,'partial');
+ for(const w of g.waters.values())w.artificialClip=true;
+ assert.equal(d.exposureSummary(g,result.results[0].route.legs).maxSampledBoundaryMeters,null);
+});
+test('transport clock assumptions and offline field notebook preserve dates and escape user text',async()=>{
+ const n=await net,t=await trip,f=await import('../public/assets/isle-royale-field-notebook.mjs'),g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),z=g.places.get('camp');
+ let s=t.startTrip(t.newTrip(),a),r=n.expeditionRoute(g,a,z,{waterOptions:{shoreWeight:0}});s=t.appendExtension(s,t.requestExtension(s,z),r).trip;s=t.endDay(s,{finish:true});
+ const opt={arrivalDate:'2027-07-01',departureDate:'2027-07-01',arrivalTime:'10:00',departureTime:'16:00'};
+ const p=f.transportPlan(s,opt);assert.equal(p.dateMatch,true);assert.equal(p.departureDayWindowMinutes,240);assert.ok(p.departureSlackMinutes>0);
+ assert.equal(f.transportPlan(s,{...opt,departureDate:'2027-07-02'}).departureSlackMinutes,null);
+ assert.throws(()=>f.transportPlan(s,{...opt,arrivalDate:'2027-02-30'}));
+ const html=f.fieldNotebook(s,'<script>unsafe</script>',p);assert.match(html,/Geographic revision: &lt;script&gt;/);assert.match(html,/Day 1/);assert.match(html,/Transportation assumptions/);assert.doesNotMatch(html,/<script|https?:\/\//);
+});
