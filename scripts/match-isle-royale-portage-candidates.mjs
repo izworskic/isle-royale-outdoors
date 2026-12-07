@@ -52,15 +52,16 @@ for(const [name,c] of bodies){
 // Distinct northern/southern landing hypotheses must follow official descriptions.
 // Mainline vertices near the real water boundary are candidates, not accepted landings.
 // Limit each shoreline contact cluster to one representative, with no artificial clip-edge contacts.
-function regionalContacts(masks,sector){
+function regionalContacts(masks,sector,{includeAccess=false,maxShore=30}={}){
  const opts=[];
- for(const k of mainline){
+ const keys=includeAccess?new Set([...mainline,...endpoints.filter(e=>/access trail/i.test(e.label)).map(e=>e.key)]):mainline;
+ for(const k of keys){
   const p=nodes.get(k);
   for(const c of masks){
    if(!sector(p,c))continue;
    if(c.clip){const [w,s,e,n]=c.clip;if(Math.min(p[0]-w,e-p[0],p[1]-s,n-p[1])<.0015)continue;}
    const xy=c.projection.forward(p),shore=c.compiled.shore(xy);
-   if(shore<=30)opts.push({key:k,label:'Indian Portage Trail shoreline contact',source:'mainline-candidate',point:p,shoreMeters:Math.round(shore),component:c.mask.revision});
+   if(shore<=maxShore)opts.push({key:k,label:'Indian Portage Trail shoreline contact',source:'mainline-candidate',point:p,shoreMeters:Math.round(shore),component:c.mask.revision});
   }
  }
  opts.sort((a,b)=>a.shoreMeters-b.shoreMeters);
@@ -69,7 +70,7 @@ function regionalContacts(masks,sector){
 }
 function lakeTip(name,which){
  const c=bodies.get(name),[,,,north]=c.compiled.bounds,[,south]=c.compiled.bounds;
- return regionalContacts([c],(p,mask)=>{const y=mask.projection.forward(p)[1];return which==='north'?y>=south+(north-south)*.75:y<=south+(north-south)*.25;});
+ return regionalContacts([c],(p,mask)=>{const y=mask.projection.forward(p)[1];return which==='north'?y>=south+(north-south)*.75:y<=south+(north-south)*.35;},{includeAccess:which==='south',maxShore:which==='south'?45:30});
 }
 const special={
  northChickenbone:lakeTip('Chickenbone Lake','north'),
@@ -88,6 +89,8 @@ function path(start,end,limit){
  }
  return null;
 }
+const richie=bodies.get('Lake Richie');
+const southernDiagnostics=[...new Set([...mainline,...endpoints.filter(e=>/richie.*access/i.test(e.label)).map(e=>e.key)])].map(k=>{const p=nodes.get(k),xy=richie.projection.forward(p);return {key:k,yFraction:(xy[1]-richie.compiled.bounds[1])/(richie.compiled.bounds[3]-richie.compiled.bounds[1]),shoreMeters:Math.round(richie.compiled.shore(xy))};}).filter(x=>x.yFraction<=.4&&x.yFraction>=-.1).sort((a,b)=>a.shoreMeters-b.shoreMeters).slice(0,5);
 const checks=[{n:11,from:'McCargoe Cove',to:'Chickenbone Lake',a:special.mccargoe,b:special.northChickenbone},{n:10,from:'Chickenbone Lake',to:'Lake Livermore'},{n:9,from:'Lake Livermore',to:'LeSage Lake'},{n:8,from:'LeSage Lake',to:'Lake Richie'},{n:6,from:'Lake Richie',to:'Chippewa Harbor',a:special.southRichie,b:special.chippewa}],results=[];
 for(const check of checks){
  const p=official.portages.find(p=>p.number===check.n),expected=p.distance_miles*1609.344,options=[];
@@ -100,6 +103,6 @@ for(const check of checks){
  const candidates=options.slice(0,5);
  results.push({number:p.number,id:p.id,from:check.from,to:check.to,officialMiles:p.distance_miles,status:candidates.length?'candidate-review-required':'unresolved',candidateCount:options.length,candidates});
 }
-const receipt={status:'candidate-only-never-routable',trailRows,specialContactCounts:Object.fromEntries(Object.entries(special).map(([k,v])=>[k,v.length])),shoreCandidateCounts:Object.fromEntries([...shoreCandidates].map(([n,v])=>[n,v.length])),portages:results};
+const receipt={status:'candidate-only-never-routable',trailRows,southernDiagnostics,specialContactCounts:Object.fromEntries(Object.entries(special).map(([k,v])=>[k,v.length])),shoreCandidateCounts:Object.fromEntries([...shoreCandidates].map(([n,v])=>[n,v.length])),portages:results};
 await writeFile(dir+'/portage-candidates.json',JSON.stringify(receipt,null,2));
 console.log(JSON.stringify({...receipt,portages:results.map(p=>({...p,candidates:p.candidates.map(c=>({mappedMiles:c.meters/1609.344,deltaMeters:c.deltaMeters,fromShoreMeters:c.from.shoreMeters,toShoreMeters:c.to.shoreMeters,inferredJoinMeters:c.inferredJoinMeters,vertices:c.geometry.length,sources:c.sources}))}))},null,2));
