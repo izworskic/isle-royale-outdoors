@@ -1,3 +1,4 @@
+import {installLandmarks} from './atlas-landmarks.mjs';
 import {createAtlas} from './cartography.mjs';
 import {compilePaddleNetwork,clickWaypoint} from '../../assets/isle-royale-paddle-network.mjs';
 import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,updatePace,tripSummary,requestDayEdit,dayExtensions} from '../../assets/isle-royale-trip-editor.mjs';
@@ -10,6 +11,7 @@ const $=id=>document.getElementById(id),say=s=>$('status').textContent=s;
 const params=new URLSearchParams(location.search),concept=params.get('concept'),rehearsalMode=params.get('rehearsal')==='1';
 if(['atlas','daybook','gateway'].includes(concept))document.body.dataset.concept=concept;
 if(concept==='gateway')$('transport-panel').open=true;
+let landmarks=null;
 let map,base,lines,network,bundle,official,worker,pending=null,loaded=false,seq=0,trip=newTrip(),past=[];
 const colors=['#1c6f96','#2b7d52','#8055a1','#ae6629','#256d75'];
 const current=()=>trip.days.at(-1),last=()=>current()?.waypoints.at(-1);
@@ -117,7 +119,7 @@ function showCamps(r){
  box.replaceChildren(frag);
 }
 function drawNetwork(){
- base.clearLayers();
+ base.clearLayers();landmarks?.setNetwork(network);
  $('place-choice').replaceChildren(...[...network.places.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name+' · '+p.kind;return o;}));
  for(const w of network.waters.values())L.polygon(w.rings.map(r=>r.map(p=>[p[1],p[0]])),{color:'#187083',weight:1,stroke:!w.artificialClip,fillColor:'#8bc5d3',fillOpacity:w.artificialClip?0:.10,interactive:false}).addTo(base);
  for(const p of network.ports.values())L.polyline(p.geometry,{color:'#a36b2f',weight:3,dashArray:'6 5',interactive:false}).addTo(base);
@@ -161,8 +163,11 @@ function render(){
 }
 try{
  if(!window.L)throw Error('Map library unavailable');
- map=L.map('map',{scrollWheelZoom:false,zoomSnap:.25,maxZoom:18});
+ map=L.map('map',{scrollWheelZoom:false,zoomSnap:1,zoomDelta:1,maxZoom:18});
  createAtlas(L,map,{map:$('map'),buttons:document.querySelectorAll('[data-basemap]'),state:$('basemap-state'),retry:$('retry-basemap'),island:$('fit-island')});base=L.featureGroup().addTo(map);lines=L.layerGroup().addTo(map);comparisonLayer=L.layerGroup().addTo(map);
+ $('fit-interior').onclick=()=>map.fitBounds([[47.986,-88.815],[48.109,-88.626]],{padding:[20,20],maxZoom:13,animate:false});
+ // Reference layer must never prevent startup of the underlying routing editor.
+ installLandmarks(L,map,{panel:$('landmark-detail'),landmarkState:$('landmark-state'),toggle:$('landmark-toggle'),directory:$('atlas-portage-directory')}).then(a=>{landmarks=a;if(network)a.setNetwork(network);}).catch(()=>{$('landmark-state').textContent='Island references unavailable';$('landmark-state').dataset.state='unavailable';$('landmark-toggle').disabled=true;});
  // Research-only overlay is served by the evidence harness, never a routable bundle.
  const evidenceMode=new URLSearchParams(location.search).get('evidence');
  if(['pilot','five-day'].includes(evidenceMode)){
