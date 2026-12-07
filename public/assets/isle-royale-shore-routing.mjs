@@ -73,7 +73,16 @@ export function compileWaterMask(input){
  };
  const clear=(a,b,spend=noop)=>inside(a,spend)&&inside(b,spend)&&!visit(tree,[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])],e=>intersects(a,b,e.a,e.b),spend);
  const shore=(p,spend=noop)=>nearest(tree,p,Infinity,spend);
- return {revision:input.revision,evidenceId:input.evidenceId,bounds,inside,clear,shore,edgeCount:edges.length,indexed:true};
+ const clearWithMargin=(a,b,margin,spend=noop)=>{
+  if(!Number.isFinite(margin)||margin<0||margin>100)throw Error('Invalid modeled margin');
+  if(!clear(a,b,spend))return false;
+  if(!margin)return true;
+  const box=[Math.min(a[0],b[0])-margin,Math.min(a[1],b[1])-margin,Math.max(a[0],b[0])+margin,Math.max(a[1],b[1])+margin];
+  // For disjoint 2-D segments their minimum separation occurs at an endpoint.
+  // The original boundary intersection predicate above handles crossings.
+  return !visit(tree,box,e=>Math.min(pointSegment(a,e.a,e.b),pointSegment(b,e.a,e.b),pointSegment(e.a,a,b),pointSegment(e.b,a,b))<margin,spend);
+ };
+ return {revision:input.revision,evidenceId:input.evidenceId,bounds,inside,clear,clearWithMargin,shore,edgeCount:edges.length,indexed:true};
 }
 class Queue{
  constructor(){this.a=[];}
