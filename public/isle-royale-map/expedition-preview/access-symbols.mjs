@@ -4,7 +4,8 @@ const ferry=new Set(['Rock Harbor','Windigo','McCargoe Cove','Belle Isle','Daisy
 const dock=new Set(['Beaver Island','Grace Island','Todd Harbor','Birch Island','Duncan Bay','Duncan Narrows','Merritt Lane','Tookers Island','Three Mile','Caribou Island','Moskey Basin','Hay Bay','Siskiwit Bay']);
 export const cleanName=name=>String(name).replace(/ \(candidate\)$/,'').replace(/ (?:dock )?area$/,'');
 export function accessType(name,kind){
- const n=cleanName(name);
+ const cleaned=cleanName(name);
+ const n=cleaned==='McCargoe'?'McCargoe Cove':cleaned;
  if(ferry.has(n))return 'ferry';
  if(kind==='dock'||kind==='pickup'||dock.has(n))return 'dock';
  return 'camp';
