@@ -1,3 +1,4 @@
+import {createAtlas} from './cartography.mjs';
 import {compilePaddleNetwork,clickWaypoint} from '../../assets/isle-royale-paddle-network.mjs';
 import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,updatePace,tripSummary,requestDayEdit,dayExtensions} from '../../assets/isle-royale-trip-editor.mjs';
 import {snapshotTrip,tripGeoJSON,tripGPX} from '../../assets/isle-royale-trip-persistence.mjs';
@@ -118,10 +119,12 @@ function showCamps(r){
 function drawNetwork(){
  base.clearLayers();
  $('place-choice').replaceChildren(...[...network.places.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name+' · '+p.kind;return o;}));
- for(const w of network.waters.values())L.polygon(w.rings.map(r=>r.map(p=>[p[1],p[0]])),{color:'#187083',weight:1,stroke:!w.artificialClip,fillColor:'#8bc5d3',fillOpacity:w.artificialClip?0:.2,interactive:false}).addTo(base);
+ for(const w of network.waters.values())L.polygon(w.rings.map(r=>r.map(p=>[p[1],p[0]])),{color:'#187083',weight:1,stroke:!w.artificialClip,fillColor:'#8bc5d3',fillOpacity:w.artificialClip?0:.10,interactive:false}).addTo(base);
  for(const p of network.ports.values())L.polyline(p.geometry,{color:'#a36b2f',weight:3,dashArray:'6 5',interactive:false}).addTo(base);
  for(const p of network.places.values()){const marker=L.circleMarker(p.point,{radius:7,bubblingMouseEvents:false,color:'#fff',weight:2,fillColor:p.kind==='campground'?'#2b7d52':'#1c6f96',fillOpacity:1}).addTo(base);const tip=document.createElement('span');tip.textContent=p.name;marker.bindTooltip(tip);const el=marker.getElement();if(el){el.setAttribute('data-place-id',p.id);el.setAttribute('role','button');el.setAttribute('aria-label',p.name);el.setAttribute('tabindex','0');el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(p);}});}marker.on('click',()=>go(p));}
- if(base.getLayers().length)map.fitBounds(base.getBounds(),{padding:[20,20]});
+ const places=[...network.places.values()].map(p=>p.point);const carries=[...network.ports.values()].flatMap(p=>p.geometry);const focus=[...places,...carries];
+ if(focus.length)map.fitBounds(L.latLngBounds(focus),{padding:[28,28],maxZoom:14,animate:false});
+ else if(base.getLayers().length)map.fitBounds(base.getBounds(),{padding:[20,20],animate:false});
 }
 function render(){
  const ready=loaded&&!pending,active=ready&&!editing&&!comparing,d=current(),p=last(),open=active&&d&&!d.ended&&!trip.finished;
@@ -153,8 +156,8 @@ function render(){
 }
 try{
  if(!window.L)throw Error('Map library unavailable');
- map=L.map('map',{scrollWheelZoom:false}).fitBounds([[47.97,-88.83],[48.11,-88.62]]);
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:18}).addTo(map);base=L.featureGroup().addTo(map);lines=L.layerGroup().addTo(map);comparisonLayer=L.layerGroup().addTo(map);
+ map=L.map('map',{scrollWheelZoom:false,zoomSnap:.25,maxZoom:18});
+ createAtlas(L,map,{map:$('map'),buttons:document.querySelectorAll('[data-basemap]'),state:$('basemap-state'),retry:$('retry-basemap'),island:$('fit-island')});base=L.featureGroup().addTo(map);lines=L.layerGroup().addTo(map);comparisonLayer=L.layerGroup().addTo(map);
  // Research-only overlay is served by the evidence harness, never a routable bundle.
  const evidenceMode=new URLSearchParams(location.search).get('evidence');
  if(['pilot','five-day'].includes(evidenceMode)){
@@ -172,13 +175,14 @@ try{
   }
   const labels=L.geoJSON(doc,{style:f=>{
    const k=f.properties.kind??f.properties.mode;
-   return k==='water'?{color:'#52899b',weight:1.5,stroke:!f.properties.artificialClip,fillColor:'#b3d8df',fillOpacity:f.properties.artificialClip?0:.45,interactive:false}:k==='paddle'?{color:f.properties.day?colors[(f.properties.day-1)%colors.length]:'#25698e',weight:4,interactive:false}:{color:'#a06f35',weight:3,dashArray:'5 5',interactive:false};
+   return k==='water'?{color:'#52899b',weight:1.5,stroke:!f.properties.artificialClip,fillColor:'#b3d8df',fillOpacity:f.properties.artificialClip?0:.12,interactive:false}:k==='paddle'?{color:f.properties.day?colors[(f.properties.day-1)%colors.length]:'#25698e',weight:4,interactive:false}:{color:'#a06f35',weight:3,dashArray:'5 5',interactive:false};
   },pointToLayer:(f,ll)=>{
    const k=f.properties.kind;return L.circleMarker(ll,{radius:k==='camp-reference'?6:4,color:k==='camp-reference'?'#276744':'#a36d32',fillColor:k==='water-approach'?'#fff':'#e7b574',fillOpacity:1,weight:2});
   },onEachFeature:(f,layer)=>{
    const p=f.properties,tip=document.createElement('span');tip.textContent=p.name??p.id??(p.mode==='paddle'?p.water:'Portage '+p.number);if(layer.bindTooltip)layer.bindTooltip(tip);
   }}).addTo(base);
-  map.fitBounds(labels.getBounds(),{padding:[22,22]});
+  const focus=L.geoJSON({type:'FeatureCollection',features:doc.features.filter(f=>f.properties.kind!=='water')});
+  map.fitBounds(focus.getBounds().isValid()?focus.getBounds():labels.getBounds(),{padding:[26,26],maxZoom:14,animate:false});
   $('availability').textContent='Candidate-only source overlay. No landing has been accepted.';
   $('map-prompt').textContent='Review actual geography and unresolved access points';
   $('trip-heading').textContent='Pilot geographic review';
