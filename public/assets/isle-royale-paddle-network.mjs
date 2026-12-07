@@ -31,7 +31,7 @@ export function compilePaddleNetwork(bundle,official){
   if(!reviewed(p)||!['campground','dock','pickup'].includes(p.kind)||places.has(p.id)||!label(p.name))throw Error('Unaccepted place');
   const q=point(p);places.set(p.id,{...q,name:p.name,kind:p.kind,overnight:p.kind==='campground'&&p.overnight===true,evidenceId:p.evidenceId});
  }
- return {revision:bundle.revision,waters,ports,places,point};
+ return {revision:bundle.revision,waters,ports,places,point,routeCache:new Map(),cacheVertices:0,cacheHits:0};
 }
 export function clickWaypoint(network,p){
  return network.point(p);
@@ -40,13 +40,31 @@ export function paddleBetween(network,from,to,options={}){
  const a=network.point(from),b=network.point(to);
  if(a.waterId!==b.waterId)return {status:'select-portage',legs:[]};
  if(same(a.point,b.point))return {status:a.id===b.id?'same-point':'coincident-waypoints',legs:[]};
- const w=network.waters.get(a.waterId),r=shoreRoute(w.compiled,w.projection.forward(lonlat(a.point)),w.projection.forward(lonlat(b.point)),options);
+ const w=network.waters.get(a.waterId);
+ // Geometry cache belongs to one immutable compiled network. Key includes exact endpoints
+ // and every supported search option; pace and waypoint IDs are deliberately not geometry inputs.
+ const keys=['step','shoreWeight','preferredShore','maxExpanded','maxChecks'];
+ const key=JSON.stringify([a.waterId,a.point,b.point,keys.map(k=>options[k]??null)]);
+ const cache=network.routeCache;
+ if(cache.has(key)){
+  const hit=cache.get(key);cache.delete(key);cache.set(key,hit);network.cacheHits++;
+  return {status:'ok',revision:network.revision,legs:[{...structuredClone(hit),from:a.id,to:b.id}]};
+ }
+ const r=shoreRoute(w.compiled,w.projection.forward(lonlat(a.point)),w.projection.forward(lonlat(b.point)),options);
  if(r.status!=='ok'||r.geometry.length<2||!r.geometry.every((p,i)=>!i||w.compiled.clear(r.geometry[i-1],p)))return {status:r.status==='ok'?'invalid-geometry':r.status,legs:[]};
  const raw=r.geometry.map(w.projection.inverse);const geometry=raw.map(lonlat);geometry[0]=a.point;geometry[geometry.length-1]=b.point;
  // Recheck the exact returned endpoint coordinates after inverse projection.
  if(!geometry.every((p,i)=>!i||w.compiled.clear(w.projection.forward(lonlat(geometry[i-1])),w.projection.forward(lonlat(p)))))return {status:'invalid-geometry',legs:[]};
  const miles=geometry.reduce((n,p,i)=>n+(i?distanceMiles(lonlat(geometry[i-1]),lonlat(p)):0),0);
- return {status:'ok',revision:network.revision,legs:[{mode:'paddle',from:a.id,to:b.id,miles,geometry,evidenceId:w.evidenceId}]};
+ const leg={mode:'paddle',from:a.id,to:b.id,miles,geometry,evidenceId:w.evidenceId};
+ if(geometry.length<=10000){
+  while(cache.size>=256||network.cacheVertices+geometry.length>100000){
+   const oldest=cache.keys().next().value;if(oldest===undefined)break;
+   network.cacheVertices-=cache.get(oldest).geometry.length;cache.delete(oldest);
+  }
+  cache.set(key,structuredClone(leg));network.cacheVertices+=geometry.length;
+ }
+ return {status:'ok',revision:network.revision,legs:[leg]};
 }
 export function crossPortage(network,from,id,options={}){
  const p=network.ports.get(id);if(!p)return {status:'unreviewed-portage',legs:[]};
