@@ -15,6 +15,8 @@ on:
       - 'scripts/audit-isle-royale-pilot-geography.py'
       - 'scripts/audit-isle-royale-margin-routes.py'
       - 'scripts/compile-isle-royale-mesh-evidence.py'
+      - 'scripts/compile-isle-royale-pilot-review-map.py'
+      - 'scripts/render-isle-royale-pilot-evidence.mjs'
       - 'scripts/validate-isle-royale-runtime-mesh.mjs'
       - 'scripts/harvest-isle-royale-landing-imagery.mjs'
       - 'public/assets/isle-royale-water-mesh.mjs'
@@ -70,6 +72,8 @@ jobs:
         if: always()
       - run: node scripts/harvest-isle-royale-landing-imagery.mjs
         if: always()
+      - run: python scripts/compile-isle-royale-pilot-review-map.py
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -77,3 +81,29 @@ jobs:
           path: routing-evidence/
           retention-days: 7
           if-no-files-found: error
+  visual:
+    needs: collect
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: isle-royale-routing-candidates
+          path: routing-evidence
+      - run: npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund playwright@1.56.1 leaflet@1.9.4
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/render-isle-royale-pilot-evidence.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isle-royale-pilot-visual-evidence
+          path: pilot-visual-evidence/
+          retention-days: 7
+          if-no-files-found: warn
