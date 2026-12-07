@@ -2,7 +2,7 @@ import {compilePaddleNetwork,clickWaypoint} from '../../assets/isle-royale-paddl
 import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,updatePace,tripSummary,requestDayEdit,dayExtensions} from '../../assets/isle-royale-trip-editor.mjs';
 import {snapshotTrip,tripGeoJSON,tripGPX} from '../../assets/isle-royale-trip-persistence.mjs';
 import {transportPlan,fieldNotebook} from '../../assets/isle-royale-field-notebook.mjs';
-let transport=null;
+let transport=null,weatherRequest=0;
 const storageKey='isle-royale-expedition-v1';
 let future=[],preserveDraft=true,editing=null,comparing=false,comparisonLayer=null;
 const $=id=>document.getElementById(id),say=s=>$('status').textContent=s;
@@ -160,6 +160,23 @@ try{
  $('import-trip').onchange=async()=>{try{const file=$('import-trip').files[0];if(!file||file.size>5000000)throw Error('Trip file missing or too large');requestRestore(JSON.parse(await file.text()));}catch(e){say(e.message);}finally{$('import-trip').value='';}};
  $('export-trip').onclick=()=>downloadFile('isle-royale-trip.json','application/json',JSON.stringify(snapshotTrip(trip,network.revision),null,2));
  $('export-gpx').onclick=()=>downloadFile('isle-royale-trip.gpx','application/gpx+xml',tripGPX(trip,network.revision));
+ $('weather-region').onchange=()=>{weatherRequest++;$('weather-result').replaceChildren();$('weather-load').disabled=false;};
+ $('weather-load').onclick=async()=>{
+  const region=$('weather-region').value,token=++weatherRequest,box=$('weather-result');
+  $('weather-load').disabled=true;box.textContent='Retrieving NWS regional forecast…';
+  try{
+   const response=await fetch('/api/isle-royale-expedition-weather?region='+encodeURIComponent(region),{signal:AbortSignal.timeout(10000),cache:'no-store'});
+   const data=await response.json();if(token!==weatherRequest)return;
+   if(!response.ok||data.status!=='forecast'||data.region!==region||!Array.isArray(data.periods)||Date.now()-Date.parse(data.issuedAt)>12*3600000||!Number.isFinite(Date.parse(data.issuedAt))||Date.parse(data.issuedAt)>Date.now()+300000)throw Error('Forecast unavailable');
+   box.replaceChildren();
+   const note=document.createElement('p');note.className='fine';note.textContent='NWS grid issued '+new Date(data.issuedAt).toLocaleString('en-US',{timeZone:'America/Detroit'})+' ET. Next 24 hours sampled every 3 hours.';box.append(note);
+   for(const p of data.periods.filter(p=>Date.parse(p.time)>=Date.now()).slice(0,24).filter((_,i)=>i%3===0)){
+    const row=document.createElement('p'),val=(v,u)=>Number.isFinite(v)?v+' '+u:'unknown';
+    row.textContent=new Date(p.time).toLocaleString('en-US',{timeZone:'America/Detroit',weekday:'short',hour:'numeric',minute:'2-digit'})+' ET · Wind '+val(p.windMph,'mph')+' from '+val(p.windFromDegrees,'°')+' · Gust '+val(p.gustMph,'mph')+' · Wave '+val(p.waveHeightFt,'ft');box.append(row);
+   }
+  }catch(e){if(token===weatherRequest)box.textContent='Regional forecast unavailable. Use the official forecast links; no calm-water assumption has been made.';}
+  finally{if(token===weatherRequest)$('weather-load').disabled=false;}
+ };
  $('check-transport').onclick=()=>{try{
   transport=transportPlan(trip,{arrivalDate:$('arrive-date').value,departureDate:$('depart-date').value,arrivalTime:$('arrive-time').value,departureTime:$('depart-time').value,departureDayStart:$('depart-start').value,checkInMinutes:Number($('check-in').value)});
   const p=document.createElement('p');p.textContent=transport.dateMatch?'Planned pickup: '+transport.pickupLocation+' · '+(transport.departureSlackMinutes<0?'Estimated clock shortfall '+Math.abs(transport.departureSlackMinutes)+' min':'Estimated clock margin '+transport.departureSlackMinutes+' min'):'Dates span '+transport.expectedDays+' days, but your itinerary has '+transport.plannedDays+' days. Align these before assessing the pickup margin.';
