@@ -16,6 +16,7 @@ on:
       - 'scripts/audit-isle-royale-margin-routes.py'
       - 'scripts/compile-isle-royale-mesh-evidence.py'
       - 'scripts/compile-isle-royale-pilot-review-map.py'
+      - 'scripts/rehearse-isle-royale-five-day.py'
       - 'scripts/render-isle-royale-pilot-evidence.mjs'
       - 'scripts/validate-isle-royale-runtime-mesh.mjs'
       - 'scripts/harvest-isle-royale-landing-imagery.mjs'
@@ -73,6 +74,8 @@ jobs:
       - run: node scripts/harvest-isle-royale-landing-imagery.mjs
         if: always()
       - run: python scripts/compile-isle-royale-pilot-review-map.py
+        if: always()
+      - run: python scripts/rehearse-isle-royale-five-day.py
         if: always()
       - uses: actions/upload-artifact@v4
         if: always()
