@@ -36,6 +36,21 @@ export function compilePaddleNetwork(bundle,official){
 export function clickWaypoint(network,p){
  return network.point(p);
 }
+const searchKeys=['step','shoreWeight','preferredShore','maxExpanded','maxChecks'];
+function cacheKey(a,b,options){
+ if(searchKeys.some(k=>options[k]!==undefined&&!Number.isFinite(options[k])))throw Error('Invalid water search options');
+ return JSON.stringify([a.waterId,a.point,b.point,searchKeys.map(k=>options[k]??null)]);
+}
+function cacheLeg(network,key,leg){
+ const cache=network.routeCache,geometry=leg.geometry;
+ if(geometry.length>10000)return;
+ if(cache.has(key)){network.cacheVertices-=cache.get(key).geometry.length;cache.delete(key);}
+ while(cache.size>=256||network.cacheVertices+geometry.length>100000){
+  const oldest=cache.keys().next().value;if(oldest===undefined)break;
+  network.cacheVertices-=cache.get(oldest).geometry.length;cache.delete(oldest);
+ }
+ cache.set(key,structuredClone(leg));network.cacheVertices+=geometry.length;
+}
 export function paddleBetween(network,from,to,options={}){
  const a=network.point(from),b=network.point(to);
  if(a.waterId!==b.waterId)return {status:'select-portage',legs:[]};
@@ -43,9 +58,7 @@ export function paddleBetween(network,from,to,options={}){
  const w=network.waters.get(a.waterId);
  // Geometry cache belongs to one immutable compiled network. Key includes exact endpoints
  // and every supported search option; pace and waypoint IDs are deliberately not geometry inputs.
- const keys=['step','shoreWeight','preferredShore','maxExpanded','maxChecks'];
- if(keys.some(k=>options[k]!==undefined&&!Number.isFinite(options[k])))throw Error('Invalid water search options');
- const key=JSON.stringify([a.waterId,a.point,b.point,keys.map(k=>options[k]??null)]);
+ const key=cacheKey(a,b,options);
  const cache=network.routeCache;
  if(cache.has(key)){
   const hit=cache.get(key);cache.delete(key);cache.set(key,hit);network.cacheHits++;
@@ -58,13 +71,7 @@ export function paddleBetween(network,from,to,options={}){
  if(!geometry.every((p,i)=>!i||w.compiled.clear(w.projection.forward(lonlat(geometry[i-1])),w.projection.forward(lonlat(p)))))return {status:'invalid-geometry',legs:[]};
  const miles=geometry.reduce((n,p,i)=>n+(i?distanceMiles(lonlat(geometry[i-1]),lonlat(p)):0),0);
  const leg={mode:'paddle',from:a.id,to:b.id,miles,geometry,evidenceId:w.evidenceId};
- if(geometry.length<=10000){
-  while(cache.size>=256||network.cacheVertices+geometry.length>100000){
-   const oldest=cache.keys().next().value;if(oldest===undefined)break;
-   network.cacheVertices-=cache.get(oldest).geometry.length;cache.delete(oldest);
-  }
-  cache.set(key,structuredClone(leg));network.cacheVertices+=geometry.length;
- }
+ cacheLeg(network,key,leg);
  return {status:'ok',revision:network.revision,legs:[leg]};
 }
 export function crossPortage(network,from,id,options={}){
@@ -148,4 +155,56 @@ export function reachableCamps(network,from,{hoursRemaining,prefs={},waterOption
  }
  results.sort((a,b)=>(a.hours??Infinity)-(b.hours??Infinity));
  return {status:'ok',revision:network.revision,hoursRemaining,results,unassessed,searches,coverage:unassessed.length||results.some(r=>['search-incomplete','budget-exceeded'].includes(r.status)||r.coverage==='partial-search')?'partial':'evaluated',caveat:'Estimated movement and handling only; no weather, availability or permit confirmation.'};
+}
+
+// Fixed access nodes are a much smaller graph than arbitrary water points. Compile only
+// reviewed, same-waterbody pairs offline, then seed the runtime cache in the worker.
+// The artifact is an optimization; it cannot add a landing, carry or new water coverage.
+export function fixedAccessPoints(network){
+ const out=new Map();
+ for(const p of network.ports.values())for(const q of [p.entry,p.exit])out.set(q.id,q);
+ for(const p of network.places.values()){
+  if(out.has(p.id))throw Error('Duplicate fixed access ID');
+  out.set(p.id,p);
+ }
+ return out;
+}
+export function precomputeFixedRoutes(network,{waterOptions={},maxPairs=128}={}){
+ if(!Number.isInteger(maxPairs)||maxPairs<1||maxPairs>256)throw Error('Invalid precompute budget');
+ const points=[...fixedAccessPoints(network).values()],routes=[],failures=[];
+ let attempted=0,unattempted=0,vertices=0;
+ for(const a of points)for(const b of points){
+  if(a.id===b.id||a.waterId!==b.waterId||same(a.point,b.point))continue;
+  if(attempted>=maxPairs||vertices>=100000){unattempted++;continue;}
+  attempted++;
+  const r=paddleBetween(network,a,b,waterOptions);
+  if(r.status!=='ok'){failures.push({from:a.id,to:b.id,status:r.status});continue;}
+  const leg=r.legs[0];
+  if(leg.geometry.length>10000||vertices+leg.geometry.length>100000){failures.push({from:a.id,to:b.id,status:'artifact-size-limit'});continue;}
+  routes.push({from:a.id,to:b.id,leg});vertices+=leg.geometry.length;
+ }
+ return {schemaVersion:1,networkRevision:network.revision,waterOptions:structuredClone(waterOptions),routes,attempted,unattempted,failures,vertices};
+}
+export function seedFixedRoutes(network,artifact){
+ if(artifact?.schemaVersion!==1||artifact.networkRevision!==network.revision||!Array.isArray(artifact.routes)||artifact.routes.length>256||!artifact.waterOptions||typeof artifact.waterOptions!=='object')throw Error('Precomputed route revision or contract mismatch');
+ const o=artifact.waterOptions;
+ // Explicit defaults mirror shoreRoute. Reject malformed values even if no computation is needed.
+ const effective={step:40,shoreWeight:1.5,preferredShore:80,maxExpanded:20000,maxChecks:20000000,...o};
+ if(!Number.isFinite(effective.step)||effective.step<5||effective.step>200||!Number.isFinite(effective.shoreWeight)||effective.shoreWeight<0||effective.shoreWeight>10||!Number.isFinite(effective.preferredShore)||effective.preferredShore<0||effective.preferredShore>1000||!Number.isInteger(effective.maxExpanded)||effective.maxExpanded<1||effective.maxExpanded>100000||!Number.isInteger(effective.maxChecks)||effective.maxChecks<1||effective.maxChecks>100000000)throw Error('Invalid precomputed preferences');
+ const points=fixedAccessPoints(network),prepared=[],seen=new Set();let vertices=0,checks=0;
+ for(const item of artifact.routes){
+  const a=points.get(item.from),b=points.get(item.to),l=item.leg;
+  if(!a||!b||a.id===b.id||a.waterId!==b.waterId||l?.mode!=='paddle'||l.from!==a.id||l.to!==b.id||!Array.isArray(l.geometry)||l.geometry.length<2||l.geometry.length>10000||!l.geometry.every(coord)||!same(l.geometry[0],a.point)||!same(l.geometry.at(-1),b.point))throw Error('Invalid precomputed access route');
+  const w=network.waters.get(a.waterId),key=cacheKey(a,b,o);
+  if(seen.has(key)||l.evidenceId!==w.evidenceId)throw Error('Duplicate or mismatched route evidence');seen.add(key);
+  vertices+=l.geometry.length;checks+=l.geometry.length*w.compiled.edgeCount;
+  if(vertices>100000||checks>100000000)throw Error('Precomputed verification budget exceeded');
+  const projected=l.geometry.map(p=>w.projection.forward(lonlat(p)));
+  if(!projected.every((p,i)=>!i||w.compiled.clear(projected[i-1],p)))throw Error('Precomputed route crosses land');
+  const miles=l.geometry.reduce((n,p,i)=>n+(i?distanceMiles(lonlat(l.geometry[i-1]),lonlat(p)):0),0);
+  if(!Number.isFinite(l.miles)||miles<=0||Math.abs(miles-l.miles)>1e-6)throw Error('Precomputed distance mismatch');
+  prepared.push({key,leg:{mode:'paddle',from:a.id,to:b.id,evidenceId:w.evidenceId,miles,geometry:l.geometry}});
+ }
+ for(const p of prepared)cacheLeg(network,p.key,p.leg);
+ return {status:'ok',routes:prepared.length,vertices};
 }
