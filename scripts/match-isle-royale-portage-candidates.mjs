@@ -21,13 +21,13 @@ function node(p){const k=key(p);if(!nodes.has(k)){nodes.set(k,p.slice(0,2));adj.
 function edge(a,b,source){if(a===b)return;const d=meters(nodes.get(a),nodes.get(b));if(d<=0)return;adj.get(a).push({to:b,d,source});adj.get(b).push({to:a,d,source});}
 for(const f of trails.features){
  const p=f.properties??{},label=p.MAPLABEL??p.TRLNAME??'';
- if(!/indian portage|chickenbone lake access|lake livermore access|lake lesage access|lake richie access|lake richie trail/i.test(label))continue;
+ if(!/indian portage|chickenbone lake access|lake livermore access|lake lesage access|lake richie access|lake richie trail|chippewa harbor|mccargoe cove/i.test(label))continue;
  const source=String(p.FEATUREID??p.OBJECTID??p.OBJECTID_1??f.id??label),g=f.geometry;
  const lines=g?.type==='LineString'?[g.coordinates]:g?.type==='MultiLineString'?g.coordinates:[];
  for(const line of lines){
   if(line.length<2||line.some(p=>!Number.isFinite(p[0])||!Number.isFinite(p[1])))continue;
   const keys=line.map(node);for(let i=1;i<keys.length;i++)edge(keys[i-1],keys[i],source);
-  if(/indian portage/i.test(label))for(const k of keys)mainline.add(k);
+  if(/indian portage|chippewa harbor/i.test(label))for(const k of keys)mainline.add(k);
   endpoints.push({key:keys[0],label,source},{key:keys.at(-1),label,source});
   trailRows.push({label,source,vertices:keys.length});
  }
@@ -76,7 +76,7 @@ const special={
  northChickenbone:lakeTip('Chickenbone Lake','north'),
  southRichie:lakeTip('Lake Richie','south'),
  mccargoe:regionalContacts(coast.get('McCargoe Cove')??[],()=>true),
- chippewa:regionalContacts(coast.get('Chippewa Harbor')??[],()=>true)
+ chippewa:regionalContacts(coast.get('Chippewa Harbor')??[],()=>true,{includeAccess:true,maxShore:45})
 };
 function path(start,end,limit){
  const dist=new Map([[start,0]]),prev=new Map(),done=new Set(),open=[[0,start]];
@@ -91,6 +91,8 @@ function path(start,end,limit){
 }
 const richie=bodies.get('Lake Richie');
 const southernDiagnostics=[...new Set([...mainline,...endpoints.filter(e=>/richie.*access/i.test(e.label)).map(e=>e.key)])].map(k=>{const p=nodes.get(k),xy=richie.projection.forward(p);return {key:k,yFraction:(xy[1]-richie.compiled.bounds[1])/(richie.compiled.bounds[3]-richie.compiled.bounds[1]),shoreMeters:Math.round(richie.compiled.shore(xy))};}).filter(x=>x.yFraction<=.4&&x.yFraction>=-.1).sort((a,b)=>a.shoreMeters-b.shoreMeters).slice(0,5);
+const finalDiagnostics=[];
+for(const a of special.southRichie)for(const b of special.chippewa){const r=path(a.key,b.key,6000);finalDiagnostics.push({from:a.key,to:b.key,mappedMiles:r?r.meters/1609.344:null,fromShoreMeters:a.shoreMeters,toShoreMeters:b.shoreMeters,sourceIDs:r?.sources??[]});}
 const checks=[{n:11,from:'McCargoe Cove',to:'Chickenbone Lake',a:special.mccargoe,b:special.northChickenbone},{n:10,from:'Chickenbone Lake',to:'Lake Livermore'},{n:9,from:'Lake Livermore',to:'LeSage Lake'},{n:8,from:'LeSage Lake',to:'Lake Richie'},{n:6,from:'Lake Richie',to:'Chippewa Harbor',a:special.southRichie,b:special.chippewa}],results=[];
 for(const check of checks){
  const p=official.portages.find(p=>p.number===check.n),expected=p.distance_miles*1609.344,options=[];
@@ -103,6 +105,6 @@ for(const check of checks){
  const candidates=options.slice(0,5);
  results.push({number:p.number,id:p.id,from:check.from,to:check.to,officialMiles:p.distance_miles,status:candidates.length?'candidate-review-required':'unresolved',candidateCount:options.length,candidates});
 }
-const receipt={status:'candidate-only-never-routable',trailRows,southernDiagnostics,specialContactCounts:Object.fromEntries(Object.entries(special).map(([k,v])=>[k,v.length])),shoreCandidateCounts:Object.fromEntries([...shoreCandidates].map(([n,v])=>[n,v.length])),portages:results};
+const receipt={status:'candidate-only-never-routable',trailRows,allTrailLabels:[...new Set(trails.features.map(f=>f.properties?.MAPLABEL??f.properties?.TRLNAME??'unknown'))],southernDiagnostics,finalDiagnostics,specialContactCounts:Object.fromEntries(Object.entries(special).map(([k,v])=>[k,v.length])),shoreCandidateCounts:Object.fromEntries([...shoreCandidates].map(([n,v])=>[n,v.length])),portages:results};
 await writeFile(dir+'/portage-candidates.json',JSON.stringify(receipt,null,2));
 console.log(JSON.stringify({...receipt,portages:results.map(p=>({...p,candidates:p.candidates.map(c=>({mappedMiles:c.meters/1609.344,deltaMeters:c.deltaMeters,fromShoreMeters:c.from.shoreMeters,toShoreMeters:c.to.shoreMeters,inferredJoinMeters:c.inferredJoinMeters,vertices:c.geometry.length,sources:c.sources}))}))},null,2));
