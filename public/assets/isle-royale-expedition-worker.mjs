@@ -1,6 +1,6 @@
 import {compileGraph,route} from './isle-royale-expedition-engine.mjs';
 import {compileWaterMask,shoreRoute} from './isle-royale-shore-routing.mjs';
-import {compilePaddleNetwork,paddleBetween,crossPortage,expeditionRoute} from './isle-royale-paddle-network.mjs';
+import {compilePaddleNetwork,paddleBetween,crossPortage,expeditionRoute,reachableCamps} from './isle-royale-paddle-network.mjs';
 let graph=null, mask=null, network=null;
 self.onmessage=({data:m})=>{
   if(!m||typeof m.id!=='string')return;
@@ -10,6 +10,7 @@ self.onmessage=({data:m})=>{
     else if(m.type==='shore-route'){if(!mask)throw Error('Water mask not loaded');if(m.revision!==mask.revision)throw Error('Water mask revision changed');self.postMessage({id:m.id,...shoreRoute(mask,m.from,m.to,m.options)});}
     else if(m.type==='load-network'){network=null;network=compilePaddleNetwork(m.bundle,m.official);self.postMessage({id:m.id,status:'loaded-network',revision:network.revision});}
     else if(m.type==='paddle-between'||m.type==='cross-portage'||m.type==='expedition-route'){if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');const result=m.type==='paddle-between'?paddleBetween(network,m.from,m.to,m.options):m.type==='expedition-route'?expeditionRoute(network,m.from,m.to,m.options):crossPortage(network,m.from,m.portageId,m.options);self.postMessage({id:m.id,...result});}
+    else if(m.type==='reachable-camps'){if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');self.postMessage({id:m.id,...reachableCamps(network,m.from,m.options)});}
     else if(m.type==='route'){if(!graph)throw Error('Graph not loaded');self.postMessage({id:m.id,...route(graph,m.from,m.to,m.options)});}
     else throw Error('Unknown request');
   }catch(error){self.postMessage({id:m.id,status:'error',message:String(error.message).slice(0,180)});}
