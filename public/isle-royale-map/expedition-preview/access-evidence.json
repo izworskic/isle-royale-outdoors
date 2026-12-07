@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "reviewedAt": "2026-12-07",
+  "source": "https://www.nps.gov/isro/learn/management/superintendents-compendium.htm",
+  "conditions": "https://www.nps.gov/isro/planyourvisit/conditions.htm",
+  "status": "source-facts-not-geographic-acceptance",
+  "seasonalClosure": {
+    "start": "11-01",
+    "end": "04-15",
+    "scope": "island public use"
+  },
+  "closedWaterConnections": [
+    {
+      "name": "Chickenbone Lake outlet",
+      "from": "Chickenbone Lake",
+      "to": "McCargoe Cove",
+      "restriction": "all vessels including non-motorized",
+      "requiredAction": "exclude from routing; use accepted portage #11",
+      "geometryStatus": "not mapped in this record"
+    }
+  ],
+  "portages": [
+    {
+      "number": 11,
+      "source": "https://www.nps.gov/thingstodo/portage-from-mccargoe-cove-to-chickenbone-lake.htm",
+      "landingEvidence": "Chickenbone northern tip; no direct paddle from McCargoe dock",
+      "status": "candidate-review-required"
+    },
+    {
+      "number": 10,
+      "source": "https://www.nps.gov/thingstodo/portage-from-chickenbone-lake-to-lake-livermore.htm",
+      "landingEvidence": "northwest Lake Livermore; beaver activity and washouts possible",
+      "status": "candidate-review-required"
+    },
+    {
+      "number": 9,
+      "source": "https://www.nps.gov/thingstodo/portage-from-lake-livermore-to-lake-lesage.htm",
+      "landingEvidence": "southwest Livermore to northwest LeSage",
+      "status": "candidate-review-required"
+    },
+    {
+      "number": 8,
+      "source": "https://www.nps.gov/thingstodo/portage-from-lake-lesage-to-lake-richie.htm",
+      "landingEvidence": "southern LeSage to northern shore of Richie",
+      "status": "candidate-review-required"
+    },
+    {
+      "number": 6,
+      "source": "https://www.nps.gov/thingstodo/portage-from-lake-richie-to-chippewa-harbor.htm",
+      "landingEvidence": "southern Richie to northwest Chippewa Harbor",
+      "status": "unresolved",
+      "reason": "NPS 1.2 mi; mapped mainline hypothesis 2.163 mi; stream/wetland evidence does not establish navigable continuity"
+    }
+  ],
+  "campgroundInventory": {
+    "source": "https://www.nps.gov/isro/planyourvisit/blind-low-vision.htm",
+    "count": 36,
+    "paddleOnly": [
+      "Lake Richie Canoe",
+      "Intermediate Lake",
+      "Lake Whittlesey",
+      "Wood Lake"
+    ],
+    "note": "Paddle-only is an access classification, not an accepted landing point; preserve Lake Richie Canoe as distinct from Lake Richie hike-in."
+  }
+}
