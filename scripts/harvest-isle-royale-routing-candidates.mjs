@@ -1,6 +1,6 @@
 import {mkdir,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {NHD,TRAILS,queryURL,getJSON,loadWaterCandidates,corridor} from '../public/assets/isle-royale-water-source.mjs';
+import {NHD,TRAILS,queryURL,getJSON,candidates,corridor} from '../public/assets/isle-royale-water-source.mjs';
 const out=process.argv[2]??'routing-evidence';
 await mkdir(out,{recursive:true});
 const receipt={status:'candidate-only',retrievedAt:new Date().toISOString(),corridor,sources:[],errors:[]};
@@ -8,9 +8,16 @@ const digest=s=>createHash('sha256').update(s).digest('hex');
 for(const spec of [{name:'nhd-water',base:NHD,water:true,format:'geojson'},{name:'nps-trails',base:TRAILS,water:false,format:'json'}]){
  let url=queryURL(spec.base,spec);
  try{
-  const water=spec.water?await loadWaterCandidates({timeout:25000}):null;
-  if(water)url=water.url;
-  const raw=water?water.raw:await getJSON(url),s=JSON.stringify(raw);
+  // A state fallback with identical permanent IDs but different source dates
+  // and geometry is not equivalent to the federal reference. Preserve failure
+  // rather than create a mixed-revision pilot network.
+  let raw,lastError;const priorErrors=[];
+  for(let attempt=0;attempt<(spec.water?3:1);attempt++){
+   try{raw=await getJSON(url,{timeout:30000});break;}
+   catch(e){lastError=e;priorErrors.push({source:spec.base,message:e.message});}
+  }
+  if(!raw)throw lastError;
+  const water=spec.water?{rows:candidates(raw,NHD),errors:priorErrors}:null,s=JSON.stringify(raw);
   if(!Array.isArray(raw.features)||!raw.features.length||raw.features.length>=2000)throw Error('Unexpected source feature count');
   await writeFile(out+'/'+spec.name+'.json',s);
   const record={name:spec.name,url,sha256:digest(s),count:raw.features.length,bytes:Buffer.byteLength(s)};
