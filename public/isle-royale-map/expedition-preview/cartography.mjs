@@ -15,7 +15,7 @@ export function createAtlas(L,map,controls){
  }
  function select(name){
   const spec=basemaps[name];if(!spec)throw Error('Unknown map style');
-  clearTimeout(timer);const token=++generation;
+  clearTimeout(timer);clearTimeout(refreshTimer);const token=++generation;
   if(active){active.off();map.removeLayer(active);}
   kind=name;let loaded=0,errors=0;
   const layer=L.tileLayer(spec.url,{attribution:spec.attribution,maxZoom:18,maxNativeZoom:spec.maxNativeZoom,keepBuffer:1,detectRetina:false,updateWhenIdle:true});
@@ -46,7 +46,7 @@ export function createAtlas(L,map,controls){
   layer.on('tileerror',()=>{if(isCurrent()){errors++;refresh();}});
   layer.on('load',()=>{if(!isCurrent())return;clearTimeout(timer);refresh();});
   layer.on('add',refresh);layer.on('remove',()=>{clearTimeout(refreshTimer);});
-  map.off('moveend zoomend resize',controls.refreshMap);controls.refreshMap=refresh;map.on('moveend zoomend resize',refresh);
+  if(controls.refreshMap)map.off('moveend zoomend resize',controls.refreshMap);controls.refreshMap=refresh;map.on('moveend zoomend resize',refresh);
   begin();layer.addTo(map);
  }
  const fitIsland=()=>map.fitBounds(islandBounds,{padding:[16,16],animate:false});
