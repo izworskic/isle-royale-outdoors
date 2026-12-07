@@ -44,6 +44,10 @@ def build(name):
   radius=max(1.0,float(a.get("match_radius_miles",1)))*1609.344
   dy=radius/111195;dx=dy/math.cos(math.radians(lat))
   extent=box(lon-dx,lat-dy,lon+dx,lat+dy)
+  # Preserve previously acquired wider harbor evidence; a centroid radius can cut
+  # off the actual portage approach (observed at western Chippewa Harbor).
+  wide={"Chippewa Harbor":(-88.70,48.005,-88.60,48.07),"McCargoe Cove":(-88.75,48.075,-88.65,48.15)}
+  if name in wide:extent=box(*wide[name])
   selected=[(id,g.intersection(extent)) for n,id,g in features if n.lower()=="lake superior" and g.intersects(extent)]
  else:
   selected=[(id,g) for n,id,g in features if norm(n)==norm(name)]
