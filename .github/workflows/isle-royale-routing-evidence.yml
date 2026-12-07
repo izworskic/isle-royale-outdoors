@@ -10,6 +10,7 @@ on:
       - 'scripts/inspect-isle-royale-coastal-water.py'
       - 'scripts/diagnose-chippewa-portage.py'
       - 'scripts/compile-isle-royale-geographic-review-queue.py'
+      - 'scripts/harvest-isle-royale-island-coverage.mjs'
       - 'scripts/validate-isle-royale-candidate-chain.mjs'
       - 'public/assets/isle-royale-water-source.mjs'
       - '.github/workflows/isle-royale-routing-evidence.yml'
@@ -21,7 +22,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,6 +46,8 @@ jobs:
       - run: node scripts/validate-isle-royale-candidate-chain.mjs
         if: always()
       - run: python scripts/diagnose-chippewa-portage.py
+        if: always()
+      - run: node scripts/harvest-isle-royale-island-coverage.mjs
         if: always()
       - run: python scripts/compile-isle-royale-geographic-review-queue.py
         if: always()
