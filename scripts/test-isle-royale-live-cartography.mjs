@@ -6,7 +6,16 @@ import assert from 'node:assert/strict';
 const root=path.resolve('public'),out='live-cartography-evidence';
 await mkdir(out,{recursive:true});
 const pilot=process.argv.includes('--pilot');
-const candidate=pilot?await readFile('routing-evidence/interactive-rehearsal-network.json'):null;
+let candidate=null;
+if(pilot){
+ const snapshot=JSON.parse(await readFile('routing-evidence/interactive-rehearsal-network.json','utf8'));
+ if(snapshot.purpose!=='geographic-rehearsal-not-release'||snapshot.review!=='candidate-only')throw Error('Expected candidate-only evidence');
+ const queue=JSON.parse(await readFile('routing-evidence/island-review-queue.json','utf8'));
+ const clips=new Set(queue.water.filter(w=>w.artificialClip).map(w=>w.name));
+ // Presentation metadata only; do not alter historical geometry or acceptance.
+ for(const w of snapshot.water)if(clips.has(w.name))w.artificialClip=true;
+ candidate=Buffer.from(JSON.stringify(snapshot));
+}
 const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(u.pathname));
  if(!file.startsWith(root+path.sep))throw Error('Invalid path');
@@ -58,7 +67,16 @@ try{
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
   try{
    await page.goto(url+(pilot?'?rehearsal=1':''));
+   await page.waitForFunction(()=>document.querySelector('#landmark-state').dataset.state==='ready');
+   assert.equal(await page.locator('#atlas-portage-directory li').count(),16);
+   assert.ok(await page.locator('.atlas-landmark').count()>=2);
    await inspect(page,'topo','whole-island-topo',width,responses);
+   await page.locator('#fit-interior').click();
+   await inspect(page,'topo','interior-lakes-topo',width,responses);
+   await page.locator('#landmark-toggle').click();assert.equal(await page.locator('.atlas-landmark').count(),0);
+   await page.locator('#landmark-toggle').click();
+   assert.ok(await page.locator('.atlas-landmark').count()>0);
+   await page.locator('#fit-island').click();
    if(pilot){
     await page.locator('#network').setInputFiles({name:'candidate-rehearsal.json',mimeType:'application/json',buffer:candidate});
     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
