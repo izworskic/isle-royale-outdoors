@@ -4,6 +4,7 @@ test('island transportation symbols distinguish published ferry stops from ordin
  const {accessType,accessNote,symbols}=await import('../public/isle-royale-map/expedition-preview/access-symbols.mjs');
  for(const name of ['Rock Harbor','Windigo','McCargoe Cove','Belle Isle','Daisy Farm','Chippewa Harbor','Malone Bay'])assert.equal(accessType(name,'camp'),'ferry');
  assert.equal(accessType('McCargoe Cove dock area (candidate)','dock'),'ferry');
+ assert.equal(accessType('McCargoe dock area (candidate)','dock'),'ferry');
  assert.equal(accessType('Chippewa Harbor area (candidate)','pickup'),'ferry');
  assert.equal(accessType('Moskey Basin','camp'),'dock');
  assert.equal(accessType('Unlisted pickup','pickup'),'dock');
