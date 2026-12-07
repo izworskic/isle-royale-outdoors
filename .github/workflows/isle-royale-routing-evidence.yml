@@ -8,6 +8,7 @@ on:
       - 'scripts/validate-isle-royale-interior-corridor.mjs'
       - 'scripts/match-isle-royale-portage-candidates.mjs'
       - 'scripts/inspect-isle-royale-coastal-water.py'
+      - 'scripts/diagnose-chippewa-portage.py'
       - 'scripts/validate-isle-royale-candidate-chain.mjs'
       - 'public/assets/isle-royale-water-source.mjs'
       - '.github/workflows/isle-royale-routing-evidence.yml'
@@ -41,6 +42,8 @@ jobs:
       - run: node scripts/match-isle-royale-portage-candidates.mjs
         if: always()
       - run: node scripts/validate-isle-royale-candidate-chain.mjs
+        if: always()
+      - run: python scripts/diagnose-chippewa-portage.py
         if: always()
       - uses: actions/upload-artifact@v4
         if: always()
