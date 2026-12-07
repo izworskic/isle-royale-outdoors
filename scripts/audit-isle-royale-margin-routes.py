@@ -7,6 +7,8 @@ from pathlib import Path
 from shapely.geometry import shape, Point, LineString
 from shapely.ops import transform, nearest_points
 from shapely.prepared import prep
+from shapely import constrained_delaunay_triangles
+from shapely.strtree import STRtree
 from pyproj import Transformer
 root=Path(sys.argv[1] if len(sys.argv)>1 else "routing-evidence")
 def read(name):return json.loads((root/name).read_text())
@@ -23,6 +25,51 @@ for p in read("portage-candidates.json")["portages"]:
 for p in audit["additionalPortages"]:
  if "endpoints" in p:ports[p["number"]]=dict(zip(p["endpointWaterMasks"],p["endpoints"]))
 ports={n:{("Lake LeSage" if k=="LeSage Lake" else k):v for k,v in p.items()} for n,p in ports.items()}
+def mesh_route(mask,x,y):
+ # Preserve original eroded polygon, including islands and narrow channels.
+ # Constrained triangles cannot bridge an exterior boundary or a hole.
+ triangles=list(constrained_delaunay_triangles(mask).geoms)
+ if not triangles or len(triangles)>25000:return None
+ index=STRtree(triangles)
+ starts={int(i) for i in index.query(x) if triangles[i].covers(x)}
+ ends={int(i) for i in index.query(y) if triangles[i].covers(y)}
+ if not starts or not ends:return None
+ centers=[(t.centroid.x,t.centroid.y) for t in triangles]
+ adj=[[] for _ in triangles];edges={}
+ for i,t in enumerate(triangles):
+  v=list(t.exterior.coords)[:3]
+  for j in range(3):
+   key=tuple(sorted((v[j],v[(j+1)%3])))
+   if key in edges:
+    k=edges[key];mid=tuple((p+q)/2 for p,q in zip(*key))
+    adj[i].append((k,mid));adj[k].append((i,mid))
+   else:edges[key]=i
+ todo=[(0,i) for i in starts];heapq.heapify(todo)
+ dist={i:0 for i in starts};prev={};goal=None
+ while todo:
+  cost,i=heapq.heappop(todo)
+  if cost!=dist[i]:continue
+  if i in ends:goal=i;break
+  for j,mid in adj[i]:
+   d=cost+math.dist(centers[i],mid)+math.dist(mid,centers[j])
+   if d<dist.get(j,math.inf):dist[j]=d;prev[j]=(i,mid);heapq.heappush(todo,(d,j))
+ if goal is None:return None
+ coords=[(y.x,y.y)];i=goal
+ while i not in starts:
+  i,mid=prev[i];coords.append(mid)
+ coords.append((x.x,x.y));coords.reverse()
+ prepared=prep(mask)
+ if not all(prepared.covers(LineString([a,b])) for a,b in zip(coords,coords[1:])):return None
+ # Bound shortcut work; if exhausted retain already verified portal sequence.
+ out=[coords[0]];i=0;checks=0
+ while i<len(coords)-1:
+  if checks>=100000:out.extend(coords[i+1:]);break
+  for j in range(len(coords)-1,i,-1):
+   checks+=1
+   if prepared.covers(LineString([coords[i],coords[j]])):break
+   if checks>=100000:j=i+1;break
+  out.append(coords[j]);i=j
+ return out,len(triangles)
 def route(w,start,end,margin=5,step=15):
  if not w.is_valid:return {"status":"invalid-source-mask"},None
  inner=w.buffer(-margin)
@@ -41,8 +88,10 @@ def route(w,start,end,margin=5,step=15):
  prepared=prep(best)
  A=(x.x,x.y);B=(y.x,y.y)
  def clear(a,b):return prepared.covers(LineString([a,b]))
+ method='direct';meshTriangles=0
  if clear(A,B):coords=[A,B];expanded=0
  else:
+  method='grid'
   # Grid anchored to the start, exact segment predicates on every candidate edge.
   def pt(k):return (A[0]+k[0]*step,A[1]+k[1]*step)
   def h(k):return math.dist(pt(k),B)
@@ -56,15 +105,19 @@ def route(w,start,end,margin=5,step=15):
     q=(k[0]+dx,k[1]+dy);v=pt(q);d=cost+math.dist(p,v)
     if d>=dist.get(q,math.inf) or not prepared.covers(Point(v)) or not clear(p,v):continue
     dist[q]=d;prev[q]=k;heapq.heappush(todo,(d+h(q),d,q))
-  if goal is None:return {**info,"status":"budget-exceeded" if expanded>=60000 else "no-margin-path","expanded":expanded},None
-  keys=[goal]
-  while keys[-1]!=(0,0):keys.append(prev[keys[-1]])
-  coords=[pt(k) for k in reversed(keys)]+[B]
+  if goal is None:
+   mesh=mesh_route(best,x,y)
+   if mesh is None:return {**info,"status":"budget-exceeded" if expanded>=60000 else "no-margin-path","expanded":expanded},None
+   coords,meshTriangles=mesh;method='constrained-mesh-fallback'
+  else:
+   keys=[goal]
+   while keys[-1]!=(0,0):keys.append(prev[keys[-1]])
+   coords=[pt(k) for k in reversed(keys)]+[B]
  line=LineString(coords)
  # Independent exact containment and distance in projected meters, not sample-only.
  clearance=line.distance(w.boundary)
  if not w.contains(line) or clearance<margin-.001:return {**info,"status":"independent-check-failed"},None
- return {**info,"status":"margin-candidate-pass","miles":round(line.length/1609.344,4),"minimumMappedBoundaryMeters":round(clearance,3),"expanded":expanded},transform(inverse,line)
+ return {**info,"status":"margin-candidate-pass","miles":round(line.length/1609.344,4),"minimumMappedBoundaryMeters":round(clearance,3),"expanded":expanded,"method":method,"meshTriangles":meshTriangles},transform(inverse,line)
 scenarios=[("Chickenbone Lake",11,10),("Lake Livermore",10,9),("Lake LeSage",9,8),("Lake Richie",8,3),("Intermediate Lake",3,2),("Siskiwit Lake",2,4),("Lake Whittlesey",4,5)]
 results=[];features=[]
 for name,a,b in scenarios:
