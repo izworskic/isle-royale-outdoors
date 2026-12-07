@@ -64,3 +64,14 @@ test('water geometry cache reuses exact endpoints across waypoint IDs without sh
  q.legs[0].geometry[0][0]=0;const z=n.paddleBetween(g,a,b,opt);assert.equal(z.legs[0].geometry[0][0],48.005);assert.equal(g.cacheHits,2);
  n.paddleBetween(g,a,b,{shoreWeight:1});assert.equal(g.cacheHits,2);
 });
+
+test('fixed landing route artifacts are revision bound, validated atomically and accelerate reuse',async()=>{
+ const n=await net,g=n.compilePaddleNetwork(fixture(),official),fresh=n.compilePaddleNetwork(fixture(),official),waterOptions={shoreWeight:0};
+ const artifact=n.precomputeFixedRoutes(g,{waterOptions});assert.equal(artifact.routes.length,2);
+ assert.equal(n.seedFixedRoutes(fresh,artifact).routes,2);
+ const port=fresh.ports.values().next().value,camp=fresh.places.get('camp');
+ assert.equal(n.paddleBetween(fresh,port.exit,camp,waterOptions).status,'ok');assert.equal(fresh.cacheHits,1);
+ const changed=structuredClone(artifact);changed.networkRevision='wrong';assert.throws(()=>n.seedFixedRoutes(fresh,changed));
+ const corrupt=structuredClone(artifact);corrupt.routes[0].leg.geometry.splice(1,0,[48.005,-88.9]);const clean=n.compilePaddleNetwork(fixture(),official);assert.throws(()=>n.seedFixedRoutes(clean,corrupt));assert.equal(clean.routeCache.size,0);
+ assert.throws(()=>n.paddleBetween(fresh,port.exit,camp,{shoreWeight:null}));
+});
