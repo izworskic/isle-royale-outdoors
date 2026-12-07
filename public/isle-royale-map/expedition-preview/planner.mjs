@@ -1,12 +1,31 @@
 import {compilePaddleNetwork,clickWaypoint} from '../../assets/isle-royale-paddle-network.mjs';
 import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,updatePace,tripSummary} from '../../assets/isle-royale-trip-editor.mjs';
+import {snapshotTrip,tripGeoJSON,tripGPX} from '../../assets/isle-royale-trip-persistence.mjs';
+const storageKey='isle-royale-expedition-v1';
+let future=[],preserveDraft=true;
 const $=id=>document.getElementById(id),say=s=>$('status').textContent=s;
 let map,base,lines,network,bundle,official,worker,pending=null,loaded=false,seq=0,trip=newTrip(),past=[];
 const colors=['#1c6f96','#2b7d52','#8055a1','#ae6629','#256d75'];
 const current=()=>trip.days.at(-1),last=()=>current()?.waypoints.at(-1);
 const prefs=()=>Object.fromEntries(['paddle','walk','carries','handling'].map(k=>[k,Number($(k).value)]));
 function clearCamps(){$('camp-results').replaceChildren();}
-function apply(next){clearCamps();past.push(trip);if(past.length>100)past.shift();trip=next;render();}
+function readSaved(){try{return localStorage.getItem(storageKey);}catch{return null;}}
+function saveDraft(){
+ if(!network||preserveDraft)return;
+ try{const doc=JSON.stringify(snapshotTrip(trip,network.revision));if(doc.length>2500000)throw Error('Large draft');localStorage.setItem(storageKey,doc);$('save-state').textContent='Draft saved on this device.';}
+ catch{$('save-state').textContent='Local save unavailable. Export a trip file to keep your work.';}
+}
+function apply(next){clearCamps();past.push(trip);if(past.length>100)past.shift();future=[];trip=next;preserveDraft=false;saveDraft();render();}
+function syncPace(){for(const [k,v] of Object.entries(trip.prefs))if($(k))$(k).value=v;}
+function requestRestore(doc){
+ if(!loaded||pending)return;
+ if(trip.days.length&&!window.confirm('Replace this draft with the selected trip?'))return;
+ const id=String(++seq);pending={id,kind:'restore'};
+ worker.postMessage({id,type:'restore-trip',revision:network.revision,document:doc});say('Checking saved trip against reviewed geography…');render();
+}
+function downloadFile(name,type,data){
+ const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function startWorker(){
  worker?.terminate();pending=null;loaded=false;
  if(!bundle)return;
@@ -16,6 +35,10 @@ function startWorker(){
   if(!pending||r.id!==pending.id)return;
   const p=pending;pending=null;
   if(p.kind==='load'){loaded=r.status==='loaded-network'&&r.revision===network.revision;say(loaded?'Click water or a place marker to set your start.':'Routing network did not load.');render();return;}
+  if(p.kind==='restore'){
+   if(r.status!=='ok'||r.revision!==network.revision){say(r.status==='network-changed'?'Saved trip uses a different geographic revision. Original file retained; review before rerouting.':'Saved trip rejected: '+(r.message??r.status));render();return;}
+   apply(r.trip);syncPace();say('Saved trip restored without rerouting.');return;
+  }
   if(p.kind==='camps'){if(r.status!=='ok'||r.revision!==network.revision||p.tripRevision!==trip.revision){say('Camp search not available.');render();return;}showCamps(r);say('Camp travel estimates ready.');render();return;}
   if(r.status!=='ok'||r.revision!==network.revision){say('Route not added: '+r.status+'. Prior route retained.');render();return;}
   const q=p.request??requestExtension(trip,r.destination),next=appendExtension(trip,q,r);
@@ -59,7 +82,9 @@ function render(){
  const prior=$('portage').value;$('portage').replaceChildren(...available.map(x=>{const o=document.createElement('option');o.value=x.officialPortageId;o.textContent='P'+x.number+' · '+(x.entry.waterId===p.waterId?network.waters.get(x.exit.waterId).name:network.waters.get(x.entry.waterId).name)+' · '+x.miles.toFixed(1)+' mi';return o;}));if(available.some(x=>x.officialPortageId===prior))$('portage').value=prior;
  $('portage').disabled=!open||!available.length;$('cross').disabled=$('portage').disabled;$('cancel').disabled=!['route','camps'].includes(pending?.kind);$('find-camps').disabled=!open;$('remaining').disabled=!!pending;
  $('end').disabled=!open||p?.kind!=='campground'||p.overnight!==true;$('next').disabled=!active||!d?.ended||trip.finished;$('finish').disabled=!open||!d?.legs.length;
- $('undo').disabled=!active||!past.length;$('clear').disabled=!active||!d;
+ $('undo').disabled=!active||!past.length;$('redo').disabled=!active||!future.length;$('clear').disabled=!active||!d;
+ $('restore').disabled=!active||!readSaved();$('import-trip').disabled=!active;
+ for(const id of ['export-trip','export-gpx','export-geojson'])$(id).disabled=!active||!d;
  for(const k of ['paddle','walk','carries','handling'])$(k).disabled=!!pending;
  if(lines){lines.clearLayers();for(const [i,day] of trip.days.entries()){for(const l of day.legs)L.polyline(l.geometry,{color:colors[i%colors.length],weight:4,dashArray:l.mode==='portage'?'7 5':null,interactive:false}).addTo(lines);for(const w of day.waypoints)L.circleMarker(w.point,{radius:5,color:'#fff',weight:2,fillColor:colors[i%colors.length],fillOpacity:1,interactive:false}).addTo(lines);}}
  let total=0,hours=0;const rows=tripSummary(trip);$('days').replaceChildren(...rows.map(row=>{total+=row.paddle+row.portage;hours+=row.hours;const a=document.createElement('article');a.className='day';const h=document.createElement('strong');h.textContent='Day '+row.day+' · '+(row.ended?'Closed':'Planning');const p=document.createElement('p');p.textContent=row.paddle.toFixed(2)+' mi paddle · '+row.portage.toFixed(2)+' mi portage · '+row.walking.toFixed(2)+' mi walked · '+Math.round(row.hours*60)+' min';a.append(h,p);return a;}));$('summary').textContent=total.toFixed(2)+' mi · '+Math.round(hours*60)+' min';
@@ -69,7 +94,7 @@ try{
  map=L.map('map',{scrollWheelZoom:false}).fitBounds([[47.97,-88.83],[48.11,-88.62]]);
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:18}).addTo(map);base=L.featureGroup().addTo(map);lines=L.layerGroup().addTo(map);
  const response=await fetch('../data/official-portages-2026.json');if(!response.ok)throw Error('Official portage table unavailable');official=await response.json();
- $('network').onchange=async()=>{try{const f=$('network').files[0];if(!f||f.size>15000000)throw Error('Network file missing or too large');const candidate=JSON.parse(await f.text()),compiled=compilePaddleNetwork(candidate,official);if(trip.days.length&&!window.confirm('Replace current draft with a new geographic network?'))return;bundle=candidate;network=compiled;clearCamps();trip=newTrip(prefs());past=[];drawNetwork();$('availability').textContent='Development network loaded · '+network.revision;startWorker();}catch(e){say('Network not accepted: '+e.message);}};
+ $('network').onchange=async()=>{try{const f=$('network').files[0];if(!f||f.size>15000000)throw Error('Network file missing or too large');const candidate=JSON.parse(await f.text()),compiled=compilePaddleNetwork(candidate,official);if(trip.days.length&&!window.confirm('Replace current draft with a new geographic network?'))return;bundle=candidate;network=compiled;clearCamps();trip=newTrip(prefs());past=[];future=[];preserveDraft=true;drawNetwork();$('availability').textContent='Development network loaded · '+network.revision;startWorker();}catch(e){say('Network not accepted: '+e.message);}};
  map.on('click',e=>{if(!loaded||pending)return;const point=[e.latlng.lat,e.latlng.lng],matches=[...network.waters.values()].filter(w=>w.compiled.inside(w.projection.forward([point[1],point[0]])));if(matches.length!==1){say('Click a single mapped waterbody or choose a place marker.');return;}go(clickWaypoint(network,{id:'waypoint-'+(++seq),waterId:matches[0].id,point}));});
  $('cross').onclick=()=>{try{if(!loaded||pending||!last())return;const id=String(++seq);pending={id,kind:'route'};worker.postMessage({id,type:'cross-portage',revision:network.revision,from:last(),portageId:$('portage').value,options:{step:20,shoreWeight:1.5,maxChecks:100000000,maxExpanded:20000}});say('Calculating approach and carry…');render();}catch(e){say(e.message);}};
  $('find-camps').onclick=()=>{try{if(!loaded||pending||!last())return;const hoursRemaining=Number($('remaining').value);if(!Number.isFinite(hoursRemaining)||hoursRemaining<0||hoursRemaining>24)throw Error('Enter 0–24 hours');clearCamps();const id=String(++seq);pending={id,kind:'camps',tripRevision:trip.revision};worker.postMessage({id,type:'reachable-camps',revision:network.revision,from:last(),options:{hoursRemaining,prefs:trip.prefs,waterOptions:{step:20,shoreWeight:1.5,maxChecks:100000000,maxExpanded:20000}}});say('Evaluating campsite travel times…');render();}catch(e){say(e.message);}};
@@ -78,7 +103,13 @@ try{
  $('end').onclick=()=>{try{apply(endDay(trip,{overnightVerified:true}));say('Day closed. Start next day when ready.');}catch(e){say(e.message);}};
  $('next').onclick=()=>{try{apply(nextDay(trip));say('New day starts at the previous endpoint.');}catch(e){say(e.message);}};
  $('finish').onclick=()=>{try{apply(endDay(trip,{finish:true}));say('Trip finished.');}catch(e){say(e.message);}};
- $('undo').onclick=()=>{if(past.length){clearCamps();trip=past.pop();for(const [k,v] of Object.entries(trip.prefs))if($(k))$(k).value=v;render();}};
+ $('undo').onclick=()=>{if(past.length){clearCamps();future.push(trip);trip=past.pop();syncPace();saveDraft();render();}};
+ $('redo').onclick=()=>{if(future.length){clearCamps();past.push(trip);trip=future.pop();syncPace();saveDraft();render();}};
+ $('restore').onclick=()=>{try{const raw=readSaved();if(!raw||raw.length>2500000)throw Error('Saved draft unavailable');requestRestore(JSON.parse(raw));}catch(e){say(e.message);}};
+ $('import-trip').onchange=async()=>{try{const file=$('import-trip').files[0];if(!file||file.size>5000000)throw Error('Trip file missing or too large');requestRestore(JSON.parse(await file.text()));}catch(e){say(e.message);}finally{$('import-trip').value='';}};
+ $('export-trip').onclick=()=>downloadFile('isle-royale-trip.json','application/json',JSON.stringify(snapshotTrip(trip,network.revision),null,2));
+ $('export-gpx').onclick=()=>downloadFile('isle-royale-trip.gpx','application/gpx+xml',tripGPX(trip,network.revision));
+ $('export-geojson').onclick=()=>downloadFile('isle-royale-trip.geojson','application/geo+json',JSON.stringify(tripGeoJSON(trip,network.revision)));
  $('clear').onclick=()=>{if(window.confirm('Clear this draft?'))apply(newTrip(prefs()));};
  for(const k of ['paddle','walk','carries','handling'])$(k).onchange=()=>{try{apply(updatePace(trip,prefs()));}catch(e){say(e.message);}};
  render();
