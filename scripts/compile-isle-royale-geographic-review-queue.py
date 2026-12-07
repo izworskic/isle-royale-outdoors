@@ -12,17 +12,29 @@ root=Path(sys.argv[1] if len(sys.argv)>1 else "routing-evidence")
 official=json.loads(Path("public/isle-royale-map/data/official-portages-2026.json").read_text())
 poi=json.loads(Path("public/isle-royale-map/data/poi-name-reference.json").read_text())
 raw=json.loads((root/"nhd-water.json").read_text())
+coverage=[]
+try:
+ coverage=json.loads((root/"island-coverage-receipt.json").read_text())["regions"]
+except FileNotFoundError: pass
+for row in coverage:
+ if row["kind"]=="water" and row["status"]=="acquired-candidate":
+  raw["features"].extend(json.loads((root/row["file"]).read_text())["features"])
 def norm(s): return " ".join(sorted(re.findall(r"[a-z0-9]+",s.lower())))
 anchors={a["label"]:a for a in official["endpoint_anchors"].values()}
 coastal={"Malone Bay","Chippewa Harbor","Moskey Basin","McCargoe Cove","Lake Superior","Pickerel Cove","Lane Cove","Stockly Bay","Five Finger Bay","Duncan Bay","Tobin Harbor","Rock Harbor"}
 features=[]
+seen=set()
 for f in raw["features"]:
  p={k.upper():v for k,v in f.get("properties",{}).items()}
  name=p.get("GNIS_NAME")
  if not name: continue
  g=shape(f["geometry"])
  if g.is_empty or not g.is_valid or g.geom_type not in ("Polygon","MultiPolygon"): continue
- features.append((name,p.get("PERMANENT_IDENTIFIER") or p.get("OBJECTID"),g))
+ id=p.get("PERMANENT_IDENTIFIER") or p.get("OBJECTID")
+ key=(name,str(id),g.wkb)
+ if key in seen: continue
+ seen.add(key)
+ features.append((name,id,g))
 def build(name):
  a=anchors.get(name)
  if name=="Lake Superior":return {"status":"exterior-endpoint-unresolved","name":name}
@@ -50,6 +62,6 @@ names=sorted({p[k] for p in official["portages"] for k in ["from","to"]})
 water={n:build(n) for n in names}
 ports=[{"id":p["id"],"number":p["number"],"from":p["from"],"to":p["to"],"officialMiles":p["distance_miles"],"endpointBasis":p["endpoint_basis"],"waterCandidates":all(water[p[k]]["status"]=="candidate-water" for k in ["from","to"]),"review":"unresolved","requiredEvidence":["landing positions on both sides","actual mapped carry geometry","exact water-to-land transitions","independent acceptance"]} for p in official["portages"]]
 camps=[{"name":p["name"],"reference":[p["lon"],p["lat"]],"review":"orientation-only","requiredEvidence":["official campground identity","canoe access","actual water approach and landing","overnight rules"]} for p in poi["points"] if p.get("layerTitle")=="Campground"]
-receipt={"status":"candidate-only","sourceScope":"existing corridor harvest; coastal clips derive from original Lake Superior polygon; missing inland water requires additional acquisition","water":list(water.values()),"portages":ports,"campgrounds":camps,"counts":{"officialPortages":len(ports),"waterCandidates":sum(x["status"]=="candidate-water" for x in water.values()),"waterbodyLabels":len(names),"campgroundReferences":len(camps),"acceptedPortages":0}}
+receipt={"status":"candidate-only","sourceScope":"corridor plus available island region harvests; coastal clips derive from original Lake Superior polygons","regionalAcquisition":coverage,"water":list(water.values()),"portages":ports,"campgrounds":camps,"counts":{"officialPortages":len(ports),"waterCandidates":sum(x["status"]=="candidate-water" for x in water.values()),"waterbodyLabels":len(names),"campgroundReferences":len(camps),"acceptedPortages":0}}
 (root/"island-review-queue.json").write_text(json.dumps(receipt,indent=2))
 print(json.dumps({"status":receipt["status"],"counts":receipt["counts"],"water":receipt["water"],"missingWaterForPortages":[p["number"] for p in ports if not p["waterCandidates"]]},indent=2))
