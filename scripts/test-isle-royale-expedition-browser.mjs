@@ -25,6 +25,12 @@ try{
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
   const firstWater=page.locator('.leaflet-overlay-pane svg path').first();await firstWater.scrollIntoViewIfNeeded();const bounds=await firstWater.boundingBox();assert.ok(bounds);await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+  await page.locator('#compare').click();
+  await page.locator('[data-place-id="camp"]').click();
+  await page.waitForFunction(()=>document.querySelector('#comparison').textContent.includes('Carry effort priority'));
+  await page.getByRole('button',{name:'Use shoreline preference'}).click();
+  await page.waitForFunction(()=>!document.querySelector('#end').disabled);
+  await page.locator('#undo').click();
   await page.locator('#find-camps').click();
   await page.waitForFunction(()=>document.querySelector('#camp-results').textContent.includes('Fixture camp'));
   await page.getByRole('button',{name:'Route to camp'}).click();
@@ -44,6 +50,10 @@ try{
   const before=await page.locator('#summary').innerText();await page.locator('#paddle').fill('3.5');await page.locator('#paddle').dispatchEvent('change');assert.notEqual(await page.locator('#summary').innerText(),before);
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('isle-royale-expedition-v1')));
   assert.equal(saved.trip.finished,true);assert.equal(saved.trip.days.length,2);
+  await page.locator('#arrive-date').fill('2027-07-01');await page.locator('#depart-date').fill('2027-07-02');
+  await page.locator('#arrive-time').fill('10:00');await page.locator('#depart-time').fill('16:00');
+  await page.locator('#check-transport').click();assert.match(await page.locator('#transport-result').innerText(),/Fixture pickup/);
+  const fieldPromise=page.waitForEvent('download');await page.locator('#export-field').click();const field=await fieldPromise;assert.equal(field.suggestedFilename(),'isle-royale-field-notebook.html');
   const dlPromise=page.waitForEvent('download');await page.locator('#export-gpx').click();const dl=await dlPromise;assert.equal(dl.suggestedFilename(),'isle-royale-trip.gpx');
   await page.reload();await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
   await page.waitForFunction(()=>!document.querySelector('#restore').disabled);
