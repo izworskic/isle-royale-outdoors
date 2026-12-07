@@ -1,6 +1,8 @@
 import {compilePaddleNetwork,clickWaypoint} from '../../assets/isle-royale-paddle-network.mjs';
 import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,updatePace,tripSummary,requestDayEdit,dayExtensions} from '../../assets/isle-royale-trip-editor.mjs';
 import {snapshotTrip,tripGeoJSON,tripGPX} from '../../assets/isle-royale-trip-persistence.mjs';
+import {transportPlan,fieldNotebook} from '../../assets/isle-royale-field-notebook.mjs';
+let transport=null;
 const storageKey='isle-royale-expedition-v1';
 let future=[],preserveDraft=true,editing=null,comparing=false,comparisonLayer=null;
 const $=id=>document.getElementById(id),say=s=>$('status').textContent=s;
@@ -9,7 +11,8 @@ const colors=['#1c6f96','#2b7d52','#8055a1','#ae6629','#256d75'];
 const current=()=>trip.days.at(-1),last=()=>current()?.waypoints.at(-1);
 const prefs=()=>Object.fromEntries(['paddle','walk','carries','handling'].map(k=>[k,Number($(k).value)]));
 function clearComparison(){comparing=false;$('comparison').replaceChildren();comparisonLayer?.clearLayers();}
-function clearCamps(){$('camp-results').replaceChildren();clearComparison();}
+function clearTransport(){transport=null;$('transport-result').replaceChildren();}
+function clearCamps(){$('camp-results').replaceChildren();clearComparison();clearTransport();}
 function readSaved(){try{return localStorage.getItem(storageKey);}catch{return null;}}
 function saveDraft(){
  if(!network||preserveDraft)return;
@@ -121,8 +124,8 @@ function render(){
  $('portage').disabled=!open||!available.length;$('cross').disabled=$('portage').disabled;$('cancel').disabled=!editing&&!comparing&&!['route','camps','edit','compare'].includes(pending?.kind);$('find-camps').disabled=!open;$('compare').disabled=!open;$('remaining').disabled=!!pending;
  $('end').disabled=!open||p?.kind!=='campground'||p.overnight!==true;$('next').disabled=!active||!d?.ended||trip.finished;$('finish').disabled=!open||!d?.legs.length;
  $('undo').disabled=!active||!past.length;$('redo').disabled=!active||!future.length;$('clear').disabled=!active||!d;
- $('restore').disabled=!active||!readSaved();$('import-trip').disabled=!active;
- for(const id of ['export-trip','export-gpx','export-geojson'])$(id).disabled=!active||!d;
+ $('check-transport').disabled=!active||!d;$('restore').disabled=!active||!readSaved();$('import-trip').disabled=!active;
+ for(const id of ['export-trip','export-gpx','export-geojson','export-field'])$(id).disabled=!active||!d;
  for(const k of ['paddle','walk','carries','handling'])$(k).disabled=!!pending||!!editing||comparing;
  if(lines){lines.clearLayers();for(const [i,day] of trip.days.entries()){for(const l of day.legs)L.polyline(l.geometry,{color:colors[i%colors.length],weight:4,dashArray:l.mode==='portage'?'7 5':null,interactive:false}).addTo(lines);for(const w of day.waypoints)L.circleMarker(w.point,{radius:5,color:'#fff',weight:2,fillColor:colors[i%colors.length],fillOpacity:1,interactive:false}).addTo(lines);}}
  let total=0,hours=0;const rows=tripSummary(trip);$('days').replaceChildren(...rows.map(row=>{total+=row.paddle+row.portage;hours+=row.hours;const a=document.createElement('article');a.className='day';const h=document.createElement('strong');h.textContent='Day '+row.day+' · '+(row.ended?'Closed':'Planning');const p=document.createElement('p');p.textContent=row.paddle.toFixed(2)+' mi paddle · '+row.portage.toFixed(2)+' mi portage · '+row.walking.toFixed(2)+' mi walked · '+Math.round(row.hours*60)+' min';a.append(h,p);
@@ -144,7 +147,7 @@ try{
  map.on('click',e=>{if(!loaded||pending)return;const point=[e.latlng.lat,e.latlng.lng],matches=[...network.waters.values()].filter(w=>w.compiled.inside(w.projection.forward([point[1],point[0]])));if(matches.length!==1){say('Click a single mapped waterbody or choose a place marker.');return;}go(clickWaypoint(network,{id:'waypoint-'+(++seq),waterId:matches[0].id,point}));});
  $('cross').onclick=()=>{try{if(!loaded||pending||!last())return;const id=String(++seq);pending={id,kind:'route'};worker.postMessage({id,type:'cross-portage',revision:network.revision,from:last(),portageId:$('portage').value,options:{step:20,shoreWeight:1.5,maxChecks:100000000,maxExpanded:20000}});say('Calculating approach and carry…');render();}catch(e){say(e.message);}};
  $('compare').onclick=()=>{clearComparison();comparing=true;say('Click a destination to compare route strategies.');render();};
- $('wind-from').oninput=$('wind-speed').oninput=()=>{if(!pending){clearComparison();render();}};
+ $('wind-from').oninput=$('wind-speed').oninput=()=>{if(!pending&&!comparing){clearComparison();render();}};
  $('find-camps').onclick=()=>{try{if(!loaded||pending||!last())return;const hoursRemaining=Number($('remaining').value);if(!Number.isFinite(hoursRemaining)||hoursRemaining<0||hoursRemaining>24)throw Error('Enter 0–24 hours');clearCamps();const id=String(++seq);pending={id,kind:'camps',tripRevision:trip.revision};worker.postMessage({id,type:'reachable-camps',revision:network.revision,from:last(),options:{hoursRemaining,prefs:trip.prefs,waterOptions:{step:20,shoreWeight:1.5,maxChecks:100000000,maxExpanded:20000}}});say('Evaluating campsite travel times…');render();}catch(e){say(e.message);}};
  $('remaining').oninput=clearCamps;
  $('cancel').onclick=()=>{editing=null;clearComparison();if(pending)startWorker();render();say('Edit or search cancelled; trip retained.');};
@@ -157,6 +160,13 @@ try{
  $('import-trip').onchange=async()=>{try{const file=$('import-trip').files[0];if(!file||file.size>5000000)throw Error('Trip file missing or too large');requestRestore(JSON.parse(await file.text()));}catch(e){say(e.message);}finally{$('import-trip').value='';}};
  $('export-trip').onclick=()=>downloadFile('isle-royale-trip.json','application/json',JSON.stringify(snapshotTrip(trip,network.revision),null,2));
  $('export-gpx').onclick=()=>downloadFile('isle-royale-trip.gpx','application/gpx+xml',tripGPX(trip,network.revision));
+ $('check-transport').onclick=()=>{try{
+  transport=transportPlan(trip,{arrivalDate:$('arrive-date').value,departureDate:$('depart-date').value,arrivalTime:$('arrive-time').value,departureTime:$('depart-time').value,departureDayStart:$('depart-start').value,checkInMinutes:Number($('check-in').value)});
+  const p=document.createElement('p');p.textContent=transport.dateMatch?'Planned pickup: '+transport.pickupLocation+' · '+(transport.departureSlackMinutes<0?'Estimated clock shortfall '+Math.abs(transport.departureSlackMinutes)+' min':'Estimated clock margin '+transport.departureSlackMinutes+' min'):'Dates span '+transport.expectedDays+' days, but your itinerary has '+transport.plannedDays+' days. Align these before assessing the pickup margin.';
+  const note=document.createElement('p');note.className='fine';note.textContent=transport.notice;$('transport-result').replaceChildren(p,note);
+ }catch(e){clearTransport();say(e.message);}};
+ for(const id of ['arrive-date','arrive-time','depart-date','depart-time','depart-start','check-in'])$(id).oninput=clearTransport;
+ $('export-field').onclick=()=>downloadFile('isle-royale-field-notebook.html','text/html',fieldNotebook(trip,network.revision,transport));
  $('export-geojson').onclick=()=>downloadFile('isle-royale-trip.geojson','application/geo+json',JSON.stringify(tripGeoJSON(trip,network.revision)));
  $('clear').onclick=()=>{if(window.confirm('Clear this draft?'))apply(newTrip(prefs()));};
  for(const k of ['paddle','walk','carries','handling'])$(k).onchange=()=>{try{apply(updatePace(trip,prefs()));}catch(e){say(e.message);}};
