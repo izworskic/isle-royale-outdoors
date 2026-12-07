@@ -10,3 +10,14 @@ test('mesh routes through narrow mapped channel without a land shortcut',async()
  const bad=structuredClone(fixture);bad.nodes.push([480,150],[100,150]);bad.edges.push([5,6]);assert.throws(()=>m.compileWaterMesh(w,bad,p=>p),/crosses/);
  assert.throws(()=>m.compileWaterMesh(w,{...fixture,waterId:'wrong'},p=>p));
 });
+
+test('modeled clearance prevents shortcuts grazing a mapped shoreline',async()=>{
+ const s=await shore,m=await mesh,w=s.compileWaterMask({schemaVersion:1,units:'meters',revision:'channel',evidenceId:'synthetic',rings:[ring]});
+ assert.equal(w.clear([205,81],[375,81]),true);
+ assert.equal(w.clearWithMargin([205,81],[375,81],2),false);
+ assert.equal(w.clearWithMargin([205,85],[375,85],4),true);
+ const safe=m.compileWaterMesh(w,{...fixture,modeledMarginMeters:3},p=>p);
+ const route=m.meshWaterRoute(w,safe,[100,150],[480,150],{shoreWeight:0});
+ assert.equal(route.status,'ok');assert.ok(route.geometry.every((v,i)=>!i||w.clearWithMargin(route.geometry[i-1],v,3)));
+ const bad=structuredClone(fixture);bad.nodes[2]=[290,81];assert.throws(()=>m.compileWaterMesh(w,{...bad,modeledMarginMeters:3},p=>p));
+});
