@@ -33,3 +33,11 @@ test('automatic route between waterbodies includes carries and preserves directi
  assert.equal(n.expeditionRoute(g,a,z,{...options,maxSearches:1}).status,'budget-exceeded');
  const direct=n.expeditionRoute(g,a,g.ports.values().next().value.exit,options);assert.equal(direct.status,'ok');assert.equal(direct.legs.at(-1).mode,'portage');
 });
+
+test('reachable camps honor travel effort, carry settings and incomplete search limits',async()=>{
+ const n=await net,g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]});
+ const opt={waterOptions:{shoreWeight:0},prefs:{paddle:3,carries:2}};
+ const near=n.reachableCamps(g,a,{...opt,hoursRemaining:3});assert.equal(near.results[0].status,'within-budget');assert.ok(near.results[0].hours>0);assert.equal(near.results[0].portage,.2);
+ const far=n.reachableCamps(g,a,{...opt,hoursRemaining:.01});assert.equal(far.results[0].status,'outside-estimated-budget');
+ const budget=n.reachableCamps(g,a,{...opt,hoursRemaining:3,maxTotalSearches:1});assert.equal(budget.coverage,'partial');assert.equal(budget.results[0].status,'budget-exceeded');
+});
