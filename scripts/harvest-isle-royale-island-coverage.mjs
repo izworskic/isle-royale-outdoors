@@ -8,12 +8,15 @@ const regions=[{id:'west',bbox:[-89.28,47.81,-88.83,48.06]},{id:'central',bbox:[
 const tasks=regions.flatMap(region=>['water','trails'].map(kind=>({region,kind})));
 const records=await Promise.all(tasks.map(async({region,kind})=>{
  const url=new URL(queryURL(kind==='water'?NHD:trails,{water:kind==='water'}));
+ // The complete Lake Superior polygon is already retained in the corridor harvest.
+ // Exclude this repeated multi-megabyte geometry from regional inland queries.
+ if(kind==='water')url.searchParams.set('where',"FTYPE = 390 AND (GNIS_NAME IS NULL OR GNIS_NAME <> 'Lake Superior')");
  url.searchParams.set('geometry',region.bbox.join(','));
  url.searchParams.set('geometryType','esriGeometryEnvelope');url.searchParams.set('inSR','4326');
  url.searchParams.set('spatialRel','esriSpatialRelIntersects');
  const file=region.id+'-'+kind+'.json';
  try{
-  const raw=await getJSON(url.toString(),{timeout:40000});
+  let raw;try{raw=await getJSON(url.toString(),{timeout:25000});}catch(first){raw=await getJSON(url.toString(),{timeout:25000});}
   if(raw.type!=='FeatureCollection'||!Array.isArray(raw.features)||!raw.features.length||raw.features.length>=2000)throw Error('Empty or incomplete response');
   const data=JSON.stringify(raw);await writeFile(dir+'/'+file,data);
   return {region:region.id,kind,file,bounds:region.bbox,url:url.toString(),status:'acquired-candidate',features:raw.features.length,sha256:createHash('sha256').update(data).digest('hex'),bytes:Buffer.byteLength(data)};
