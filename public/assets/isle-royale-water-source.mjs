@@ -4,6 +4,7 @@ export const MI_NHD='https://gisp.mcgi.state.mi.us/maps/rest/services/BaseMap/St
 export const TRAILS='https://services1.arcgis.com/XBhYkoXKJCRHbe7M/arcgis/rest/services/Isle_Royale_WFL1/FeatureServer/1';
 export const corridor=Object.freeze([-88.83,47.97,-88.62,48.11]);
 export function queryURL(base,{water=false,format='geojson'}={}){
+ if(!water)return base+'/query?'+new URLSearchParams({where:'1=1',outFields:'*',returnGeometry:'true',outSR:'4326',f:'geojson',resultRecordCount:'2000'});
  const mi=base===MI_NHD;
  const p=new URLSearchParams({where:water?(mi?'FType = 390':'FTYPE = 390'):'1=1',geometry:corridor.join(','),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outSR:'4326',returnGeometry:'true',outFields:water?(mi?'OBJECTID,Permanent_Identifier,GNIS_Name,FCode,FDate,Resolution':'OBJECTID,PERMANENT_IDENTIFIER,GNIS_NAME,FCODE,FDATE,RESOLUTION'):'OBJECTID_1,MAPLABEL,TRLALTNAME,OPENTOPUBL,TRLUSE',f:format,resultRecordCount:mi?'1000':'2000'});
  return base+'/query?'+p;
