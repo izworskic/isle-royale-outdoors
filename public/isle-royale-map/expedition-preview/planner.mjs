@@ -1,3 +1,4 @@
+import {symbols} from './access-symbols.mjs';
 import {drawPlanningPlaces,renderDayRoutes} from './planning-symbols.mjs';
 import {installLandmarks} from './atlas-landmarks.mjs';
 import {createAtlas} from './cartography.mjs';
@@ -170,6 +171,7 @@ function render(){
  return a;}));$('summary').textContent=total.toFixed(2)+' mi · '+duration(hours);
 }
 try{
+ for(const el of document.querySelectorAll('[data-symbol]'))el.innerHTML=symbols[el.dataset.symbol]??'';
  if(!window.L)throw Error('Map library unavailable');
  map=L.map('map',{scrollWheelZoom:false,zoomSnap:1,zoomDelta:1,maxZoom:18});
  createAtlas(L,map,{map:$('map'),buttons:document.querySelectorAll('[data-basemap]'),state:$('basemap-state'),retry:$('retry-basemap'),island:$('fit-island')});base=L.featureGroup().addTo(map);lines=L.layerGroup().addTo(map);comparisonLayer=L.layerGroup().addTo(map);
