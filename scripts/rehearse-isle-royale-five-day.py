@@ -127,7 +127,7 @@ for row in queue['water']:
  if len(matches)!=1:raise ValueError('No unique original water component '+name)
  id=re.sub(r'[^a-z0-9]+','-',name.lower()).strip('-')
  aliases={'Siskiwit Lake':['Wood Lake'],'Lake LeSage':['LeSage Lake']}.get(name,[])
- waterrows[name]={'id':id,'name':name,'candidateAliases':aliases,'source':'USGS NHD original source mask','rings':mapping(matches[0])['coordinates'],'evidenceId':'NHD-candidate:'+id,**review}
+ waterrows[name]={'id':id,'name':name,'candidateAliases':aliases,'source':'USGS NHD original source mask','artificialClip':bool(f['properties'].get('artificialClip')),'rings':mapping(matches[0])['coordinates'],'evidenceId':'NHD-candidate:'+id,**review}
 def latlon(p):return [p[1],p[0]]
 def point(id):
  a=anchors[id]
