@@ -13,6 +13,7 @@ on:
       - 'scripts/harvest-isle-royale-island-coverage.mjs'
       - 'scripts/harvest-isle-royale-national-pois.mjs'
       - 'scripts/audit-isle-royale-pilot-geography.py'
+      - 'scripts/audit-isle-royale-margin-routes.py'
       - 'scripts/validate-isle-royale-candidate-chain.mjs'
       - 'public/assets/isle-royale-water-source.mjs'
       - '.github/workflows/isle-royale-routing-evidence.yml'
@@ -56,6 +57,8 @@ jobs:
       - run: node scripts/harvest-isle-royale-national-pois.mjs
         if: always()
       - run: python scripts/audit-isle-royale-pilot-geography.py
+        if: always()
+      - run: python scripts/audit-isle-royale-margin-routes.py
         if: always()
       - uses: actions/upload-artifact@v4
         if: always()
