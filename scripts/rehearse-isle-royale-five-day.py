@@ -23,10 +23,12 @@ for n,g in waters.items():
  inner=g.buffer(-margin);parts=list(inner.geoms) if inner.geom_type=='MultiPolygon' else [inner]
  cores[n]=[p for p in parts if not p.is_empty and p.geom_type=='Polygon']
 def canon(n):return {'LeSage Lake':'Lake LeSage'}.get(n,n)
-def add_anchor(id,water,ref,kind,source):
+def add_anchor(id,water,ref,kind,source,approach=None):
  p=Point(*project(*ref));choices=cores[water];i=min(range(len(choices)),key=lambda i:choices[i].distance(p));core=choices[i];interior=core.buffer(-.05)
  if interior.is_empty:raise ValueError('No core interior '+id)
- q=nearest_points(p,interior)[1];gap=p.distance(q)
+ q=nearest_points(p,interior)[1] if approach is None else Point(*project(*approach))
+ if not interior.contains(q) and approach is not None:raise ValueError('Image-derived approach outside original water core '+id)
+ gap=p.distance(q)
  if gap>maxgap:raise ValueError(f'{id} approach gap {gap:.2f}m exceeds {maxgap}m')
  anchor={'id':id,'water':water,'component':i,'reference':ref,'point':list(inverse(q.x,q.y)),'gapMeters':round(gap,2),'kind':kind,'source':source,'review':'unresolved-access'}
  anchors[id]=anchor
@@ -45,7 +47,27 @@ for p in audit['additionalPortages']:
 if set(ports)!={2,3,4,5,8,9,10,11}:raise ValueError('Missing pilot carry evidence')
 poi={f['properties']['OBJECTID']:f for f in pois['features']}
 for id,oid,w in [('west-chickenbone',16331,'Chickenbone Lake'),('richie-canoe',16631,'Lake Richie'),('intermediate',15040,'Intermediate Lake'),('wood',14317,'Siskiwit Lake'),('chippewa-area',16059,'Chippewa Harbor')]:
- f=poi[oid];add_anchor(id,w,f['geometry']['coordinates'],'facility-reference',f'NPS national POI OBJECTID {oid}; arbitrary point, unknown accuracy')
+ f=poi[oid]
+ if id=='chippewa-area':
+  # USGS export returned extent, artifact 16118229857 (image chippewa-area.png,
+  # sha256 a8c3180a40130325d1e57fb6ee9313b8ed6c8f4908c55b9fb727c9e749b83d9e).
+  # Original POI overlaps the visible dock. The candidate point is beside it
+  # in visible open water, 11.89 m inside federal NHD and 11.17 m inside the
+  # local NOAA-supported water face. This is NOT a verified landing.
+  add_anchor(id,w,f['geometry']['coordinates'],'facility-reference',
+   'NPS national POI OBJECTID 16059; USGS returned-extent imagery artifact 16118229857; NOAA comparison artifact 16117024194; image-derived unaccepted water hypothesis',
+   [-88.65037384382633,48.02887400722727])
+ else:add_anchor(id,w,f['geometry']['coordinates'],'facility-reference',f'NPS national POI OBJECTID {oid}; arbitrary point, unknown accuracy')
+# The mapped portage endpoint p11-a is NOT the passenger ferry dock.
+# Actual dock structure is visible in USGS p11-a.png, artifact 16118229857,
+# SHA256 aa68eff711adfab4ca84733d2767e2982796328bd7e5e9d69ff1439dd1371e5b.
+# NOAA's 2009 line and the image show water that NHD excludes near the dock.
+# Use a separate conservative water-approach hypothesis in both water models,
+# 6.01 m inside NHD, approximately 18.29 m from the visible dock tip.
+# Keep the unsolved gap explicit, never draw or claim a verified connection.
+add_anchor('arrival','McCargoe Cove',[-88.7081236514101,48.08729591905469],
+ 'image-dock-reference','NPS POI OBJECTID 14986 (campground area); USGS returned-extent image artifact 16118229857; NOAA comparison artifact 16117024194; unaccepted dock-area water hypothesis',
+ [-88.70788436816181,48.08725903284128])
 def route(a,b):
  if a['water']!=b['water'] or a['component']!=b['component']:raise ValueError(f'Unconnected water hypotheses {a["id"]} {b["id"]}')
  name=a['water'];key=(name,a['component']);core=cores[name][key[1]];water=waters[name]
@@ -98,7 +120,7 @@ def carry(n,reverse=False):
  p=ports[n];a,b=(p['to'],p['from']) if reverse else (p['from'],p['to']);g=list(reversed(p['geometry'])) if reverse else p['geometry']
  return {'mode':'portage','number':n,'from':a['id'],'to':b['id'],'miles':p['miles'],'geometry':{'type':'LineString','coordinates':g},'unresolvedApproachGapsMeters':[a['gapMeters'],b['gapMeters']]}
 def paddle(a,b):return route(anchors[a],anchors[b])
-scenarios=[('McCargoe dock area','West Chickenbone',[carry(11),paddle('p11-b','west-chickenbone')]),('West Chickenbone','Lake Richie Canoe',[paddle('west-chickenbone','p10-a'),carry(10),paddle('p10-b','p9-a'),carry(9),paddle('p9-b','p8-a'),carry(8),paddle('p8-b','richie-canoe')]),('Lake Richie Canoe','Intermediate Lake',[paddle('richie-canoe','p3-b'),carry(3,True),paddle('p3-a','intermediate')]),('Intermediate Lake','Wood Lake',[paddle('intermediate','p2-b'),carry(2,True),paddle('p2-a','wood')]),('Wood Lake','Chippewa Harbor campground area',[paddle('wood','p4-a'),carry(4),paddle('p4-b','p5-a'),carry(5),paddle('p5-b','chippewa-area')])]
+scenarios=[('McCargoe dock area','West Chickenbone',[paddle('arrival','p11-a'),carry(11),paddle('p11-b','west-chickenbone')]),('West Chickenbone','Lake Richie Canoe',[paddle('west-chickenbone','p10-a'),carry(10),paddle('p10-b','p9-a'),carry(9),paddle('p9-b','p8-a'),carry(8),paddle('p8-b','richie-canoe')]),('Lake Richie Canoe','Intermediate Lake',[paddle('richie-canoe','p3-b'),carry(3,True),paddle('p3-a','intermediate')]),('Intermediate Lake','Wood Lake',[paddle('intermediate','p2-b'),carry(2,True),paddle('p2-a','wood')]),('Wood Lake','Chippewa Harbor campground area',[paddle('wood','p4-a'),carry(4),paddle('p4-b','p5-a'),carry(5),paddle('p5-b','chippewa-area')])]
 rows=[];previous=None
 for i,(a,b,legs) in enumerate(scenarios,1):
  if previous is not None and previous!=legs[0]['from']:raise ValueError('Day continuity failed')
@@ -141,7 +163,7 @@ for n,p in sorted(ports.items()):
  if (a['water'],b['water'])==(physical(fact['to']),physical(fact['from'])):a,b=b,a;g=list(reversed(g))
  if (a['water'],b['water'])!=(physical(fact['from']),physical(fact['to'])):raise ValueError('Carry identity mismatch '+str(n))
  portrows.append({'officialPortageId':fact['id'],'entry':point(a['id']),'exit':point(b['id']),'geometry':[latlon(v) for v in g],'evidenceId':'NPS-carry-candidate:'+str(n),**review})
-places=[{**point('p11-a'),'id':'arrival','name':'McCargoe dock area (candidate)','kind':'dock'}]
+places=[{**point('arrival'),'id':'arrival','name':'McCargoe dock area (candidate)','kind':'dock'}]
 for id,name in [('west-chickenbone','West Chickenbone'),('richie-canoe','Lake Richie Canoe'),('intermediate','Intermediate Lake'),('wood','Wood Lake'),('chippewa-area','Chippewa Harbor area')]:
  places.append({**point(id),'name':name+' (candidate)','kind':'pickup' if id=='chippewa-area' else 'campground','overnightCandidate':id!='chippewa-area'})
 bundle={'schemaVersion':1,'purpose':'geographic-rehearsal-not-release','evidenceId':'NPS-USGS-candidate-rehearsal',**review,'water':list(waterrows.values()),'portages':portrows,'places':places}
