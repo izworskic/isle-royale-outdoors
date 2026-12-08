@@ -1,4 +1,4 @@
-import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay} from './isle-royale-trip-editor.mjs';
+import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,restDay} from './isle-royale-trip-editor.mjs';
 import {distanceMiles} from './isle-royale-water-source.mjs';
 const coord=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
 const same=(a,b)=>coord(a)&&coord(b)&&a[0]===b[0]&&a[1]===b[1];
@@ -17,7 +17,7 @@ export function restoreTrip(network,doc){
  if(doc?.format!=='isle-royale-expedition'||doc.version!==1||!doc.trip||doc.trip.version!==1)throw Error('Unsupported expedition file');
  if(doc.networkRevision!==network.revision)return {status:'network-changed',savedRevision:doc.networkRevision,currentRevision:network.revision};
  const raw=doc.trip;
- if(!Array.isArray(raw.days)||raw.days.length>60||typeof raw.finished!=='boolean')throw Error('Invalid expedition days');
+ if(!Array.isArray(raw.days)||typeof raw.finished!=='boolean')throw Error('Invalid expedition days');
  let result=newTrip(raw.prefs),vertices=0,checks=0;
  const findPoint=p=>{
   if(!p||!validId(p.id)||!coord(p.point))throw Error('Invalid waypoint');
@@ -61,7 +61,10 @@ export function restoreTrip(network,doc){
    if(a.status!=='ok')throw Error('Disconnected saved extension');result=a.trip;offset=end+1;
   }
   if(offset!==legs.length)throw Error('Unassigned saved legs');
-  if(d.ended)result=endDay(result,{overnightVerified:true,finish:raw.finished&&i===raw.days.length-1});
+  if(d.restDay===true){
+   if(!d.ended||d.legs.length||d.waypoints.length!==1||(raw.finished&&i===raw.days.length-1))throw Error('Invalid saved rest day');
+   result=restDay(result);
+  }else if(d.ended)result=endDay(result,{overnightVerified:true,finish:raw.finished&&i===raw.days.length-1});
   else if(i!==raw.days.length-1||raw.finished)throw Error('Invalid saved day boundary');
  }
  if(result.finished!==raw.finished)throw Error('Invalid finish state');
