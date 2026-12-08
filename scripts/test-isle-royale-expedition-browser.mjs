@@ -55,6 +55,17 @@ try{
   }
   const firstWater=page.locator('.leaflet-overlay-pane svg path').first();await firstWater.scrollIntoViewIfNeeded();const bounds=await firstWater.boundingBox();assert.ok(bounds);await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+  await page.locator('#edit-mode').click();
+  const routeLine=page.locator('path.route-editable').first();await routeLine.scrollIntoViewIfNeeded();
+  const mid=await routeLine.evaluate(el=>{const p=el.getPointAtLength(el.getTotalLength()/2),q=new DOMPoint(p.x,p.y).matrixTransform(el.getScreenCTM());return {x:q.x,y:q.y};});
+  await page.mouse.click(mid.x,mid.y);
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Via point added'));
+  const handle=page.locator('[data-via-day="1"][data-via-index="1"]');await handle.waitFor({state:'visible'});const hb=await handle.boundingBox();assert.ok(hb);
+  await page.mouse.move(hb.x+hb.width/2,hb.y+hb.height/2);await page.mouse.down();await page.mouse.move(hb.x+hb.width/2+10,hb.y+hb.height/2+10,{steps:5});await page.mouse.up();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Via point moved'));
+  await page.getByRole('button',{name:'Remove waypoint 2',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Via point removed'));
+  await page.locator('#route-mode').click();
   await page.locator('#compare').click();
   await page.locator('[data-place-id="camp"]').click();
   await page.waitForFunction(()=>document.querySelector('#comparison').textContent.includes('Carry effort priority'));
