@@ -10,10 +10,10 @@ permissions:
 jobs:
   restore:
     if: github.repository == 'izworskic/isle-royale-outdoors' && github.ref == 'refs/heads/build/paddleplanner-workflow'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27596364c9af683
+      - uses: actions/checkout@v4
         with:
           ref: build/paddleplanner-workflow
       - name: Recover exact candidate-only evidence
