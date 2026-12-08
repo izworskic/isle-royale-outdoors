@@ -8,8 +8,11 @@ const coord=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.ab
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 const lonlat=p=>[p[1],p[0]];
 function reviewed(x){return x?.review==='accepted'&&label(x.evidenceId)&&label(x.reviewReceipt);}
-export function compilePaddleNetwork(bundle,official,{rehearsal=false}={}){
- const validEvidence=x=>rehearsal?x?.review==='candidate-only'&&label(x.evidenceId):reviewed(x);
+export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=false}={}){
+ if(rehearsal&&planning)throw Error('Conflicting geography tiers');
+ const logicalTransitions=rehearsal||planning;
+ if(planning&&bundle?.purpose!=='accepted-planning-not-navigation')throw Error('Planning network must be separately accepted');
+ const validEvidence=x=>rehearsal?x?.review==='candidate-only'&&label(x.evidenceId):planning?x?.review==='accepted-planning'&&label(x.evidenceId)&&label(x.reviewReceipt):reviewed(x);
  if(rehearsal&&bundle?.purpose!=='geographic-rehearsal-not-release')throw Error('Not an isolated geographic rehearsal');
  if(bundle?.schemaVersion!==1||!validEvidence(bundle)||!label(bundle.revision)||!Array.isArray(bundle.water)||!Array.isArray(bundle.portages)||!Array.isArray(bundle.places)||bundle.water.length>100||bundle.portages.length>16||bundle.places.length>300)throw Error('Unaccepted paddle network');
  const waters=new Map(),ports=new Map(),places=new Map(),inventory=new Map(publishedPortages(official).map(p=>[p.id,p]));
@@ -23,17 +26,17 @@ export function compilePaddleNetwork(bundle,official,{rehearsal=false}={}){
  function point(p){
   const w=waters.get(p?.waterId);
   if(!w||!label(p.id)||!coord(p.point)||!w.compiled.inside(w.projection.forward(lonlat(p.point))))throw Error('Point outside accepted water');
-  return {id:p.id,point:[...p.point],waterId:p.waterId,evidenceId:w.evidenceId,kind:'waypoint',overnight:false,...(rehearsal?{candidate:true}:{})};
+  return {id:p.id,point:[...p.point],waterId:p.waterId,evidenceId:w.evidenceId,kind:'waypoint',overnight:false,...(rehearsal?{candidate:true}:planning?{planningEstimate:true}:{})};
  }
  for(const p of bundle.portages){
   const fact=inventory.get(p.officialPortageId);
   if(!validEvidence(p)||!fact||ports.has(p.officialPortageId)||!Array.isArray(p.geometry)||p.geometry.length<2||p.geometry.length>10000||!p.geometry.every(coord))throw Error('Unaccepted portage geometry');
   const a=point(p.entry),z=point(p.exit);
   if(a.waterId===z.waterId||!validEvidence(p.entry)||!validEvidence(p.exit)||a.id===z.id)throw Error('Unaccepted landing transition');
-  if(!rehearsal&&(!same(p.geometry[0],a.point)||!same(p.geometry.at(-1),z.point)))throw Error('Unaccepted landing transition');
-  const names=w=>[w.name,...(rehearsal&&Array.isArray(w.candidateAliases)?w.candidateAliases:[])];
+  if(!logicalTransitions&&(!same(p.geometry[0],a.point)||!same(p.geometry.at(-1),z.point)))throw Error('Unaccepted landing transition');
+  const names=w=>[w.name,...(logicalTransitions&&Array.isArray(w.candidateAliases)?w.candidateAliases:[])];
   if(!names(waters.get(a.waterId)).includes(fact.from)||!names(waters.get(z.waterId)).includes(fact.to))throw Error('Portage waterbody identity mismatch');
-  if(rehearsal){
+  if(logicalTransitions){
    const gaps=[distanceMiles(lonlat(a.point),lonlat(p.geometry[0]))*1609.344,distanceMiles(lonlat(z.point),lonlat(p.geometry.at(-1)))*1609.344];
    if(gaps.some(g=>g>60))throw Error('Rehearsal access gap exceeds evidence limit');
    p.accessGapsMeters=gaps;
@@ -44,7 +47,7 @@ export function compilePaddleNetwork(bundle,official,{rehearsal=false}={}){
   if(!validEvidence(p)||!['campground','dock','pickup'].includes(p.kind)||places.has(p.id)||!label(p.name))throw Error('Unaccepted place');
   const q=point(p);places.set(p.id,{...q,name:p.name,kind:p.kind,overnight:p.kind==='campground'&&p.overnight===true&&!rehearsal,overnightCandidate:rehearsal&&p.kind==='campground'&&p.overnightCandidate===true,evidenceId:p.evidenceId});
  }
- return {revision:bundle.revision,rehearsal,waters,ports,places,point,routeCache:new Map(),cacheVertices:0,cacheHits:0};
+ return {revision:bundle.revision,rehearsal,planning,waters,ports,places,point,routeCache:new Map(),cacheVertices:0,cacheHits:0};
 }
 export function clickWaypoint(network,p){
  return network.point(p);
@@ -102,7 +105,7 @@ export function crossPortage(network,from,id,options={}){
   const r=paddleBetween(network,a,entry,options);if(r.status!=='ok')return r;
   legs.push(...r.legs);startId=entry.id;
  }
- legs.push({mode:'portage',from:startId,to:exit.id,miles:p.miles,officialPortageId:id,evidenceId:p.evidenceId,geometry:reverse?[...p.geometry].reverse():p.geometry,...(network.rehearsal?{candidate:true,fromPoint:[...entry.point],toPoint:[...exit.point],accessGapsMeters:reverse?[...p.accessGapsMeters].reverse():[...p.accessGapsMeters]}:{})});
+ legs.push({mode:'portage',from:startId,to:exit.id,miles:p.miles,officialPortageId:id,evidenceId:p.evidenceId,geometry:reverse?[...p.geometry].reverse():p.geometry,...((network.rehearsal||network.planning)?{...(network.rehearsal?{candidate:true}:{planningEstimate:true}),fromPoint:[...entry.point],toPoint:[...exit.point],accessGapsMeters:reverse?[...p.accessGapsMeters].reverse():[...p.accessGapsMeters]}:{})});
  return {status:'ok',revision:network.revision,legs,destination:exit};
 }
 
