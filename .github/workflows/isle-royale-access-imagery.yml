@@ -1,0 +1,36 @@
+name: Isle Royale access imagery evidence
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/audit-isle-royale-access-imagery.mjs'
+      - '.github/workflows/isle-royale-access-imagery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: isle-royale-routing-candidates
+          run-id: 47943680539
+          github-token: ${{ github.token }}
+          path: routing-evidence
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/audit-isle-royale-access-imagery.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isle-royale-access-imagery
+          path: access-imagery-evidence/
+          retention-days: 7
+          if-no-files-found: error
