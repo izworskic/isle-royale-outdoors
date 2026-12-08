@@ -19,10 +19,36 @@ try{
   // Deterministic synthetic browser workflow; do not claim external tile delivery or real geographic acceptance.
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
   await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
-  await page.goto(url);await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+  await page.goto(url);
+  const small=viewport.width<=800,shortcut=page.locator('#mobile-planner-action');
+  async function initialFold(label){
+   await page.evaluate(()=>window.scrollTo(0,0));
+   const box=await shortcut.boundingBox();
+   assert.ok(box&&box.height>=44&&box.y>=0&&box.y+box.height<=viewport.height, 'mobile action is in first viewport and >=44px');
+   assert.equal(await shortcut.innerText(),label);
+   const note=await page.locator('#mobile-coverage').boundingBox();
+   assert.ok(note&&note.y>=0&&note.y+note.height<=viewport.height,'coverage note is in first viewport');
+  }
+  if(small){
+   await initialFold('Load preview network');
+   await shortcut.press('Enter');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'network');
+  }else assert.ok(await shortcut.isHidden());
+  await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'));
+  if(small){
+   await initialFold('Choose starting place');
+   await shortcut.press('Enter');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'place-choice');
+   await page.locator('#places-panel summary').click();
+  }
   await page.locator('[data-place-id="start"]').click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
+  if(small){
+   await initialFold('Trip Days');
+   await shortcut.press('Enter');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-days-title');
+  }
   const firstWater=page.locator('.leaflet-overlay-pane svg path').first();await firstWater.scrollIntoViewIfNeeded();const bounds=await firstWater.boundingBox();assert.ok(bounds);await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   await page.locator('#compare').click();
@@ -82,6 +108,16 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#end').disabled);
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-trip.png'});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  if(concept==='atlas'&&width<=800){
+   const action=page.locator('#mobile-planner-action');
+   const bounds=await action.boundingBox();
+   assert.ok(bounds&&bounds.height>=44&&bounds.y>=0&&bounds.y+bounds.height<=844);
+   assert.equal(await action.innerText(),'Trip Days');
+   await action.press('Enter');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-days-title');
+   await page.getByRole('button',{name:'View day on map'}).first().press('Enter');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'map');
+  }
   assert.deepEqual(errors,[]);results.push({concept,width,status:'concept-rendered-with-synthetic-fixture'});await page.close();
  }
  console.log(JSON.stringify(results,null,2));
