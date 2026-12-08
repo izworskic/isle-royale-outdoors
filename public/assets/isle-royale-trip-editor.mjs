@@ -33,11 +33,21 @@ export function endDay(s,{overnightVerified=false,overnightCandidate=false,finis
  const v=next(s);current(v).ended=true;v.finished=finish;return v;
 }
 export function nextDay(s){
- if(!current(s)?.ended||s.finished||s.days.length>=60)throw Error('Cannot start another day');
+ if(!current(s)?.ended||s.finished)throw Error('Cannot start another day');
  const v=next(s);v.days.push({waypoints:[copy(last(s))],legs:[],ended:false});return v;
 }
+export function restDay(s){
+ if(!current(s)||current(s).ended||s.finished||current(s).legs.length||current(s).waypoints.length!==1)throw Error('Open a new day at a campground before adding a rest day');
+ const v=endDay(s,s.rehearsal?{overnightCandidate:true}:{overnightVerified:true});
+ current(v).restDay=true;
+ return v;
+}
+export function returnStart(s){
+ if(!current(s)||current(s).ended||s.finished)throw Error('Open a travel day first');
+ return requestExtension(s,s.days[0].waypoints[0]);
+}
 export function updatePace(s,prefs){const v=next(s);v.prefs=settings({...s.prefs,...prefs});return v;}
-export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,...metrics(d.legs,s.prefs)}));}
+export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,restDay:d.restDay===true,...metrics(d.legs,s.prefs)}));}
 
 // Explicit edit transaction: split existing day into original user extensions using
 // ordered waypoint identities and exact geometry endpoints. Only the two adjacent
