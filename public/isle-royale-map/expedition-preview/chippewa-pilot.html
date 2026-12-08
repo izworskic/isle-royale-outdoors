@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Chippewa Harbor planning pilot | Isle Royale preview</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous">
+<link rel="stylesheet" href="./workspace-design.css">
+<link rel="stylesheet" href="./chippewa-pilot.css">
+</head>
+<body class="chippewa-pilot" data-concept="atlas">
+<header class="masthead"><div><p class="eyebrow">Isle Royale · Planning pilot</p><h1>Chippewa Harbor</h1></div><a class="back" href="./">Preview index</a></header>
+<main class="work">
+<section class="pilot-intro" aria-labelledby="pilot-scope">
+<div><h2 id="pilot-scope">One overnight. One optional harbor paddle.</h2><p>Planning estimates only, not navigation. No route to the island, campground, or landing is provided.</p>
+<p id="pilot-status" role="status">No independently approved route is configured. The map is reference only.</p></div>
+<a id="trip-jump" class="pilot-link" href="#trip-days">Trip Days</a>
+</section>
+<section class="map-wrap" aria-label="Harbor atlas">
+<div class="map-heading"><strong>Harbor atlas</strong><button type="button" id="fit-trip" hidden>Fit reviewed trace</button></div>
+<div class="atlas-toolbar"><div class="map-styles" role="group" aria-label="Basemap style">
+<button type="button" data-basemap="topo" aria-pressed="true">Topo</button><button type="button" data-basemap="imagery" aria-pressed="false">Aerial</button><button type="button" data-basemap="standard" aria-pressed="false">Standard</button>
+</div><button type="button" id="fit-island">Whole island</button></div>
+<div class="map-stage"><div id="map" tabindex="0" aria-label="Chippewa Harbor planning map"></div><div class="map-feedback">
+<p id="basemap-state" role="status" data-state="loading">Loading topographic map…</p><button id="retry-basemap" type="button" hidden>Retry map</button>
+</div></div>
+<p class="pilot-legend" id="pilot-legend">Reference map only. No route is shown.</p>
+</section>
+<aside class="sidebar" aria-label="Trip plan">
+<section class="trip-core">
+<h2 id="trip-days" tabindex="-1">Trip Days</h2>
+<p id="trip-empty">The two-day plan will appear after the approved planning data loads.</p>
+<div id="approved-days" hidden>
+<article class="day"><h3>Day 1 · Arrive and plan an overnight</h3><p id="camp-name"></p><p id="camp-notice"></p></article>
+<article class="day"><h3>Day 2 · Optional harbor paddle</h3><p id="paddle-notice"></p>
+<button id="toggle-outing" class="primary" type="button" aria-pressed="false">Include optional paddle</button>
+<p id="outing-state" role="status">Not included in your plan.</p></article>
+</div>
+</section>
+<section class="trip-tools" aria-label="Official checks"><h2>Before you go</h2><p>Confirm park access, overnight rules, and pickup directly. This preview does not confirm a landing, campsite, or ferry.</p>
+<ul><li><a href="https://www.nps.gov/isro/planyourvisit/permitsandreservations.htm">NPS permits and reservations</a></li>
+<li><a href="https://www.nps.gov/isro/planyourvisit/voyageur-ii.htm">NPS Voyageur II information</a></li>
+<li><a href="https://www.nps.gov/isro/planyourvisit/conditions.htm">NPS current conditions</a></li></ul>
+</section>
+</aside>
+</main>
+<!-- A trusted release may install exact independently approved pins here; never use URL or local storage pins. -->
+<script type="application/json" id="chippewa-release-pin">null</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
+<script type="module" src="./chippewa-pilot.mjs"></script>
+</body>
+</html>
