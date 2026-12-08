@@ -106,3 +106,32 @@ test('ordinary restore strips untrusted rehearsal endpoint overrides before rend
  assert.equal(t.dayExtensions(restored.trip.days[0]).length,1);
  assert.equal(t.dayExtensions(doc.trip.days[0]).length,1);
 });
+
+test('via insertion, dragging and removal preserve other days, exact endpoints and carry boundaries',async()=>{
+ const n=await net,t=await trip,g=n.compilePaddleNetwork(fixture(),official),camp=g.places.get('camp');
+ const point=(id,lat,lon)=>n.clickWaypoint(g,{id,waterId:'b',point:[lat,lon]});
+ const start=point('start',48.002,-88.779),via=point('via',48.004,-88.776),moved=point('moved',48.007,-88.777);
+ const route=(a,b)=>n.paddleBetween(g,a,b,{shoreWeight:0});
+ let s=t.startTrip(t.newTrip(),start);s=t.appendExtension(s,t.requestExtension(s,camp),route(start,camp)).trip;
+ s=t.nextDay(t.endDay(s,{overnightVerified:true}));s=t.restDay(s);
+ const original=structuredClone(s),q=t.requestViaEdit(s,0,1,'insert',via),r=t.applyViaEdit(s,q,[route(start,via),route(via,camp)]);
+ assert.equal(r.status,'ok');assert.equal(r.trip.days[0].waypoints.length,3);assert.deepEqual(r.trip.days[1],original.days[1]);
+ const m=t.requestViaEdit(r.trip,0,1,'move',moved),movedTrip=t.applyViaEdit(r.trip,m,[route(start,moved),route(moved,camp)]);
+ assert.equal(movedTrip.status,'ok');assert.deepEqual(movedTrip.trip.days[0].waypoints[1],moved);
+ assert.equal(t.applyViaEdit(t.updatePace(r.trip,{paddle:4}),m,[route(start,moved),route(moved,camp)]).status,'stale');
+ assert.equal(t.applyViaEdit(r.trip,m,[route(start,moved),{status:'no-water-path'}]).trip,r.trip);
+ const del=t.requestViaEdit(movedTrip.trip,0,1,'remove'),removed=t.applyViaEdit(movedTrip.trip,del,[route(start,camp)]);
+ assert.equal(removed.status,'ok');assert.deepEqual(removed.trip.days,original.days);
+ const other=n.clickWaypoint(g,{id:'other',waterId:'a',point:[48.005,-88.798]});
+ assert.throws(()=>t.requestViaEdit(s,0,1,'insert',other));
+ let cross=t.startTrip(t.newTrip(),other);cross=t.appendExtension(cross,t.requestExtension(cross,camp),n.expeditionRoute(g,other,camp,{waterOptions:{shoreWeight:0}})).trip;
+ assert.throws(()=>t.requestViaEdit(cross,0,1,'insert',via),/carry/);
+});
+test('75-day plan restores explicit rest days without a duration cap',async()=>{
+ const n=await net,t=await trip,p=await import('../public/assets/isle-royale-trip-persistence.mjs'),g=n.compilePaddleNetwork(fixture(),official),camp=g.places.get('camp');
+ let s=t.startTrip(t.newTrip(),camp);
+ for(let i=0;i<75;i++){s=t.restDay(s);if(i<74)s=t.nextDay(s);}
+ const restored=p.restoreTrip(g,JSON.parse(JSON.stringify(p.snapshotTrip(s,g.revision))));
+ assert.equal(restored.status,'ok');assert.deepEqual(restored.trip.days,s.days);
+ const bad=p.snapshotTrip(s,g.revision);bad.trip.days[0].ended=false;assert.throws(()=>p.restoreTrip(g,bad));
+});
