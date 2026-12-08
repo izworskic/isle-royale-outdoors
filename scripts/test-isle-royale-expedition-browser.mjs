@@ -42,6 +42,10 @@ try{
    assert.equal(await page.evaluate(()=>document.activeElement.id),'place-choice');
    await page.locator('#places-panel summary').click();
   }
+  await page.locator('#explore-mode').click();
+  await page.locator('[data-place-id="start"]').click();
+  assert.equal(await page.locator('#days .day').count(),0);
+  await page.locator('#route-mode').click();
   await page.locator('[data-place-id="start"]').click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
   if(small){
@@ -69,8 +73,18 @@ try{
   assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
   await page.locator('[data-place-id="camp"]').click();
   await page.waitForFunction(()=>!document.querySelector('#end').disabled);
-  await page.locator('#end').click();await page.locator('#next').click();
+  await page.locator('#map-end').click();await page.locator('#map-next').click();
   assert.match(await page.locator('#days').innerText(),/Day 2/);
+  await page.locator('#rest-day').click();
+  assert.match(await page.locator('#days').innerText(),/Day 2 · Rest day/);
+  await page.locator('#map-undo').click();
+  assert.ok(!(await page.locator('#rest-day').isDisabled()));
+  await page.locator('#redo').click();
+  assert.match(await page.locator('#days').innerText(),/Day 2 · Rest day/);
+  await page.locator('#map-undo').click();
+  await page.locator('#map-loop').click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+  await page.locator('#map-undo').click();
   await page.locator('#places-panel summary').click();await page.locator('#place-choice').selectOption('pickup');await page.locator('#go-place').click();
   await page.waitForFunction(()=>!document.querySelector('#finish').disabled);
   await page.locator('#finish').click();assert.match(await page.locator('#status').innerText(),/Trip finished/);
