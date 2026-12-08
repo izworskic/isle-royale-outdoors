@@ -1,0 +1,123 @@
+name: Isle Royale routing source evidence
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/harvest-isle-royale-routing-candidates.mjs'
+      - 'scripts/validate-isle-royale-interior-corridor.mjs'
+      - 'scripts/match-isle-royale-portage-candidates.mjs'
+      - 'scripts/inspect-isle-royale-coastal-water.py'
+      - 'scripts/diagnose-chippewa-portage.py'
+      - 'scripts/compile-isle-royale-geographic-review-queue.py'
+      - 'scripts/harvest-isle-royale-island-coverage.mjs'
+      - 'scripts/harvest-isle-royale-national-pois.mjs'
+      - 'scripts/audit-isle-royale-pilot-geography.py'
+      - 'scripts/audit-isle-royale-margin-routes.py'
+      - 'scripts/compile-isle-royale-mesh-evidence.py'
+      - 'scripts/compile-isle-royale-pilot-review-map.py'
+      - 'scripts/rehearse-isle-royale-five-day.py'
+      - 'scripts/render-isle-royale-pilot-evidence.mjs'
+      - 'scripts/test-isle-royale-live-cartography.mjs'
+      - 'public/isle-royale-map/expedition-preview/**'
+      - 'scripts/validate-isle-royale-runtime-mesh.mjs'
+      - 'scripts/harvest-isle-royale-landing-imagery.mjs'
+      - 'public/assets/isle-royale-water-mesh.mjs'
+      - 'scripts/validate-isle-royale-candidate-chain.mjs'
+      - 'public/assets/isle-royale-water-source.mjs'
+      - '.github/workflows/isle-royale-routing-evidence.yml'
+permissions:
+  contents: read
+concurrency:
+  group: isle-royale-routing-evidence-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/harvest-isle-royale-routing-candidates.mjs
+      - run: node scripts/validate-isle-royale-interior-corridor.mjs
+        if: always()
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check shapely==2.1.2 pyproj==3.7.2
+        if: always()
+      - run: python scripts/inspect-isle-royale-coastal-water.py
+        if: always()
+      - run: node scripts/match-isle-royale-portage-candidates.mjs
+        if: always()
+      - run: node scripts/validate-isle-royale-candidate-chain.mjs
+        if: always()
+      - run: python scripts/diagnose-chippewa-portage.py
+        if: always()
+      - run: node scripts/harvest-isle-royale-island-coverage.mjs
+        if: always()
+      - run: python scripts/compile-isle-royale-geographic-review-queue.py
+        if: always()
+      - run: node scripts/harvest-isle-royale-national-pois.mjs
+        if: always()
+      - run: python scripts/audit-isle-royale-pilot-geography.py
+        if: always()
+      - run: python scripts/audit-isle-royale-margin-routes.py
+        if: always()
+      - run: python scripts/compile-isle-royale-mesh-evidence.py
+        if: always()
+      - run: node scripts/validate-isle-royale-runtime-mesh.mjs
+        if: always()
+      - run: node scripts/harvest-isle-royale-landing-imagery.mjs
+        if: always()
+      - run: python scripts/compile-isle-royale-pilot-review-map.py
+        if: always()
+      - run: python scripts/rehearse-isle-royale-five-day.py
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isle-royale-routing-candidates
+          path: routing-evidence/
+          retention-days: 7
+          if-no-files-found: error
+  visual:
+    needs: collect
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: isle-royale-routing-candidates
+          path: routing-evidence
+      - run: npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund playwright@1.56.1 leaflet@1.9.4
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/render-isle-royale-pilot-evidence.mjs
+      - run: node scripts/test-isle-royale-live-cartography.mjs --pilot
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isle-royale-pilot-visual-evidence
+          path: pilot-visual-evidence/
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isle-royale-live-pilot-cartography
+          path: live-cartography-evidence/
+          retention-days: 7
+          if-no-files-found: warn

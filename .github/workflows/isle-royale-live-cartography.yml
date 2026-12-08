@@ -1,0 +1,70 @@
+name: Isle Royale live cartography acceptance
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/isle-royale-map/expedition-preview/**'
+      - 'scripts/test-isle-royale-live-cartography.mjs'
+      - 'scripts/pressure-test-isle-royale-retained-pilot.mjs'
+      - 'public/assets/isle-royale-*.mjs'
+      - '.github/workflows/isle-royale-live-cartography.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: isle-royale-live-cartography-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  live-map:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund playwright@1.56.1 leaflet@1.9.4
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test-isle-royale-live-cartography.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isle-royale-live-cartography
+          path: live-cartography-evidence/
+          retention-days: 7
+          if-no-files-found: error
+  retained-pilot:
+    # Reproducible visual/interaction evidence only. Live source acquisition
+    # remains a separate mandatory gate; this does not authorize routing.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: isle-royale-routing-candidates
+          run-id: 47951063252
+          github-token: ${{ github.token }}
+          path: routing-evidence
+      - name: Verify corrected candidate snapshot identity
+        run: echo '7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a  routing-evidence/interactive-rehearsal-network.json' | sha256sum --check --strict
+      - run: npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund playwright@1.56.1 leaflet@1.9.4
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/pressure-test-isle-royale-retained-pilot.mjs
+      - run: node scripts/test-isle-royale-live-cartography.mjs --pilot
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isle-royale-retained-pilot-cartography
+          path: live-cartography-evidence/
+          retention-days: 7
+          if-no-files-found: error

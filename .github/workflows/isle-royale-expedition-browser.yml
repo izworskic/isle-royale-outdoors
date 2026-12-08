@@ -1,0 +1,35 @@
+name: Isle Royale expedition browser preview
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/isle-royale-map/expedition-preview/**'
+      - 'public/assets/isle-royale-*'
+      - 'scripts/test-isle-royale-expedition-browser.mjs'
+      - '.github/workflows/isle-royale-expedition-browser.yml'
+permissions:
+  contents: read
+concurrency:
+  group: isle-royale-browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund playwright@1.56.1 leaflet@1.9.4
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test-isle-royale-expedition-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: expedition-browser-evidence
+          path: expedition-browser-evidence/
+          retention-days: 7
+          if-no-files-found: warn

@@ -1,0 +1,128 @@
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const root=path.resolve('public'),out='live-cartography-evidence';
+await mkdir(out,{recursive:true});
+const pilot=process.argv.includes('--pilot');
+let candidate=null;
+if(pilot){
+ const snapshot=JSON.parse(await readFile('routing-evidence/interactive-rehearsal-network.json','utf8'));
+ if(snapshot.purpose!=='geographic-rehearsal-not-release'||snapshot.review!=='candidate-only')throw Error('Expected candidate-only evidence');
+ const queue=JSON.parse(await readFile('routing-evidence/island-review-queue.json','utf8'));
+ const clips=new Set(queue.water.filter(w=>w.artificialClip).map(w=>w.name));
+ // Presentation metadata only; do not alter historical geometry or acceptance.
+ for(const w of snapshot.water)if(clips.has(w.name))w.artificialClip=true;
+ candidate=Buffer.from(JSON.stringify(snapshot));
+}
+const server=createServer(async(req,res)=>{try{
+ const u=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(u.pathname));
+ if(!file.startsWith(root+path.sep))throw Error('Invalid path');
+ const data=await readFile(file);
+ res.writeHead(200,{'Content-Type':({'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.json':'application/json'})[path.extname(file)]??'application/octet-stream'});res.end(data);
+}catch{res.writeHead(404);res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({headless:true});
+const url='http://127.0.0.1:'+server.address().port+'/isle-royale-map/expedition-preview/planner.html';
+const receipts=[];
+async function inspect(page,style,label,width,responses){
+ const service=style==='topo'?'USGSTopo':'USGSImageryOnly';
+ // Do not intercept, fulfill, replace, or synthesize any successful map response.
+ const wait=()=>page.waitForFunction(({service,style})=>{
+  const map=document.querySelector('#map'),state=document.querySelector('#basemap-state');
+  if(map.dataset.basemap!==style||state.dataset.state!=='ready')return false;
+  const b=map.getBoundingClientRect();
+  const tiles=[...map.querySelectorAll('img.leaflet-tile-loaded')].filter(i=>i.src.includes('/'+service+'/')&&i.complete&&i.naturalWidth>=256&&i.naturalHeight>=256).map(i=>i.getBoundingClientRect()).filter(t=>t.right>b.left&&t.left<b.right&&t.bottom>b.top&&t.top<b.bottom);
+  const covered=tiles.reduce((a,t)=>a+Math.max(0,Math.min(t.right,b.right)-Math.max(t.left,b.left))*Math.max(0,Math.min(t.bottom,b.bottom)-Math.max(t.top,b.top)),0);
+  return tiles.length>=2&&covered>=b.width*b.height*.95;
+ },{service,style},{timeout:35000});
+ try{await wait();}catch(e){console.log('Live tile retry',label,width,await page.locator('#basemap-state').getAttribute('data-state'));await page.locator('button[data-basemap="'+style+'"]').click();await wait();}
+ await page.locator('#map').scrollIntoViewIfNeeded();
+ const png=await page.locator('#map').screenshot();
+ const stats=await page.evaluate(async data=>{
+  const im=new Image();im.src='data:image/png;base64,'+data;await im.decode();
+  const canvas=document.createElement('canvas');canvas.width=im.width;canvas.height=im.height;const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(im,0,0);
+  const pixels=c.getImageData(0,0,im.width,im.height).data,hist=new Map();let samples=0;
+  for(let y=20;y<im.height-35;y+=4)for(let x=40;x<im.width-20;x+=4){
+   const k=(y*im.width+x)*4,v=(pixels[k]>>4)*256+(pixels[k+1]>>4)*16+(pixels[k+2]>>4);hist.set(v,(hist.get(v)??0)+1);samples++;
+  }
+  return {width:im.width,height:im.height,quantizedColors:hist.size,dominantFraction:Math.max(...hist.values())/samples};
+ },png.toString('base64'));
+ assert.ok(stats.quantizedColors>=12&&stats.dominantFraction<.97,'Map screenshot lacks geographic color variation: '+JSON.stringify(stats));
+ const genuine=responses.filter(x=>x.status===200&&x.url.includes('/'+service+'/')&&x.image);
+ assert.ok(genuine.length>=2,'No genuine provider image responses');
+ const credit=await page.locator('.leaflet-control-attribution').innerText();assert.match(credit,/USGS The National Map/);
+ if(style==='topo')assert.doesNotMatch(credit,/historical orthoimagery/,'Stale imagery attribution after layer transition');
+ assert.equal(await page.locator('#map .leaflet-tile-pane > .leaflet-layer').count(),1,'Stale basemap layer');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:out+'/'+label+'-'+width+'.png'});
+ await writeFile(out+'/'+label+'-'+width+'-map.png',png);
+ receipts.push({label,width,style,service,stats,providerImages:genuine.length,providerURLs:[...new Set(genuine.map(x=>x.url))],status:'live-cartography-pass'});
+}
+try{
+ for(const width of [360,390,768,1440]){
+  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[],responses=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('response',r=>{if(r.url().startsWith('https://basemap.nationalmap.gov/'))responses.push({url:r.url(),status:r.status(),image:(r.headers()['content-type']??'').startsWith('image/')});});
+  // Only the Leaflet library is supplied locally for deterministic JS version.
+  await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
+  try{
+   await page.goto(url+(pilot?'?rehearsal=1':''));
+   await page.waitForFunction(()=>document.querySelector('#landmark-state').dataset.state==='ready');
+   assert.equal(await page.locator('#atlas-portage-directory li').count(),16);
+   assert.ok(await page.locator('.atlas-landmark').count()>=2);
+   await inspect(page,'topo','whole-island-topo',width,responses);
+   await page.locator('#fit-interior').click();
+   await inspect(page,'topo','interior-lakes-topo',width,responses);
+   await page.locator('#landmark-toggle').click();assert.equal(await page.locator('.atlas-landmark').count(),0);
+   await page.locator('#landmark-toggle').click();
+   assert.ok(await page.locator('.atlas-landmark').count()>0);
+   await page.locator('#fit-island').click();
+   if(pilot){
+    await page.locator('#network').setInputFiles({name:'candidate-rehearsal.json',mimeType:'application/json',buffer:candidate});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
+    await inspect(page,'topo','pilot-topo',width,responses);
+    await page.locator('[data-place-id="arrival"]').click();
+    for(const [i,id] of ['west-chickenbone','richie-canoe','intermediate','wood','chippewa-area'].entries()){
+     await page.locator('[data-place-id="'+id+'"]').click();
+     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'),{},{timeout:60000});
+     assert.ok(await page.locator('[data-route-day="'+(i+1)+'"][data-route-emphasis="active"]').count()>0);
+     if(i>0)assert.ok(await page.locator('[data-route-emphasis="muted"]').count()>0);
+     if(i<4){await page.locator('#end').click();await page.locator('#next').click();}else{
+      await page.locator('#fit-route').click();await inspect(page,'topo','active-day-topo',width,responses);await page.locator('#finish').click();
+     }
+    }
+    assert.equal(await page.locator('#days .day').count(),5);assert.equal(await page.locator('#export-gpx').isDisabled(),true);
+    await inspect(page,'topo','five-day-topo',width,responses);
+    assert.equal(await page.locator('[data-route-emphasis="active"]').count(),0);
+    await page.locator('#days .day-focus').nth(1).click();
+    assert.ok(await page.locator('[data-route-day="2"][data-route-emphasis="active"]').count()>0);
+    await inspect(page,'topo','focused-day-two',width,responses);
+    const entrance=page.locator('.planning-carry:visible').first();
+    await entrance.waitFor({state:'visible'});await entrance.click();
+    assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage \d+.*mi[\s\S]*Candidate approach; access not accepted/);
+    assert.equal(await page.getByRole('button',{name:'Route to this approach'}).isDisabled(),true);
+    await page.locator('.leaflet-popup-close-button').click();
+    await page.locator('#route-overview').click();
+    assert.equal(await page.locator('[data-route-emphasis="muted"]').count(),0);
+   }
+   if(width===390||width===1440){
+    await page.locator('button[data-basemap="imagery"]').click();
+    await inspect(page,'imagery',pilot?'five-day-aerial':'whole-island-aerial',width,responses);
+    await page.locator('button[data-basemap="topo"]').click();
+    await page.locator('#fit-island').click();
+    await inspect(page,'topo','returned-to-island',width,responses);
+   }
+   assert.deepEqual(errors,[]);
+  }catch(e){
+   await page.screenshot({path:out+'/failed-'+width+'.png',fullPage:true}).catch(()=>{});
+   receipts.push({width,status:'failed',error:e.message,basemapState:await page.locator('#basemap-state').getAttribute('data-state').catch(()=>null),coverage:await page.locator('#basemap-state').getAttribute('data-coverage').catch(()=>null),responses});throw e;
+  }finally{await page.close();}
+ }
+}finally{
+ await writeFile(out+'/receipt.json',JSON.stringify({status:receipts.some(x=>x.status==='failed')?'failed':'observed',pilot,receipts},null,2));
+ await browser.close();await new Promise(r=>server.close(r));
+}
+console.log(JSON.stringify(receipts.map(({providerURLs,...r})=>r),null,2));

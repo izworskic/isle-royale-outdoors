@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 const ROOT = path.join(process.cwd(), 'public');
@@ -16,6 +16,9 @@ const GA4_TAG = `<!-- Google tag (gtag.js) -->
 </script>`;
 const ADSENSE_TAG = `<meta name="google-adsense-account" content="${ADSENSE_PUBLISHER_ID}">`;
 
+// The experimental workspace must not be shipped or tagged in production.
+const previewPath = path.join(ROOT, 'isle-royale-map', 'expedition-preview');
+if (process.env.VERCEL_ENV === 'production') await rm(previewPath, { recursive: true, force: true });
 let scanned = 0;
 let ga4Injected = 0;
 let ga4AlreadyTagged = 0;
@@ -27,6 +30,7 @@ async function walk(dir) {
   for (const entry of entries) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
+      if (fullPath === previewPath) continue;
       await walk(fullPath);
       continue;
     }

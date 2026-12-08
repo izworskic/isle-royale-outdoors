@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 1,
+  "source": "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_POIs_Geographic/FeatureServer/0",
+  "sourceRun": 47933464583,
+  "sourceArtifact": 16109997707,
+  "retrieved": "2026-12-07",
+  "notice": "NPS arbitrary facility reference points of unknown accuracy; not surveyed landings, docks or routable waypoints. Ferry service classification is separate from position.",
+  "points": [
+    {
+      "id": 14317,
+      "name": "Wood Lake",
+      "kind": "camp",
+      "point": [
+        48.00896617305472,
+        -88.73903321579363
+      ]
+    },
+    {
+      "id": 14326,
+      "name": "Little Todd",
+      "kind": "camp",
+      "point": [
+        48.020240683786106,
+        -88.92649065458008
+      ]
+    },
+    {
+      "id": 14616,
+      "name": "Feldtmann Lake",
+      "kind": "camp",
+      "point": [
+        47.847660225143954,
+        -89.18127610298151
+      ]
+    },
+    {
+      "id": 14643,
+      "name": "Island Mine",
+      "kind": "camp",
+      "point": [
+        47.930625804487626,
+        -89.03970323492561
+      ]
+    },
+    {
+      "id": 14668,
+      "name": "East Chickenbone",
+      "kind": "camp",
+      "point": [
+        48.07462916013929,
+        -88.69659021960933
+      ]
+    },
+    {
+      "id": 14680,
+      "name": "Pickerel Cove",
+      "kind": "camp",
+      "point": [
+        48.12408315007339,
+        -88.65231222539562
+      ]
+    },
+    {
+      "id": 14723,
+      "name": "Duncan Bay",
+      "kind": "camp",
+      "point": [
+        48.15055073768566,
+        -88.5217741618338
+      ]
+    },
+    {
+      "id": 14738,
+      "name": "South Lake Desor",
+      "kind": "camp",
+      "point": [
+        47.97000519264982,
+        -88.97191314997282
+      ]
+    },
+    {
+      "id": 14786,
+      "name": "Merritt Lane",
+      "kind": "camp",
+      "point": [
+        48.18453512770541,
+        -88.42974228634714
+      ]
+    },
+    {
+      "id": 14838,
+      "name": "Hatchet Lake",
+      "kind": "camp",
+      "point": [
+        48.021068479103945,
+        -88.85068498023458
+      ]
+    },
+    {
+      "id": 14845,
+      "name": "Todd Harbor",
+      "kind": "camp",
+      "point": [
+        48.050982172227386,
+        -88.82231018400233
+      ]
+    },
+    {
+      "id": 14874,
+      "name": "Caribou Island",
+      "kind": "camp",
+      "point": [
+        48.09465404843214,
+        -88.57223505502444
+      ]
+    },
+    {
+      "id": 14960,
+      "name": "Malone Bay",
+      "kind": "camp",
+      "point": [
+        47.985290481064716,
+        -88.80741109838952
+      ]
+    },
+    {
+      "id": 14964,
+      "name": "Moskey Basin",
+      "kind": "camp",
+      "point": [
+        48.06122205880635,
+        -88.64476763848016
+      ]
+    },
+    {
+      "id": 14986,
+      "name": "McCargoe Cove",
+      "kind": "camp",
+      "point": [
+        48.087438158122566,
+        -88.7083702142178
+      ]
+    },
+    {
+      "id": 15025,
+      "name": "Duncan Narrows",
+      "kind": "camp",
+      "point": [
+        48.1693496312985,
+        -88.4779661730582
+      ]
+    },
+    {
+      "id": 15040,
+      "name": "Intermediate Lake",
+      "kind": "camp",
+      "point": [
+        48.03383816794303,
+        -88.71843421918283
+      ]
+    },
+    {
+      "id": 15086,
+      "name": "Lake Whittlesey",
+      "kind": "camp",
+      "point": [
+        48.00714316990917,
+        -88.70815522594206
+      ]
+    },
+    {
+      "id": 15102,
+      "name": "Three Mile",
+      "kind": "camp",
+      "point": [
+        48.12469214161857,
+        -88.52843726397062
+      ]
+    },
+    {
+      "id": 15260,
+      "name": "Lane Cove",
+      "kind": "camp",
+      "point": [
+        48.14473714046151,
+        -88.55712115194731
+      ]
+    },
+    {
+      "id": 15382,
+      "name": "Daisy Farm",
+      "kind": "camp",
+      "point": [
+        48.09157315145843,
+        -88.5948482485852
+      ]
+    },
+    {
+      "id": 15448,
+      "name": "Lake Richie",
+      "kind": "camp",
+      "point": [
+        48.05202916199369,
+        -88.68176222656835
+      ]
+    },
+    {
+      "id": 15790,
+      "name": "Belle Isle",
+      "kind": "camp",
+      "point": [
+        48.15099714123127,
+        -88.58792324248418
+      ]
+    },
+    {
+      "id": 15881,
+      "name": "North Lake Desor",
+      "kind": "camp",
+      "point": [
+        47.98111339270393,
+        -88.99371324040551
+      ]
+    },
+    {
+      "id": 15915,
+      "name": "Grace Island",
+      "kind": "camp",
+      "point": [
+        47.88283152165716,
+        -89.21620928709405
+      ]
+    },
+    {
+      "id": 16000,
+      "name": "Washington Creek",
+      "kind": "camp",
+      "point": [
+        47.91659221353131,
+        -89.15589110064595
+      ]
+    },
+    {
+      "id": 16059,
+      "name": "Chippewa Harbor",
+      "kind": "camp",
+      "point": [
+        48.02891616289974,
+        -88.65041324132886
+      ]
+    },
+    {
+      "id": 16071,
+      "name": "Birch Island",
+      "kind": "camp",
+      "point": [
+        48.10981915378777,
+        -88.68585521663998
+      ]
+    },
+    {
+      "id": 16331,
+      "name": "West Chickenbone",
+      "kind": "camp",
+      "point": [
+        48.064019162772176,
+        -88.72414121154449
+      ]
+    },
+    {
+      "id": 16373,
+      "name": "Tookers Island",
+      "kind": "camp",
+      "point": [
+        48.129096939960704,
+        -88.50311267176016
+      ]
+    },
+    {
+      "id": 16447,
+      "name": "Hay Bay",
+      "kind": "camp",
+      "point": [
+        47.934013295812186,
+        -88.93990316460375
+      ]
+    },
+    {
+      "id": 16475,
+      "name": "Beaver Island",
+      "kind": "camp",
+      "point": [
+        47.90442651657212,
+        -89.1741713974284
+      ]
+    },
+    {
+      "id": 16589,
+      "name": "Siskiwit Bay",
+      "kind": "camp",
+      "point": [
+        47.88996500564385,
+        -88.99822985294247
+      ]
+    },
+    {
+      "id": 16631,
+      "name": "Lake Richie Canoe",
+      "kind": "camp",
+      "point": [
+        48.04303516444616,
+        -88.70063422305809
+      ]
+    },
+    {
+      "id": 16679,
+      "name": "Huginnin Cove",
+      "kind": "camp",
+      "point": [
+        47.93487421274546,
+        -89.1753100924246
+      ]
+    },
+    {
+      "id": 16723,
+      "name": "Rock Harbor",
+      "kind": "camp",
+      "point": [
+        48.14586413639691,
+        -88.48707727431925
+      ]
+    },
+    {
+      "id": 15276,
+      "name": "Rock Harbor",
+      "kind": "gateway",
+      "point": [
+        48.145936136462915,
+        -88.48625627407458
+      ]
+    },
+    {
+      "id": 15475,
+      "name": "Windigo",
+      "kind": "gateway",
+      "point": [
+        47.911796213775524,
+        -89.15713610029879
+      ]
+    }
+  ]
+}

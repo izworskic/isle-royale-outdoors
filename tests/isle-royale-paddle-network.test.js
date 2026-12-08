@@ -1,0 +1,108 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const net=import('../public/assets/isle-royale-paddle-network.mjs'),trip=import('../public/assets/isle-royale-trip-editor.mjs');
+const official=JSON.parse(fs.readFileSync(path.join(__dirname,'../public/isle-royale-map/data/official-portages-2026.json'),'utf8'));
+const review={review:'accepted',evidenceId:'synthetic-only',reviewReceipt:'synthetic-test'};
+const ring=(x)=>[[x,48],[x+.01,48],[x+.01,48.01],[x,48.01],[x,48]];
+const fixture=()=>{const p=official.portages.find(p=>p.number===10);
+ return {schemaVersion:1,revision:'synthetic',...review,water:[{id:'a',name:p.from,rings:[ring(-88.8)],source:'synthetic',...review},{id:'b',name:p.to,rings:[ring(-88.78)],source:'synthetic',...review}],portages:[{officialPortageId:p.id,...review,entry:{id:'in',waterId:'a',point:[48.005,-88.792],...review},exit:{id:'out',waterId:'b',point:[48.005,-88.778],...review},geometry:[[48.005,-88.792],[48.005,-88.778]]}],places:[{id:'camp',name:'Synthetic camp',kind:'campground',overnight:true,waterId:'b',point:[48.006,-88.775],...review}]};};
+test('click, carry and resume preserve continuous exact endpoint geometry',async()=>{
+ const n=await net,t=await trip,f=fixture(),g=n.compilePaddleNetwork(f,official),start=n.clickWaypoint(g,{id:'start',waterId:'a',point:[48.005,-88.798]}),end=g.places.get('camp');
+ let s=t.startTrip(t.newTrip(),start),r=n.crossPortage(g,start,f.portages[0].officialPortageId,{shoreWeight:0});
+ assert.equal(r.status,'ok');assert.deepEqual(r.legs.map(x=>x.mode),['paddle','portage']);assert.equal(r.legs[1].miles,.2);
+ s=t.appendExtension(s,t.requestExtension(s,r.destination),r).trip;
+ const p=n.paddleBetween(g,r.destination,end,{shoreWeight:0});assert.equal(p.status,'ok');
+ s=t.appendExtension(s,t.requestExtension(s,end),p).trip;
+ assert.equal(s.days[0].waypoints.at(-1).id,'camp');s=t.nextDay(t.endDay(s,{overnightVerified:true}));assert.deepEqual(s.days[1].waypoints[0],end);
+ const reverse=n.crossPortage(g,end,f.portages[0].officialPortageId,{shoreWeight:0});assert.equal(reverse.status,'ok');assert.equal(reverse.destination.id,'in');
+});
+test('reviewed geometry contract rejects candidate inputs and unsupported crosses',async()=>{
+ const n=await net,f=fixture();f.portages[0].entry.review='candidate-not-reviewed';assert.throws(()=>n.compilePaddleNetwork(f,official));
+ const h=fixture();h.water[0].name='Wrong';assert.throws(()=>n.compilePaddleNetwork(h,official));
+ const g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'a',waterId:'a',point:[48.005,-88.798]}),z=g.places.get('camp');
+ assert.equal(n.paddleBetween(g,a,z).status,'select-portage');assert.equal(n.crossPortage(g,a,'unreviewed').status,'unreviewed-portage');
+ assert.throws(()=>n.clickWaypoint(g,{id:'land',waterId:'a',point:[48.005,-88.785]}));
+});
+
+test('automatic route between waterbodies includes carries and preserves direction and endpoints',async()=>{
+ const n=await net,t=await trip,f=fixture(),g=n.compilePaddleNetwork(f,official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),z=g.places.get('camp');
+ const options={waterOptions:{shoreWeight:0},prefs:{paddle:3,carries:2}};
+ const r=n.expeditionRoute(g,a,z,options);assert.equal(r.status,'ok');assert.deepEqual(r.legs.map(x=>x.mode),['paddle','portage','paddle']);assert.equal(r.metrics.walking,.2*3);
+ const s=t.startTrip(t.newTrip(),a);assert.equal(t.appendExtension(s,t.requestExtension(s,z),r).status,'ok');
+ const reverse=n.expeditionRoute(g,z,a,options);assert.equal(reverse.status,'ok');assert.deepEqual(reverse.legs[1].geometry,[...r.legs[1].geometry].reverse());
+ assert.equal(n.expeditionRoute(g,a,z,{...options,avoidPortages:[f.portages[0].officialPortageId]}).status,'no-verified-connection');
+ assert.equal(n.expeditionRoute(g,a,z,{...options,maxSearches:1}).status,'budget-exceeded');
+ const direct=n.expeditionRoute(g,a,g.ports.values().next().value.exit,options);assert.equal(direct.status,'ok');assert.equal(direct.legs.at(-1).mode,'portage');
+});
+
+test('reachable camps honor travel effort, carry settings and incomplete search limits',async()=>{
+ const n=await net,g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]});
+ const opt={waterOptions:{shoreWeight:0},prefs:{paddle:3,carries:2}};
+ const near=n.reachableCamps(g,a,{...opt,hoursRemaining:3});assert.equal(near.results[0].status,'within-budget');assert.ok(near.results[0].hours>0);assert.equal(near.results[0].portage,.2);
+ const far=n.reachableCamps(g,a,{...opt,hoursRemaining:.01});assert.equal(far.results[0].status,'outside-estimated-budget');
+ const budget=n.reachableCamps(g,a,{...opt,hoursRemaining:3,maxTotalSearches:1});assert.equal(budget.coverage,'partial');assert.equal(budget.results[0].status,'budget-exceeded');
+});
+
+test('seven-day trip survives snapshot restore without rerouting and exports per-leg geometry',async()=>{
+ const n=await net,t=await trip,p=await import('../public/assets/isle-royale-trip-persistence.mjs'),g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),z=g.places.get('camp');
+ let s=t.startTrip(t.newTrip(),a),r=n.expeditionRoute(g,a,z,{waterOptions:{shoreWeight:0}});
+ assert.equal(r.status,'ok');s=t.appendExtension(s,t.requestExtension(s,z),r).trip;
+ for(let i=1;i<7;i++)s=t.nextDay(t.endDay(s,{overnightVerified:true}));
+ s=t.endDay(s,{finish:true});const doc=p.snapshotTrip(s,g.revision),restored=p.restoreTrip(g,JSON.parse(JSON.stringify(doc)));
+ assert.equal(restored.status,'ok');assert.deepEqual(restored.trip.days,s.days);assert.equal(restored.trip.finished,true);
+ const geo=p.tripGeoJSON(s,g.revision);assert.equal(geo.features.length,3);assert.deepEqual(geo.features[0].geometry.coordinates[0],[a.point[1],a.point[0]]);
+ assert.match(p.tripGPX(s,g.revision),/<trkpt lat="48.005" lon="-88.798">/);
+ assert.equal(p.restoreTrip(g,{...doc,networkRevision:'changed'}).status,'network-changed');
+ const bad=structuredClone(doc);bad.trip.days[0].legs[0].miles+=1;assert.throws(()=>p.restoreTrip(g,bad));
+ const wrong=structuredClone(doc);wrong.trip.days[0].legs[1].geometry[0][0]+=.0001;assert.throws(()=>p.restoreTrip(g,wrong));
+ const fake=structuredClone(doc);fake.trip.days[0].waypoints.at(-1).id='fake-camp';assert.throws(()=>p.restoreTrip(g,fake));
+});
+
+test('water geometry cache reuses exact endpoints across waypoint IDs without sharing mutable results',async()=>{
+ const n=await net,g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'a1',waterId:'a',point:[48.005,-88.798]}),b=n.clickWaypoint(g,{id:'b1',waterId:'a',point:[48.005,-88.793]});
+ const opt={shoreWeight:0},r=n.paddleBetween(g,a,b,opt);assert.equal(r.status,'ok');assert.equal(g.cacheHits,0);
+ const q=n.paddleBetween(g,{...a,id:'a2'},{...b,id:'b2'},opt);assert.equal(g.cacheHits,1);assert.equal(q.legs[0].from,'a2');assert.equal(q.legs[0].to,'b2');assert.deepEqual(q.legs[0].geometry,r.legs[0].geometry);
+ q.legs[0].geometry[0][0]=0;const z=n.paddleBetween(g,a,b,opt);assert.equal(z.legs[0].geometry[0][0],48.005);assert.equal(g.cacheHits,2);
+ n.paddleBetween(g,a,b,{shoreWeight:1});assert.equal(g.cacheHits,2);
+});
+
+test('fixed landing route artifacts are revision bound, validated atomically and accelerate reuse',async()=>{
+ const n=await net,g=n.compilePaddleNetwork(fixture(),official),fresh=n.compilePaddleNetwork(fixture(),official),waterOptions={shoreWeight:0};
+ const artifact=n.precomputeFixedRoutes(g,{waterOptions});assert.equal(artifact.routes.length,2);
+ assert.equal(n.seedFixedRoutes(fresh,artifact).routes,2);
+ const port=fresh.ports.values().next().value,camp=fresh.places.get('camp');
+ assert.equal(n.paddleBetween(fresh,port.exit,camp,waterOptions).status,'ok');assert.equal(fresh.cacheHits,1);
+ const changed=structuredClone(artifact);changed.networkRevision='wrong';assert.throws(()=>n.seedFixedRoutes(fresh,changed));
+ const corrupt=structuredClone(artifact);corrupt.routes[0].leg.geometry.splice(1,0,[48.005,-88.9]);const clean=n.compilePaddleNetwork(fixture(),official);assert.throws(()=>n.seedFixedRoutes(clean,corrupt));assert.equal(clean.routeCache.size,0);
+ assert.throws(()=>n.paddleBetween(fresh,port.exit,camp,{shoreWeight:null}));
+});
+
+test('compare route strategies without altering trip and report sampled exposure honestly',async()=>{
+ const n=await net,d=await import('../public/assets/isle-royale-expedition-decisions.mjs'),g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),z=g.places.get('camp');
+ const result=d.compareExpeditionRoutes(g,a,z,{waterOptions:{step:25},wind:{fromDegrees:270,speedMph:10}});
+ assert.equal(result.status,'ok');assert.equal(result.results.length,3);
+ for(const v of result.results){assert.equal(v.status,'ok');assert.ok(v.route.metrics.portage===.2);assert.ok(v.exposure.sampled>0);assert.ok(v.exposure.wind.meanHeadwindComponentMph<=10);}
+ assert.throws(()=>d.exposureSummary(g,result.results[0].route.legs,{wind:{fromDegrees:360,speedMph:1}}));
+ const short=d.exposureSummary(g,result.results[0].route.legs,{maxSamples:1});assert.equal(short.coverage,'partial');
+ for(const w of g.waters.values())w.artificialClip=true;
+ assert.equal(d.exposureSummary(g,result.results[0].route.legs).maxSampledBoundaryMeters,null);
+});
+test('transport clock assumptions and offline field notebook preserve dates and escape user text',async()=>{
+ const n=await net,t=await trip,f=await import('../public/assets/isle-royale-field-notebook.mjs'),g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),z=g.places.get('camp');
+ let s=t.startTrip(t.newTrip(),a),r=n.expeditionRoute(g,a,z,{waterOptions:{shoreWeight:0}});s=t.appendExtension(s,t.requestExtension(s,z),r).trip;s=t.endDay(s,{finish:true});
+ const opt={arrivalDate:'2027-07-01',departureDate:'2027-07-01',arrivalTime:'10:00',departureTime:'16:00'};
+ const p=f.transportPlan(s,opt);assert.equal(p.dateMatch,true);assert.equal(p.departureDayWindowMinutes,240);assert.ok(p.departureSlackMinutes>0);
+ assert.equal(f.transportPlan(s,{...opt,departureDate:'2027-07-02'}).departureSlackMinutes,null);
+ assert.throws(()=>f.transportPlan(s,{...opt,arrivalDate:'2027-02-30'}));
+ const html=f.fieldNotebook(s,'<script>unsafe</script>',p);assert.match(html,/Geographic revision: &lt;script&gt;/);assert.match(html,/Day 1/);assert.match(html,/Transportation assumptions/);assert.doesNotMatch(html,/<script|https?:\/\//);
+});
+
+test('ordinary restore strips untrusted rehearsal endpoint overrides before rendering',async()=>{
+ const n=await net,t=await trip,p=await import('../public/assets/isle-royale-trip-persistence.mjs'),g=n.compilePaddleNetwork(fixture(),official),a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),z=g.places.get('camp');
+ let s=t.startTrip(t.newTrip(),a),r=n.expeditionRoute(g,a,z,{waterOptions:{shoreWeight:0}});assert.equal(r.status,'ok');
+ s=t.appendExtension(s,t.requestExtension(s,z),r).trip;
+ const doc=p.snapshotTrip(s,g.revision),last=doc.trip.days[0].legs.at(-1);
+ last.toPoint=[48.1,-88.8];last.fromPoint=[48.2,-88.9];last.accessGapsMeters=[10,20];last.candidate=true;
+ const restored=p.restoreTrip(g,doc);assert.equal(restored.status,'ok');assert.deepEqual(restored.trip.days,s.days);
+ assert.equal(t.dayExtensions(restored.trip.days[0]).length,1);
+ assert.equal(t.dayExtensions(doc.trip.days[0]).length,1);
+});

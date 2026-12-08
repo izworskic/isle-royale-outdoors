@@ -1,0 +1,86 @@
+import {metrics,settings} from './isle-royale-expedition-engine.mjs';
+// Waypoints are exact accepted route endpoints, not waterbody centroids.
+// A day boundary is independent of route extension. Pending results are tied to the exact trip revision.
+const copy=x=>structuredClone(x);
+export const newTrip=(prefs={},{rehearsal=false}={})=>({version:1,revision:0,prefs:settings(prefs),days:[],finished:false,...(rehearsal?{rehearsal:true}:{})});
+const current=s=>s.days.at(-1);
+const last=s=>current(s)?.waypoints.at(-1);
+function next(s){const v=copy(s);v.revision++;return v;}
+function waypoint(p){if(!p||typeof p.id!=='string'||!p.id||!Array.isArray(p.point)||p.point.length!==2||!p.point.every(Number.isFinite)||Math.abs(p.point[0])>90||Math.abs(p.point[1])>180||typeof p.evidenceId!=='string'||!p.evidenceId)throw Error('Unaccepted waypoint');return copy(p);}
+const same=(a,b)=>a?.id===b?.id&&a?.point?.[0]===b?.point?.[0]&&a?.point?.[1]===b?.point?.[1];
+export function startTrip(s,p){if(s.days.length||s.finished)throw Error('Trip already started');if(!!s.rehearsal!==!!p.candidate)throw Error('Waypoint evidence tier mismatch');const v=next(s);v.days.push({waypoints:[waypoint(p)],legs:[],ended:false});return v;}
+export function requestExtension(s,p){if(!current(s)||current(s).ended||s.finished)throw Error('Start or open a day first');const to=waypoint(p),from=last(s);if(!!s.rehearsal!==!!to.candidate)throw Error('Waypoint evidence tier mismatch');if(same(from,to))throw Error('Choose a different waypoint');return {revision:s.revision,from:copy(from),to,prefs:copy(s.prefs)};}
+export function appendExtension(s,request,result){
+ if(s.finished||current(s)?.ended||request.revision!==s.revision||!same(last(s),request.from))return {status:'stale',trip:s};
+ if(result?.status!=='ok'||!Array.isArray(result.legs)||!result.legs.length||result.legs.length>10000)return {status:'unroutable',trip:s};
+ let at=request.from.id,point=request.from.point;
+ for(const l of result.legs){
+  const geometry=l.geometry,logical=!!s.rehearsal&&l.mode==='portage'&&l.candidate===true;
+  if(l.candidate&&!s.rehearsal)return {status:'invalid-route',trip:s};
+  const first=logical?l.fromPoint:geometry?.[0],end=logical?l.toPoint:geometry?.at(-1);
+  if(logical&&(!Array.isArray(first)||!Array.isArray(end)||first.length!==2||end.length!==2||![...first,...end].every(Number.isFinite)||!Array.isArray(l.accessGapsMeters)||l.accessGapsMeters.length!==2||l.accessGapsMeters.some(v=>!Number.isFinite(v)||v<0||v>60)))return {status:'invalid-route',trip:s};
+  if(l.from!==at||!['paddle','portage'].includes(l.mode)||!Number.isFinite(l.miles)||l.miles<=0||typeof l.evidenceId!=='string'||!l.evidenceId||!Array.isArray(geometry)||geometry.length<2||!geometry.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)||first[0]!==point[0]||first[1]!==point[1]||(l.mode==='portage'&&!l.officialPortageId))return {status:'invalid-route',trip:s};
+  at=l.to;point=end;
+ }
+ if(at!==request.to.id||point[0]!==request.to.point[0]||point[1]!==request.to.point[1])return {status:'invalid-route',trip:s};
+ const v=next(s),day=current(v);
+ day.waypoints.push(waypoint(request.to));day.legs.push(...copy(result.legs));
+ return {status:'ok',trip:v};
+}
+export function endDay(s,{overnightVerified=false,overnightCandidate=false,finish=false}={}){
+ if(!current(s)||current(s).ended||s.finished)throw Error('No open day');
+ if(!finish&&(last(s).kind!=='campground'||(s.rehearsal?(!overnightCandidate||last(s).overnightCandidate!==true):(!overnightVerified||last(s).overnight!==true))))throw Error(s.rehearsal?'Choose a candidate campground for the rehearsal':'End an overnight day at a verified campground');
+ const v=next(s);current(v).ended=true;v.finished=finish;return v;
+}
+export function nextDay(s){
+ if(!current(s)?.ended||s.finished||s.days.length>=60)throw Error('Cannot start another day');
+ const v=next(s);v.days.push({waypoints:[copy(last(s))],legs:[],ended:false});return v;
+}
+export function updatePace(s,prefs){const v=next(s);v.prefs=settings({...s.prefs,...prefs});return v;}
+export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,...metrics(d.legs,s.prefs)}));}
+
+// Explicit edit transaction: split existing day into original user extensions using
+// ordered waypoint identities and exact geometry endpoints. Only the two adjacent
+// extensions change. Do not silently change an overnight boundary or a forced carry.
+export function dayExtensions(day,{rehearsal=false}={}){
+ if(!day||!Array.isArray(day.waypoints)||!day.waypoints.length||!Array.isArray(day.legs))throw Error('Invalid day');
+ const out=[];let offset=0;
+ for(const to of day.waypoints.slice(1)){
+  let end=offset;
+  while(end<day.legs.length&&(day.legs[end].to!==to.id||!same({id:to.id,point:rehearsal&&day.legs[end].mode==='portage'&&day.legs[end].candidate===true?day.legs[end].toPoint:day.legs[end].geometry.at(-1)},to)))end++;
+  if(end===day.legs.length)throw Error('Missing waypoint extension');
+  out.push(day.legs.slice(offset,end+1));offset=end+1;
+ }
+ if(offset!==day.legs.length)throw Error('Unassigned day legs');
+ return out;
+}
+export function requestDayEdit(s,dayIndex,waypointIndex,replacement){
+ if(s.rehearsal)throw Error('Earlier-day edits require accepted geography');
+ const day=s.days[dayIndex];
+ if(!day||!Number.isInteger(waypointIndex)||waypointIndex<1||waypointIndex>=day.waypoints.length-1)throw Error('Choose an intermediate waypoint; day boundaries are preserved');
+ const to=waypoint(replacement);
+ const original=day.waypoints[waypointIndex],before=day.waypoints[waypointIndex-1],after=day.waypoints[waypointIndex+1];
+ if(same(to,before)||same(to,after))throw Error('Choose a distinct waypoint');
+ const extensions=dayExtensions(day);
+ // Retain explicit or automatic carry sequence unless the visitor deliberately starts
+ // a separate route comparison. For now the editor handles paddle-only adjacent legs.
+ if([extensions[waypointIndex-1],extensions[waypointIndex]].some(legs=>legs.some(l=>l.mode==='portage')))throw Error('This waypoint borders a carry; editing it requires a separate carry-aware revision');
+ return {revision:s.revision,dayIndex,waypointIndex,original:copy(original),before:copy(before),after:copy(after),replacement:to,prefs:copy(s.prefs)};
+}
+export function applyDayEdit(s,request,incoming,outgoing){
+ if(request.revision!==s.revision)return {status:'stale',trip:s};
+ let q;
+ try{q=requestDayEdit(s,request.dayIndex,request.waypointIndex,request.replacement);}catch{return {status:'invalid-edit',trip:s};}
+ if(!same(q.original,request.original)||!same(q.before,request.before)||!same(q.after,request.after))return {status:'stale',trip:s};
+ // Reuse the normal continuity validator rather than introducing a second route contract.
+ let temp=startTrip(newTrip(q.prefs),q.before);
+ for(const [to,r] of [[q.replacement,incoming],[q.after,outgoing]]){
+  if(r?.legs?.some(l=>l.mode!=='paddle'))return {status:'carry-change-requires-review',trip:s};
+  const a=appendExtension(temp,requestExtension(temp,to),r);
+  if(a.status!=='ok')return {status:a.status,trip:s};temp=a.trip;
+ }
+ const v=next(s),day=v.days[q.dayIndex],extensions=dayExtensions(day);
+ extensions.splice(q.waypointIndex-1,2,incoming.legs,outgoing.legs);
+ day.waypoints[q.waypointIndex]=copy(q.replacement);day.legs=copy(extensions.flat());
+ return {status:'ok',trip:v};
+}

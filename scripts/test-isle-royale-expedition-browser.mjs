@@ -1,0 +1,88 @@
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import {readFile,mkdir} from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const root=path.resolve('public'),out='expedition-browser-evidence';await mkdir(out,{recursive:true});
+const official=JSON.parse(await readFile(root+'/isle-royale-map/data/official-portages-2026.json','utf8'));
+const p=official.portages.find(p=>p.number===10),review={review:'accepted',evidenceId:'synthetic-only',reviewReceipt:'browser-fixture-not-geographic-review'};
+const ring=x=>[[x,48],[x+.01,48],[x+.01,48.01],[x,48.01],[x,48]];
+const bundle={schemaVersion:1,revision:'synthetic-browser-fixture',...review,water:[{id:'a',name:p.from,rings:[ring(-88.8)],source:'synthetic',...review},{id:'b',name:p.to,rings:[ring(-88.78)],source:'synthetic',...review}],portages:[{officialPortageId:p.id,...review,entry:{id:'in',waterId:'a',point:[48.005,-88.792],...review},exit:{id:'out',waterId:'b',point:[48.005,-88.778],...review},geometry:[[48.005,-88.792],[48.005,-88.778]]}],places:[{id:'start',name:'Fixture drop-off',kind:'dock',waterId:'a',point:[48.004,-88.798],...review},{id:'camp',name:'Fixture camp',kind:'campground',overnight:true,waterId:'b',point:[48.006,-88.775],...review},{id:'pickup',name:'Fixture pickup',kind:'pickup',waterId:'b',point:[48.008,-88.772],...review}]};
+const server=createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(url.pathname));if(!file.startsWith(root+path.sep))throw Error('Invalid path');const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json','.css':'text/css'};const bytes=await readFile(file);res.writeHead(200,{'Content-Type':types[path.extname(file)]??'application/octet-stream'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const url='http://127.0.0.1:'+server.address().port+'/isle-royale-map/expedition-preview/planner.html';
+const browser=await chromium.launch({headless:true});
+const results=[];
+try{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  // Deterministic synthetic browser workflow; do not claim external tile delivery or real geographic acceptance.
+  await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
+  await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
+  await page.goto(url);await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'));
+  await page.locator('[data-place-id="start"]').click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
+  const firstWater=page.locator('.leaflet-overlay-pane svg path').first();await firstWater.scrollIntoViewIfNeeded();const bounds=await firstWater.boundingBox();assert.ok(bounds);await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+  await page.locator('#compare').click();
+  await page.locator('[data-place-id="camp"]').click();
+  await page.waitForFunction(()=>document.querySelector('#comparison').textContent.includes('Carry effort priority'));
+  await page.getByRole('button',{name:'Use shoreline preference'}).click();
+  await page.waitForFunction(()=>!document.querySelector('#end').disabled);
+  await page.locator('#undo').click();
+  await page.locator('#find-camps').click();
+  await page.waitForFunction(()=>document.querySelector('#camp-results').textContent.includes('Fixture camp'));
+  await page.getByRole('button',{name:'Route to camp'}).click();
+  await page.waitForFunction(()=>!document.querySelector('#end').disabled);
+  assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
+  await page.locator('#undo').click();
+  await page.locator('details').filter({has:page.locator('#cross')}).locator('summary').click();
+  await page.locator('#cross').click();
+  await page.waitForFunction(()=>document.querySelector('#days').textContent.includes('0.20 mi portage'));
+  assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
+  await page.locator('[data-place-id="camp"]').click();
+  await page.waitForFunction(()=>!document.querySelector('#end').disabled);
+  await page.locator('#end').click();await page.locator('#next').click();
+  assert.match(await page.locator('#days').innerText(),/Day 2/);
+  await page.locator('#places-panel summary').click();await page.locator('#place-choice').selectOption('pickup');await page.locator('#go-place').click();
+  await page.waitForFunction(()=>!document.querySelector('#finish').disabled);
+  await page.locator('#finish').click();assert.match(await page.locator('#status').innerText(),/Trip finished/);
+  await page.locator('details').filter({has:page.locator('#paddle')}).locator('summary').click();
+  const before=await page.locator('#summary').innerText();await page.locator('#paddle').fill('3.5');await page.locator('#paddle').dispatchEvent('change');assert.notEqual(await page.locator('#summary').innerText(),before);
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('isle-royale-expedition-v1')));
+  assert.equal(saved.trip.finished,true);assert.equal(saved.trip.days.length,2);
+  await page.locator('#transport-panel summary').click();
+  await page.locator('#arrive-date').fill('2027-07-01');await page.locator('#depart-date').fill('2027-07-02');
+  await page.locator('#arrive-time').fill('10:00');await page.locator('#depart-time').fill('16:00');
+  await page.locator('#check-transport').click();assert.match(await page.locator('#transport-result').innerText(),/Fixture pickup/);
+  await page.locator('details').filter({has:page.locator('#export-field')}).locator('summary').click();
+  const fieldPromise=page.waitForEvent('download');await page.locator('#export-field').click();const field=await fieldPromise;assert.equal(field.suggestedFilename(),'isle-royale-field-notebook.html');
+  const dlPromise=page.waitForEvent('download');await page.locator('#export-gpx').click();const dl=await dlPromise;assert.equal(dl.suggestedFilename(),'isle-royale-trip.gpx');
+  await page.reload();await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+  await page.waitForFunction(()=>!document.querySelector('#restore').disabled);
+  await page.locator('details').filter({has:page.locator('#restore')}).locator('summary').click();
+  await page.locator('#restore').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('restored without rerouting'));
+  assert.match(await page.locator('#days').innerText(),/Day 2/);
+  await page.locator('#undo').click();await page.locator('#redo').click();assert.match(await page.locator('#days').innerText(),/Day 2/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.deepEqual(errors,[]);await page.locator('#workspace').scrollIntoViewIfNeeded();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/'+viewport.width+'.png',fullPage:true});results.push({viewport,status:'synthetic-workflow-pass'});await page.close();
+ }
+ // Distinct layout concepts: render actual working UI at four target widths.
+ for(const concept of ['atlas','daybook','gateway'])for(const width of [360,390,768,1440]){
+  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
+  await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
+  await page.goto(url+'?concept='+concept);
+  await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'));
+  assert.equal(await page.locator('body').getAttribute('data-concept'),concept);
+  await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-start.png'});
+  await page.locator('[data-place-id="start"]').click();await page.locator('[data-place-id="camp"]').click();
+  await page.waitForFunction(()=>!document.querySelector('#end').disabled);
+  await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-trip.png'});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.deepEqual(errors,[]);results.push({concept,width,status:'concept-rendered-with-synthetic-fixture'});await page.close();
+ }
+ console.log(JSON.stringify(results,null,2));
+}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
