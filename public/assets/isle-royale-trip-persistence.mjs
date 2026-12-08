@@ -17,8 +17,9 @@ export function restoreTrip(network,doc){
  if(doc?.format!=='isle-royale-expedition'||doc.version!==1||!doc.trip||doc.trip.version!==1)throw Error('Unsupported expedition file');
  if(doc.networkRevision!==network.revision)return {status:'network-changed',savedRevision:doc.networkRevision,currentRevision:network.revision};
  const raw=doc.trip;
+ if(!!raw.planning!==!!network.planning)throw Error('Saved expedition geography tier mismatch');
  if(!Array.isArray(raw.days)||typeof raw.finished!=='boolean')throw Error('Invalid expedition days');
- let result=newTrip(raw.prefs),vertices=0,checks=0;
+ let result=newTrip(raw.prefs,{planning:!!network.planning}),vertices=0,checks=0;
  const findPoint=p=>{
   if(!p||!validId(p.id)||!coord(p.point))throw Error('Invalid waypoint');
   const place=network.places.get(p.id);
@@ -32,7 +33,12 @@ export function restoreTrip(network,doc){
   if(l.mode==='portage'){
    const p=network.ports.get(l.officialPortageId);
    if(!p||p.evidenceId!==l.evidenceId||p.miles!==l.miles||p.geometry.length!==l.geometry.length||![p.geometry,[...p.geometry].reverse()].some(g=>g.every((v,i)=>same(v,l.geometry[i]))))throw Error('Saved portage differs from accepted geometry');
-   return {mode:'portage',from:l.from,to:l.to,geometry:structuredClone(l.geometry),officialPortageId:l.officialPortageId,evidenceId:p.evidenceId,miles:p.miles};
+   const safe={mode:'portage',from:l.from,to:l.to,geometry:structuredClone(l.geometry),officialPortageId:l.officialPortageId,evidenceId:p.evidenceId,miles:p.miles};
+   if(network.planning){
+    const forward=p.geometry.every((v,i)=>same(v,l.geometry[i])),a=forward?p.entry:p.exit,b=forward?p.exit:p.entry;
+    Object.assign(safe,{planningEstimate:true,fromPoint:[...a.point],toPoint:[...b.point],accessGapsMeters:forward?[...p.accessGapsMeters]:[...p.accessGapsMeters].reverse()});
+   }
+   return safe;
   }
   if(l.mode!=='paddle')throw Error('Unsupported leg');
   let accepted=false;
@@ -55,7 +61,7 @@ export function restoreTrip(network,doc){
   let offset=0;
   for(const to of points.slice(1)){
    let end=offset;
-   while(end<legs.length&&(legs[end].to!==to.id||!same(legs[end].geometry.at(-1),to.point)))end++;
+   while(end<legs.length&&(legs[end].to!==to.id||!same(legs[end].planningEstimate?legs[end].toPoint:legs[end].geometry.at(-1),to.point)))end++;
    if(end===legs.length)throw Error('Missing saved extension');
    const q=requestExtension(result,to),a=appendExtension(result,q,{status:'ok',legs:legs.slice(offset,end+1)});
    if(a.status!=='ok')throw Error('Disconnected saved extension');result=a.trip;offset=end+1;
@@ -71,12 +77,12 @@ export function restoreTrip(network,doc){
  return {status:'ok',trip:result,revision:network.revision};
 }
 export function tripGeoJSON(trip,revision){
- if(trip.rehearsal)throw Error('Rehearsal export disabled');
+ if(trip.rehearsal||trip.planning)throw Error('Navigation geometry export disabled for approximate planning geography');
  return {type:'FeatureCollection',properties:{networkRevision:revision,notice:'Planning estimate; not a navigation route.'},features:trip.days.flatMap((d,i)=>d.legs.map(l=>({type:'Feature',properties:{day:i+1,mode:l.mode,miles:l.miles,officialPortageId:l.officialPortageId??null,evidenceId:l.evidenceId},geometry:{type:'LineString',coordinates:l.geometry.map(ll)}})))};
 }
 const xml=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[x]));
 export function tripGPX(trip,revision){
- if(trip.rehearsal)throw Error('Rehearsal export disabled');
+ if(trip.rehearsal||trip.planning)throw Error('Navigation geometry export disabled for approximate planning geography');
  const tracks=trip.days.map((d,i)=>d.legs.map((l,j)=>'<trk><name>Day '+(i+1)+' · '+xml(l.mode)+' '+(j+1)+'</name><trkseg>'+l.geometry.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"></trkpt>').join('')+'</trkseg></trk>').join('')).join('');
  return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Isle Royale Expedition Planner" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>'+xml('Planning estimate, not a navigation route. Network '+revision)+'</desc></metadata>'+tracks+'</gpx>';
 }
