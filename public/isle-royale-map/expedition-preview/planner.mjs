@@ -1,3 +1,4 @@
+import {loadInteriorRelease} from './interior-release.mjs';
 import {readOwnerReviewNetwork} from './owner-review-network.mjs';
 import {symbols} from './access-symbols.mjs';
 import {drawPlanningPlaces,renderDayRoutes} from './planning-symbols.mjs';
@@ -8,10 +9,11 @@ import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,update
 import {snapshotTrip,tripGeoJSON,tripGPX} from '../../assets/isle-royale-trip-persistence.mjs';
 import {transportPlan,fieldNotebook} from '../../assets/isle-royale-field-notebook.mjs';
 let transport=null,weatherRequest=0;
-const storageKey='isle-royale-expedition-v1';
+const publicMode=location.pathname.includes('/expedition/')&&!location.pathname.includes('/expedition-preview/');
+const storageKey=publicMode?'isle-royale-planning-v1':'isle-royale-expedition-v1';
 let future=[],preserveDraft=true,editing=null,comparing=false,comparisonLayer=null;
 const $=id=>document.getElementById(id),say=s=>$('status').textContent=s;
-const params=new URLSearchParams(location.search),concept=params.get('concept'),rehearsalMode=params.get('rehearsal')==='1';
+const params=new URLSearchParams(location.search),concept=params.get('concept'),rehearsalMode=!publicMode&&params.get('rehearsal')==='1';
 if(['atlas','daybook','gateway'].includes(concept))document.body.dataset.concept=concept;
 if(concept==='gateway')$('transport-panel').open=true;
 let landmarks=null,planningSymbols=null,dayFocus=null,routeMode=true,editMap=false;
@@ -74,7 +76,7 @@ function startWorker(){
   apply(next.trip);say('Route extended. Add another waypoint, carry or day boundary.');
  };
  worker.onerror=()=>{pending=null;loaded=false;worker.terminate();say('Routing worker unavailable; route retained. Reload the network to retry.');render();};
- worker.postMessage({id,type:'load-network',bundle,official,rehearsal:network.rehearsal,...(network.rehearsal?{precomputed:bundle.precomputed}:{})});render();
+ worker.postMessage({id,type:'load-network',bundle,official,rehearsal:network.rehearsal,planning:network.planning,...((network.rehearsal||network.planning)?{precomputed:bundle.precomputed}:{})});render();
 }
 function pointAt(latlng){
  const point=[latlng.lat,latlng.lng],matches=[...network.waters.values()].filter(w=>w.compiled.inside(w.projection.forward([point[1],point[0]])));
@@ -93,7 +95,7 @@ function sendVia(dayIndex,index,kind,point=null){
 function routeLineEdit(dayIndex,leg,latlng){
  if(!editMap||pending||!loaded)return;
  try{
-  const extensions=dayExtensions(trip.days[dayIndex],{rehearsal:!!trip.rehearsal});
+  const extensions=dayExtensions(trip.days[dayIndex],{rehearsal:!!trip.rehearsal,planning:!!trip.planning});
   const index=extensions.findIndex(legs=>legs.includes(leg))+1;
   if(!index)throw Error('Route extension not found');
   sendVia(dayIndex,index,'insert',pointAt(latlng));
@@ -175,7 +177,7 @@ function focusPlannerTarget(target){
 }
 function updateMobilePlanner(phase,{hasPlaces=false}={}){
  const button=$('mobile-planner-action');
- button.hidden=phase==='evidence';
+ button.hidden=phase==='evidence'||(publicMode&&phase==='load');
  $('trip-days-title').hidden=phase!=='days';
  if(phase==='evidence')return;
  const startLabel=hasPlaces?'Choose starting place':'Choose starting water on map';
@@ -215,14 +217,15 @@ function render(){
  for(const [shortcut,target] of [['map-end','end'],['map-next','next'],['map-undo','undo'],['map-loop','return-start']])$(shortcut).disabled=$(target).disabled;
 
  $('check-transport').disabled=!active||!d||network?.rehearsal===true;$('restore').disabled=!active||!readSaved()||network?.rehearsal===true;$('import-trip').disabled=!active||network?.rehearsal===true;
- for(const id of ['export-trip','export-gpx','export-geojson','export-field'])$(id).disabled=!active||!d||network?.rehearsal===true;
+ for(const id of ['export-trip','export-gpx','export-geojson','export-field'])$(id).disabled=!active||!d||network?.rehearsal===true||(publicMode&&['export-gpx','export-geojson'].includes(id));
  for(const k of ['paddle','walk','carries','handling'])$(k).disabled=!!pending||!!editing||comparing;
  const selected=lines?renderDayRoutes(L,lines,trip,colors,dayFocus,editMap&&active?{onLine:routeLineEdit,onMove:moveOnMap,canMove:canMoveVia}:{}):-1;
  $('route-focus').textContent=selected<0?'Full expedition':selected===trip.days.length-1&&!trip.finished?'Active day · '+(selected+1):'Viewing day '+(selected+1);
  $('route-overview').hidden=trip.days.length<2;
  $('route-overview').textContent=dayFocus===-1||trip.finished&&dayFocus===null?'Focus latest day':'Show all days';
  let total=0,hours=0;const rows=tripSummary(trip);$('days').replaceChildren(...rows.map(row=>{total+=row.paddle+row.portage;hours+=row.hours;const a=document.createElement('article');a.className='day';a.dataset.focused=String(row.day-1===selected);const h=document.createElement('strong');h.textContent='Day '+row.day+' · '+(row.restDay?'Rest day':row.ended?'Complete':'Planning');h.style.borderLeft='4px solid '+colors[(row.day-1)%colors.length];h.style.paddingLeft='8px';const endpoints=document.createElement('p');endpoints.className='fine';endpoints.textContent=(row.start.name??network?.waters.get(row.start.waterId)?.name??'Water waypoint')+' → '+(row.end.name??network?.waters.get(row.end.waterId)?.name??'Water waypoint');const p=document.createElement('p');p.textContent=row.paddle.toFixed(2)+' mi paddle · '+row.portage.toFixed(2)+' mi portage · '+row.walking.toFixed(2)+' mi walked · '+duration(row.hours);a.append(h,endpoints,p);
- const day=trip.days[row.day-1],extensions=dayExtensions(day,{rehearsal:trip.rehearsal===true});
+ if(trip.planning){const gaps=trip.days[row.day-1].legs.filter(l=>l.mode==='portage').flatMap(l=>l.accessGapsMeters??[]).reduce((n,g)=>n+g,0);if(gaps>0){const note=document.createElement('p');note.className='fine';note.textContent='Approximate carry approaches: '+Math.round(gaps)+' m of access gaps omitted from mileage. Confirm actual transitions.';a.append(note);}}
+ const day=trip.days[row.day-1],extensions=dayExtensions(day,{rehearsal:trip.rehearsal===true,planning:!!trip.planning});
  const focus=document.createElement('button');focus.type='button';focus.className='day-focus';focus.textContent='View day on map';focus.setAttribute('aria-pressed',String(row.day-1===selected));focus.onclick=()=>{dayFocus=row.day-1;const pts=day.legs.flatMap(l=>l.geometry).concat(day.waypoints.map(w=>w.point));if(pts.length)map.fitBounds(L.latLngBounds(pts),{padding:[30,30],maxZoom:15,animate:false});render();if(matchMedia('(max-width:800px)').matches)focusPlannerTarget($('map'));};a.append(focus);
  for(let i=1;i<day.waypoints.length-1;i++){
   if([extensions[i-1],extensions[i]].some(legs=>legs.some(l=>l.mode==='portage')))continue;
@@ -241,7 +244,7 @@ try{
  // Reference layer must never prevent startup of the underlying routing editor.
  installLandmarks(L,map,{panel:$('landmark-detail'),landmarkState:$('landmark-state'),toggle:$('landmark-toggle'),directory:$('atlas-portage-directory')}).then(a=>{landmarks=a;if(network)a.setNetwork(network);}).catch(()=>{$('landmark-state').textContent='Island references unavailable';$('landmark-state').dataset.state='unavailable';$('landmark-toggle').disabled=true;});
  // Research-only overlay is served by the evidence harness, never a routable bundle.
- const evidenceMode=new URLSearchParams(location.search).get('evidence');
+ const evidenceMode=publicMode?null:new URLSearchParams(location.search).get('evidence');
  if(['pilot','five-day'].includes(evidenceMode)){
   updateMobilePlanner('evidence');
   const res=await fetch('./pilot-review-map.geojson');
@@ -291,8 +294,8 @@ try{
  } else {
  if(rehearsalMode){const warning=document.createElement('p');warning.className='notice';warning.id='rehearsal-warning';warning.textContent='Geographic rehearsal only. Landings and campground approaches are unresolved; route gaps are not drawn. No public route or export.';document.querySelector('.trip-core').prepend(warning);$('availability').textContent='Load the candidate rehearsal artifact (not an accepted network).';$('save-state').textContent='Rehearsal is temporary and cannot be saved or exported.';}
  const response=await fetch('../data/official-portages-2026.json');if(!response.ok)throw Error('Official portage table unavailable');official=await response.json();
- function loadNetwork(candidate){routeMode=true;editMap=false;const compiled=compilePaddleNetwork(candidate,official,{rehearsal:rehearsalMode});if(trip.days.length&&!window.confirm('Replace current draft with a new geographic network?'))return;bundle=candidate;network=compiled;editing=null;clearCamps();trip=newTrip(prefs(),{rehearsal:compiled.rehearsal});dayFocus=null;past=[];future=[];preserveDraft=true;drawNetwork();$('availability').textContent='Development network loaded · '+network.revision;startWorker();}
- $('network').onchange=async()=>{try{const f=$('network').files[0];if(!f||f.size>15000000)throw Error('Network file missing or too large');loadNetwork(JSON.parse(await f.text()));}catch(e){say('Network not accepted: '+e.message);}};
+ function loadNetwork(candidate){routeMode=true;editMap=false;const compiled=compilePaddleNetwork(candidate,official,{rehearsal:rehearsalMode,planning:publicMode});if(trip.days.length&&!window.confirm('Replace current draft with a new geographic network?'))return;bundle=candidate;network=compiled;editing=null;clearCamps();trip=newTrip(prefs(),{rehearsal:compiled.rehearsal,planning:compiled.planning});dayFocus=null;past=[];future=[];preserveDraft=true;drawNetwork();$('availability').textContent='Development network loaded · '+network.revision;startWorker();}
+ $('network').onchange=async()=>{try{const f=$('network').files[0];if(publicMode||!f||f.size>15000000)throw Error('Network file missing or too large');loadNetwork(JSON.parse(await f.text()));}catch(e){say('Network not accepted: '+e.message);}};
  map.on('click',e=>{if(!loaded||pending||(!routeMode&&!editing))return;try{go(pointAt(e.latlng));}catch(e){say(e.message);}});
  $('route-mode').onclick=()=>{if(pending||editing||comparing){say('Complete or cancel the current calculation or edit first.');return;}routeMode=true;editMap=false;render();say('Route mode: tap a water point or place.');};
  $('edit-mode').onclick=()=>{if(!loaded||pending||editing||comparing)return;routeMode=false;editMap=true;render();say('Tap a paddle line to add a via point; drag custom handles to move them.');};
@@ -343,10 +346,15 @@ try{
  for(const id of ['arrive-date','arrive-time','depart-date','depart-time','depart-start','check-in'])$(id).oninput=clearTransport;
  $('export-field').onclick=()=>downloadFile('isle-royale-field-notebook.html','text/html',fieldNotebook(trip,network.revision,transport));
  $('export-geojson').onclick=()=>downloadFile('isle-royale-trip.geojson','application/geo+json',JSON.stringify(tripGeoJSON(trip,network.revision)));
- $('clear').onclick=()=>{if(window.confirm('Clear this draft?'))apply(newTrip(prefs(),{rehearsal:network?.rehearsal===true}));};
+ $('clear').onclick=()=>{if(window.confirm('Clear this draft?'))apply(newTrip(prefs(),{rehearsal:network?.rehearsal===true,planning:network?.planning===true}));};
  for(const k of ['paddle','walk','carries','handling'])$(k).onchange=()=>{try{apply(updatePace(trip,prefs()));}catch(e){say(e.message);}};
  render();
- if(rehearsalMode&&params.get('demo')==='1'){
+ if(publicMode){
+  $('network-panel').hidden=true;$('network').disabled=true;
+  $('mobile-coverage').textContent='Interior planning coverage only. Approaches are approximate; portage gaps are not drawn. Confirm actual landings, permits and conditions. Chippewa is not routed.';
+  const warning=document.createElement('p');warning.className='notice';warning.textContent='Planning estimates, not navigation. Confirm water access and campground availability independently. Mapped paddle mileage and published carry lengths omit access gaps.';document.querySelector('.trip-core').prepend(warning);
+  try{loadNetwork(await loadInteriorRelease());}catch(e){say('Routing unavailable: '+e.message);$('route-hint').textContent='Verified planning data unavailable; no route will be invented.';$('mobile-planner-action').hidden=true;}
+ }else if(rehearsalMode&&params.get('demo')==='1'){
   try{loadNetwork(await readOwnerReviewNetwork());$('mobile-coverage').textContent='Interior experience rehearsal. Candidate landings and access remain unverified. Chippewa is excluded; this is not a navigation or trip release.';$('rehearsal-warning').textContent='Owner inspection: real source geography, unverified landings and campground approaches. Chippewa connector and pickup excluded. No navigation, save or export.';}catch(e){say('Demo could not load: '+e.message+'. Use the local rehearsal file.');}
  }
  }
