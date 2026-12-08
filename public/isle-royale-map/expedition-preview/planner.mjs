@@ -1,3 +1,4 @@
+import {readOwnerReviewNetwork} from './owner-review-network.mjs';
 import {symbols} from './access-symbols.mjs';
 import {drawPlanningPlaces,renderDayRoutes} from './planning-symbols.mjs';
 import {installLandmarks} from './atlas-landmarks.mjs';
@@ -78,7 +79,7 @@ function startWorker(){
 function pointAt(latlng){
  const point=[latlng.lat,latlng.lng],matches=[...network.waters.values()].filter(w=>w.compiled.inside(w.projection.forward([point[1],point[0]])));
  if(matches.length!==1)throw Error('Choose a point inside a single supported waterbody.');
- return clickWaypoint(network,{id:'waypoint-'+(++seq),waterId:matches[0].id,point});
+ return clickWaypoint(network,{id:'waypoint-'+crypto.randomUUID(),waterId:matches[0].id,point});
 }
 function sendVia(dayIndex,index,kind,point=null){
  if(!loaded||pending||comparing){render();return;}
@@ -346,7 +347,7 @@ try{
  for(const k of ['paddle','walk','carries','handling'])$(k).onchange=()=>{try{apply(updatePace(trip,prefs()));}catch(e){say(e.message);}};
  render();
  if(rehearsalMode&&params.get('demo')==='1'){
-  try{const res=await fetch('./interactive-rehearsal-network.json',{cache:'no-store'});if(!res.ok)throw Error('Rehearsal asset unavailable');const bytes=await res.arrayBuffer();if(bytes.byteLength!==274731)throw Error('Unexpected rehearsal size');const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');if(hash!=='7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a')throw Error('Rehearsal integrity mismatch');loadNetwork(JSON.parse(new TextDecoder().decode(bytes)));}catch(e){say('Demo could not load: '+e.message+'. Use the local rehearsal file.');}
+  try{loadNetwork(await readOwnerReviewNetwork());$('mobile-coverage').textContent='Interior experience rehearsal. Candidate landings and access remain unverified. Chippewa is excluded; this is not a navigation or trip release.';$('rehearsal-warning').textContent='Owner inspection: real source geography, unverified landings and campground approaches. Chippewa connector and pickup excluded. No navigation, save or export.';}catch(e){say('Demo could not load: '+e.message+'. Use the local rehearsal file.');}
  }
  }
 }catch(e){say(e.message);}
