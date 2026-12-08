@@ -33,11 +33,21 @@ export function endDay(s,{overnightVerified=false,overnightCandidate=false,finis
  const v=next(s);current(v).ended=true;v.finished=finish;return v;
 }
 export function nextDay(s){
- if(!current(s)?.ended||s.finished||s.days.length>=60)throw Error('Cannot start another day');
+ if(!current(s)?.ended||s.finished)throw Error('Cannot start another day');
  const v=next(s);v.days.push({waypoints:[copy(last(s))],legs:[],ended:false});return v;
 }
+export function restDay(s){
+ if(!current(s)||current(s).ended||s.finished||current(s).legs.length||current(s).waypoints.length!==1)throw Error('Open a new day at a campground before adding a rest day');
+ const v=endDay(s,s.rehearsal?{overnightCandidate:true}:{overnightVerified:true});
+ current(v).restDay=true;
+ return v;
+}
+export function returnStart(s){
+ if(!current(s)||current(s).ended||s.finished)throw Error('Open a travel day first');
+ return requestExtension(s,s.days[0].waypoints[0]);
+}
 export function updatePace(s,prefs){const v=next(s);v.prefs=settings({...s.prefs,...prefs});return v;}
-export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,...metrics(d.legs,s.prefs)}));}
+export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,restDay:d.restDay===true,...metrics(d.legs,s.prefs)}));}
 
 // Explicit edit transaction: split existing day into original user extensions using
 // ordered waypoint identities and exact geometry endpoints. Only the two adjacent
@@ -82,5 +92,39 @@ export function applyDayEdit(s,request,incoming,outgoing){
  const v=next(s),day=v.days[q.dayIndex],extensions=dayExtensions(day);
  extensions.splice(q.waypointIndex-1,2,incoming.legs,outgoing.legs);
  day.waypoints[q.waypointIndex]=copy(q.replacement);day.legs=copy(extensions.flat());
+ return {status:'ok',trip:v};
+}
+
+// Via editing is an atomic local transaction. Day endpoints and carry-containing
+// extensions are immutable here. A rehearsal stays candidate-only, including edits.
+export function requestViaEdit(s,dayIndex,index,kind,replacement=null){
+ const d=s.days[dayIndex],insert=kind==='insert',remove=kind==='remove';
+ if(!d||!['insert','move','remove'].includes(kind)||!Number.isInteger(index)||index<1||index>=d.waypoints.length-(insert?0:1))throw Error('Choose an intermediate waypoint or route segment');
+ const extensions=dayExtensions(d,{rehearsal:!!s.rehearsal}),before=d.waypoints[index-1],after=d.waypoints[index+(insert?0:1)],original=insert?null:d.waypoints[index];
+ const old=extensions.slice(index-1,index+(insert?0:1));
+ if(old.some(legs=>!legs.length||legs.some(l=>l.mode!=='paddle')))throw Error('This edit would change a carry; keep the carry endpoints intact');
+ const to=remove?null:waypoint(replacement);
+ if(!remove&&(!!to.candidate!==!!s.rehearsal||same(to,before)||same(to,after)||to.waterId!==before.waterId||to.waterId!==after.waterId))throw Error('Choose a distinct waypoint in the same waterbody');
+ if(remove&&(before.waterId!==after.waterId||same(before,after)))throw Error('Removing this stop would disconnect or collapse the route');
+ return {revision:s.revision,dayIndex,index,kind,before:copy(before),after:copy(after),original:copy(original),replacement:copy(to),prefs:copy(s.prefs)};
+}
+export function applyViaEdit(s,request,results){
+ if(s.revision!==request.revision)return {status:'stale',trip:s};
+ let q;try{q=requestViaEdit(s,request.dayIndex,request.index,request.kind,request.replacement);}catch{return {status:'invalid-edit',trip:s};}
+ if(!same(q.before,request.before)||!same(q.after,request.after)||(q.original!==null&&!same(q.original,request.original)))return {status:'stale',trip:s};
+ const destinations=q.kind==='remove'?[q.after]:[q.replacement,q.after];
+ if(!Array.isArray(results)||results.length!==destinations.length)return {status:'invalid-edit',trip:s};
+ let temp=startTrip(newTrip(q.prefs,{rehearsal:!!s.rehearsal}),q.before);
+ for(const [i,to] of destinations.entries()){
+  const r=results[i];if(r?.legs?.some(l=>l.mode!=='paddle'))return {status:'carry-change-requires-review',trip:s};
+  const a=appendExtension(temp,requestExtension(temp,to),r);
+  if(a.status!=='ok')return {status:a.status,trip:s};
+  temp=a.trip;
+ }
+ const v=next(s),d=v.days[q.dayIndex],extensions=dayExtensions(d,{rehearsal:!!s.rehearsal});
+ const count=q.kind==='insert'?1:2;
+ extensions.splice(q.index-1,count,...results.map(r=>r.legs));
+ d.waypoints.splice(q.index,q.kind==='insert'?0:1,...(q.kind==='remove'?[]:[copy(q.replacement)]));
+ d.legs=copy(extensions.flat());
  return {status:'ok',trip:v};
 }

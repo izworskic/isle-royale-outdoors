@@ -1,7 +1,7 @@
 import {compileGraph,route} from './isle-royale-expedition-engine.mjs';
 import {compileWaterMask,shoreRoute} from './isle-royale-shore-routing.mjs';
 import {compilePaddleNetwork,paddleBetween,crossPortage,expeditionRoute,reachableCamps,seedFixedRoutes} from './isle-royale-paddle-network.mjs';
-import {requestDayEdit,applyDayEdit} from './isle-royale-trip-editor.mjs';
+import {requestDayEdit,applyDayEdit,requestViaEdit,applyViaEdit} from './isle-royale-trip-editor.mjs';
 import {restoreTrip} from './isle-royale-trip-persistence.mjs';
 import {compareExpeditionRoutes} from './isle-royale-expedition-decisions.mjs';
 let graph=null, mask=null, network=null;
@@ -16,6 +16,13 @@ self.onmessage=({data:m})=>{
     else if(m.type==='compare-routes'){if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');self.postMessage({id:m.id,...compareExpeditionRoutes(network,m.from,m.to,m.options)});}
     else if(m.type==='reachable-camps'){if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');self.postMessage({id:m.id,...reachableCamps(network,m.from,m.options)});}
     else if(m.type==='restore-trip'){if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');self.postMessage({id:m.id,...restoreTrip(network,m.document)});}
+    else if(m.type==='edit-via'){
+      if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');
+      const q=requestViaEdit(m.trip,m.dayIndex,m.index,m.kind,m.replacement);
+      const stops=q.kind==='remove'?[q.before,q.after]:[q.before,q.replacement,q.after];
+      const results=stops.slice(1).map((to,i)=>paddleBetween(network,stops[i],to,m.waterOptions));
+      self.postMessage({id:m.id,...applyViaEdit(m.trip,q,results),revision:network.revision,tripRevision:m.trip.revision});
+    }
     else if(m.type==='edit-day-waypoint'){
       if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');
       const q=requestDayEdit(m.trip,m.dayIndex,m.waypointIndex,m.replacement);

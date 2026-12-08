@@ -41,7 +41,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  map.on('zoomend moveend resize',labels);labels();
  return {dispose(){map.off('zoomend moveend resize',labels);}};
 }
-export function renderDayRoutes(L,layer,trip,colors,focus){
+export function renderDayRoutes(L,layer,trip,colors,focus,actions={}){
  layer.clearLayers();
  const selected=Number.isInteger(focus)?focus:trip.finished?-1:trip.days.length-1;
  const indexes=trip.days.map((_,i)=>i).sort((a,b)=>Number(a===selected)-Number(b===selected));
@@ -50,10 +50,17 @@ export function renderDayRoutes(L,layer,trip,colors,focus){
   for(const leg of day.legs){
    const dash=leg.mode==='portage'?'7 5':null;
    L.polyline(leg.geometry,{color:'#fffdf5',weight:active?10:6,opacity:muted?.65:.95,dashArray:dash,interactive:false}).addTo(layer);
-   const line=L.polyline(leg.geometry,{color,weight:active?6:muted?3:4,opacity:muted?.52:1,dashArray:dash,interactive:false}).addTo(layer);
+   const editable=leg.mode==='paddle'&&!!actions.onLine;
+   const line=L.polyline(leg.geometry,{color,weight:active?6:muted?3:4,opacity:muted?.52:1,dashArray:dash,interactive:editable,bubblingMouseEvents:false,className:editable?'route-editable':''}).addTo(layer);
+   if(editable)line.on('click',e=>actions.onLine(i,leg,e.latlng));
    line.getElement()?.setAttribute('data-route-day',String(i+1));line.getElement()?.setAttribute('data-route-emphasis',active?'active':muted?'muted':'overview');
   }
-  for(const w of day.waypoints)L.circleMarker(w.point,{radius:active?6:4,color:'#fff',weight:2,fillColor:color,fillOpacity:muted?.55:1,interactive:false}).addTo(layer);
+  for(const [j,w] of day.waypoints.entries()){
+   if(actions.onMove&&w.kind==='waypoint'&&j>0&&j<day.waypoints.length-1&&actions.canMove?.(i,j)){
+    const m=L.marker(w.point,{draggable:true,keyboard:true,title:'Drag custom waypoint '+(j+1)+' on day '+(i+1),bubblingMouseEvents:false,zIndexOffset:1500,icon:L.divIcon({className:'route-via',html:'',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(layer);
+    m.getElement()?.setAttribute('data-via-day',String(i+1));m.getElement()?.setAttribute('data-via-index',String(j));m.on('dragend',()=>actions.onMove(i,j,m.getLatLng()));
+   }else L.circleMarker(w.point,{radius:active?6:4,color:'#fff',weight:2,fillColor:color,fillOpacity:muted?.55:1,interactive:false}).addTo(layer);
+  }
  }
  return selected;
 }

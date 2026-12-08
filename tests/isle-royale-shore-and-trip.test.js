@@ -75,3 +75,26 @@ test('edit a completed day atomically while preserving later days, overnight poi
  assert.throws(()=>t.requestDayEdit(s,0,2,e));
  const forced=structuredClone(s);forced.days[0].legs[1]={...forced.days[0].legs[1],mode:'portage',officialPortageId:'fixture'};assert.throws(()=>t.requestDayEdit(forced,0,1,e));
 });
+
+test('extended 75-day expedition has no duration ceiling at 60 days and preserves overnight boundaries',async()=>{
+ const t=await trip,a=w('camp-a',-89,'campground'),b=w('camp-b',-88.9,'campground');
+ let s=t.startTrip(t.newTrip(),a);
+ for(let i=0;i<75;i++){
+  const from=s.days.at(-1).waypoints.at(-1),to=from.id===a.id?b:a;
+  if(i%5===4)s=t.restDay(s);
+  else{s=t.appendExtension(s,t.requestExtension(s,to),result(from,to)).trip;s=t.endDay(s,{overnightVerified:true});}
+  if(i<74)s=t.nextDay(s);
+ }
+ assert.equal(s.days.length,75);
+ assert.equal(t.tripSummary(s).filter(d=>d.restDay).length,15);
+ assert.ok(t.tripSummary(s).filter(d=>d.restDay).every(d=>d.paddle===0&&d.hours===0));
+ for(let i=1;i<s.days.length;i++)assert.deepEqual(s.days[i].waypoints[0],s.days[i-1].waypoints.at(-1));
+ assert.throws(()=>t.returnStart(s));
+});
+test('loop closure uses original exact waypoint and rest days reject noncamp stops or travel legs',async()=>{
+ const t=await trip,a=w('origin',-89),b=w('camp',-88.9,'campground');
+ let s=t.startTrip(t.newTrip(),a);assert.throws(()=>t.restDay(s));assert.throws(()=>t.returnStart(s));
+ s=t.appendExtension(s,t.requestExtension(s,b),result(a,b)).trip;assert.throws(()=>t.restDay(s));
+ const q=t.returnStart(s);assert.deepEqual(q.to,a);assert.deepEqual(q.from,b);
+ s=t.appendExtension(s,q,result(b,a)).trip;assert.equal(s.days[0].waypoints.at(-1).id,a.id);
+});
