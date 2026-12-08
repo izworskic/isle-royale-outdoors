@@ -145,5 +145,41 @@ try{
   }
   assert.deepEqual(errors,[]);results.push({concept,width,status:'concept-rendered-with-synthetic-fixture'});await page.close();
  }
+ // Exact recovered source data, not synthetic coordinates. Map tiles remain mocked here;
+ // external tile delivery is measured in the separate live cartography workflow.
+ const actual=await readFile(root+'/isle-royale-map/expedition-preview/interactive-rehearsal-network.json').catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+ if(actual){
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
+  await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
+  await page.goto(url+'?rehearsal=1&demo=1');
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
+  assert.equal(await page.locator('#place-choice option[value="chippewa-area"]').count(),0);
+  assert.match(await page.locator('#rehearsal-warning').innerText(),/Chippewa connector and pickup excluded/);
+  await page.locator('[data-place-id="arrival"]').click();
+  const itinerary=['west-chickenbone','richie-canoe','intermediate','wood','richie-canoe','west-chickenbone','arrival'];
+  for(const [i,id] of itinerary.entries()){
+   await page.locator('[data-place-id="'+id+'"]').click();
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'),{},{timeout:60000});
+   assert.ok(await page.locator('[data-route-day="'+(i+1)+'"]').count()>0);
+   if(i<itinerary.length-1){await page.locator('#map-end').click();await page.locator('#map-next').click();}else await page.locator('#finish').click();
+  }
+  assert.equal(await page.locator('#days .day').count(),7);
+  assert.match(await page.locator('#status').innerText(),/Trip finished/);
+  assert.ok(await page.locator('#export-gpx').isDisabled());
+  assert.equal(await page.evaluate(()=>localStorage.getItem('isle-royale-expedition-v1')),null);
+  assert.deepEqual(errors,[]);
+  await page.screenshot({path:out+'/owner-demo-seven-day-candidate.png',fullPage:true});
+  results.push({status:'exact-candidate-geography-seven-day-rehearsal',width:390,days:7,chippewaExcluded:true,navigationExport:false});
+  await page.close();
+  const tampered=await browser.newPage();
+  await tampered.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
+  const bad=Buffer.from(actual);bad[10]^=1;
+  await tampered.route('**/interactive-rehearsal-network.json',r=>r.fulfill({status:200,contentType:'application/json',body:bad}));
+  await tampered.goto(url+'?rehearsal=1&demo=1');
+  await tampered.waitForFunction(()=>document.querySelector('#status').textContent.includes('Rehearsal integrity mismatch'));
+  assert.equal(await tampered.locator('[data-place-id]').count(),0);
+  await tampered.close();
+ }
  console.log(JSON.stringify(results,null,2));
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
