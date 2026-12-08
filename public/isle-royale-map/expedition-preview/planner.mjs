@@ -3,7 +3,7 @@ import {drawPlanningPlaces,renderDayRoutes} from './planning-symbols.mjs';
 import {installLandmarks} from './atlas-landmarks.mjs';
 import {createAtlas} from './cartography.mjs';
 import {compilePaddleNetwork,clickWaypoint} from '../../assets/isle-royale-paddle-network.mjs';
-import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,updatePace,tripSummary,requestDayEdit,dayExtensions} from '../../assets/isle-royale-trip-editor.mjs';
+import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,updatePace,tripSummary,requestDayEdit,dayExtensions,restDay,returnStart} from '../../assets/isle-royale-trip-editor.mjs';
 import {snapshotTrip,tripGeoJSON,tripGPX} from '../../assets/isle-royale-trip-persistence.mjs';
 import {transportPlan,fieldNotebook} from '../../assets/isle-royale-field-notebook.mjs';
 let transport=null,weatherRequest=0;
@@ -13,7 +13,7 @@ const $=id=>document.getElementById(id),say=s=>$('status').textContent=s;
 const params=new URLSearchParams(location.search),concept=params.get('concept'),rehearsalMode=params.get('rehearsal')==='1';
 if(['atlas','daybook','gateway'].includes(concept))document.body.dataset.concept=concept;
 if(concept==='gateway')$('transport-panel').open=true;
-let landmarks=null,planningSymbols=null,dayFocus=null;
+let landmarks=null,planningSymbols=null,dayFocus=null,routeMode=true;
 let map,base,lines,network,bundle,official,worker,pending=null,loaded=false,seq=0,trip=newTrip(),past=[];
 const colors=['#1c6f96','#2b7d52','#8055a1','#ae6629','#256d75'];
 const current=()=>trip.days.at(-1),last=()=>current()?.waypoints.at(-1);
@@ -73,6 +73,8 @@ function startWorker(){
 }
 function go(point){
  if(!loaded||pending)return;
+ if(!routeMode){say((point.name??'Water waypoint')+' · '+(network.rehearsal?'Candidate reference; not verified access.':'Planning reference. Switch to Route to add this stop.'));return;}
+
  try{
   if(comparing){
    const q=requestExtension(trip,point),from=$('wind-from').value,speed=$('wind-speed').value;
@@ -172,11 +174,17 @@ function render(){
  $('go-place').disabled=$('place-choice').disabled;
  updateMobilePlanner(d?'days':loaded?'start':'load',{hasPlaces:!$('place-choice').disabled});
  $('mobile-planner-action').disabled=!d&&Boolean(pending);
+ $('route-hint').textContent=pending?'Calculating route…':!loaded?'Load a reviewed network to begin.':!routeMode?'Explore mode: inspect the map without changing your trip.':!d?'Tap water, a campground or dock to start.':d.ended?'Start the next day or review the route.':'Tap a campsite, portage or water point to extend the route.';
+ $('route-mode').setAttribute('aria-pressed',String(routeMode));$('explore-mode').setAttribute('aria-pressed',String(!routeMode));
  const available=p&&network?[...network.ports.values()].filter(x=>[x.entry.waterId,x.exit.waterId].includes(p.waterId)):[];
  const prior=$('portage').value;$('portage').replaceChildren(...available.map(x=>{const o=document.createElement('option');o.value=x.officialPortageId;o.textContent='P'+x.number+' · '+(x.entry.waterId===p.waterId?network.waters.get(x.exit.waterId).name:network.waters.get(x.entry.waterId).name)+' · '+x.miles.toFixed(1)+' mi';return o;}));if(available.some(x=>x.officialPortageId===prior))$('portage').value=prior;
  $('portage').disabled=!open||!available.length;$('cross').disabled=$('portage').disabled;$('cancel').disabled=!editing&&!comparing&&!['route','camps','edit','compare'].includes(pending?.kind);$('find-camps').disabled=!open;$('compare').disabled=!open||network?.rehearsal===true;$('remaining').disabled=!!pending;
  $('end').disabled=!open||p?.kind!=='campground'||(network?.rehearsal?p.overnightCandidate!==true:p.overnight!==true);$('next').disabled=!active||!d?.ended||trip.finished;$('finish').disabled=!open||!d?.legs.length;
  $('undo').disabled=!active||!past.length;$('redo').disabled=!active||!future.length;$('clear').disabled=!active||!d;
+ $('rest-day').disabled=!(open&&d.legs.length===0&&p?.kind==='campground'&&(network.rehearsal?p.overnightCandidate===true:p.overnight===true));
+ const origin=trip.days[0]?.waypoints[0];$('return-start').disabled=!(open&&origin&&p&&(p.id!==origin.id||p.point[0]!==origin.point[0]||p.point[1]!==origin.point[1]));
+ for(const [shortcut,target] of [['map-end','end'],['map-next','next'],['map-undo','undo'],['map-loop','return-start']])$(shortcut).disabled=$(target).disabled;
+
  $('check-transport').disabled=!active||!d||network?.rehearsal===true;$('restore').disabled=!active||!readSaved()||network?.rehearsal===true;$('import-trip').disabled=!active||network?.rehearsal===true;
  for(const id of ['export-trip','export-gpx','export-geojson','export-field'])$(id).disabled=!active||!d||network?.rehearsal===true;
  for(const k of ['paddle','walk','carries','handling'])$(k).disabled=!!pending||!!editing||comparing;
@@ -184,7 +192,7 @@ function render(){
  $('route-focus').textContent=selected<0?'Full expedition':selected===trip.days.length-1&&!trip.finished?'Active day · '+(selected+1):'Viewing day '+(selected+1);
  $('route-overview').hidden=trip.days.length<2;
  $('route-overview').textContent=dayFocus===-1||trip.finished&&dayFocus===null?'Focus latest day':'Show all days';
- let total=0,hours=0;const rows=tripSummary(trip);$('days').replaceChildren(...rows.map(row=>{total+=row.paddle+row.portage;hours+=row.hours;const a=document.createElement('article');a.className='day';a.dataset.focused=String(row.day-1===selected);const h=document.createElement('strong');h.textContent='Day '+row.day+' · '+(row.ended?'Complete':'Planning');h.style.borderLeft='4px solid '+colors[(row.day-1)%colors.length];h.style.paddingLeft='8px';const endpoints=document.createElement('p');endpoints.className='fine';endpoints.textContent=(row.start.name??network?.waters.get(row.start.waterId)?.name??'Water waypoint')+' → '+(row.end.name??network?.waters.get(row.end.waterId)?.name??'Water waypoint');const p=document.createElement('p');p.textContent=row.paddle.toFixed(2)+' mi paddle · '+row.portage.toFixed(2)+' mi portage · '+row.walking.toFixed(2)+' mi walked · '+duration(row.hours);a.append(h,endpoints,p);
+ let total=0,hours=0;const rows=tripSummary(trip);$('days').replaceChildren(...rows.map(row=>{total+=row.paddle+row.portage;hours+=row.hours;const a=document.createElement('article');a.className='day';a.dataset.focused=String(row.day-1===selected);const h=document.createElement('strong');h.textContent='Day '+row.day+' · '+(row.restDay?'Rest day':row.ended?'Complete':'Planning');h.style.borderLeft='4px solid '+colors[(row.day-1)%colors.length];h.style.paddingLeft='8px';const endpoints=document.createElement('p');endpoints.className='fine';endpoints.textContent=(row.start.name??network?.waters.get(row.start.waterId)?.name??'Water waypoint')+' → '+(row.end.name??network?.waters.get(row.end.waterId)?.name??'Water waypoint');const p=document.createElement('p');p.textContent=row.paddle.toFixed(2)+' mi paddle · '+row.portage.toFixed(2)+' mi portage · '+row.walking.toFixed(2)+' mi walked · '+duration(row.hours);a.append(h,endpoints,p);
  const day=trip.days[row.day-1],extensions=dayExtensions(day,{rehearsal:trip.rehearsal===true});
  const focus=document.createElement('button');focus.type='button';focus.className='day-focus';focus.textContent='View day on map';focus.setAttribute('aria-pressed',String(row.day-1===selected));focus.onclick=()=>{dayFocus=row.day-1;const pts=day.legs.flatMap(l=>l.geometry).concat(day.waypoints.map(w=>w.point));if(pts.length)map.fitBounds(L.latLngBounds(pts),{padding:[30,30],maxZoom:15,animate:false});render();if(matchMedia('(max-width:800px)').matches)focusPlannerTarget($('map'));};a.append(focus);
  for(let i=1;!trip.rehearsal&&i<day.waypoints.length-1;i++){
@@ -254,8 +262,14 @@ try{
  } else {
  if(rehearsalMode){const warning=document.createElement('p');warning.className='notice';warning.id='rehearsal-warning';warning.textContent='Geographic rehearsal only. Landings and campground approaches are unresolved; route gaps are not drawn. No public route or export.';document.querySelector('.trip-core').prepend(warning);$('availability').textContent='Load the candidate rehearsal artifact (not an accepted network).';$('save-state').textContent='Rehearsal is temporary and cannot be saved or exported.';}
  const response=await fetch('../data/official-portages-2026.json');if(!response.ok)throw Error('Official portage table unavailable');official=await response.json();
- $('network').onchange=async()=>{try{const f=$('network').files[0];if(!f||f.size>15000000)throw Error('Network file missing or too large');const candidate=JSON.parse(await f.text()),compiled=compilePaddleNetwork(candidate,official,{rehearsal:rehearsalMode});if(trip.days.length&&!window.confirm('Replace current draft with a new geographic network?'))return;bundle=candidate;network=compiled;editing=null;clearCamps();trip=newTrip(prefs(),{rehearsal:compiled.rehearsal});dayFocus=null;past=[];future=[];preserveDraft=true;drawNetwork();$('availability').textContent='Development network loaded · '+network.revision;startWorker();}catch(e){say('Network not accepted: '+e.message);}};
- map.on('click',e=>{if(!loaded||pending)return;const point=[e.latlng.lat,e.latlng.lng],matches=[...network.waters.values()].filter(w=>w.compiled.inside(w.projection.forward([point[1],point[0]])));if(matches.length!==1){say('Click a single mapped waterbody or choose a place marker.');return;}go(clickWaypoint(network,{id:'waypoint-'+(++seq),waterId:matches[0].id,point}));});
+ function loadNetwork(candidate){const compiled=compilePaddleNetwork(candidate,official,{rehearsal:rehearsalMode});if(trip.days.length&&!window.confirm('Replace current draft with a new geographic network?'))return;bundle=candidate;network=compiled;editing=null;clearCamps();trip=newTrip(prefs(),{rehearsal:compiled.rehearsal});dayFocus=null;past=[];future=[];preserveDraft=true;drawNetwork();$('availability').textContent='Development network loaded · '+network.revision;startWorker();}
+ $('network').onchange=async()=>{try{const f=$('network').files[0];if(!f||f.size>15000000)throw Error('Network file missing or too large');loadNetwork(JSON.parse(await f.text()));}catch(e){say('Network not accepted: '+e.message);}};
+ map.on('click',e=>{if(!loaded||pending||!routeMode)return;const point=[e.latlng.lat,e.latlng.lng],matches=[...network.waters.values()].filter(w=>w.compiled.inside(w.projection.forward([point[1],point[0]])));if(matches.length!==1){say('Click a single mapped waterbody or choose a place marker.');return;}go(clickWaypoint(network,{id:'waypoint-'+(++seq),waterId:matches[0].id,point}));});
+ $('route-mode').onclick=()=>{routeMode=true;render();say('Route mode: tap a water point or place.');};
+ $('explore-mode').onclick=()=>{if(pending||editing||comparing){say('Complete or cancel the current calculation or edit first.');return;}routeMode=false;render();say('Explore mode: your trip will not change.');};
+ for(const [shortcut,target] of [['map-end','end'],['map-next','next'],['map-undo','undo'],['map-loop','return-start']])$(shortcut).onclick=()=>$(target).click();
+ $('rest-day').onclick=()=>{try{apply(restDay(trip));say('Rest day recorded at this campground. Check stay limits before travelling.');}catch(e){say(e.message);}};
+ $('return-start').onclick=()=>{try{const q=returnStart(trip);routeMode=true;go(q.to);}catch(e){say(e.message);}};
  $('route-overview').onclick=()=>{if(dayFocus===-1||trip.finished&&dayFocus===null){dayFocus=trip.days.length-1;const d=trip.days.at(-1),pts=d.legs.flatMap(l=>l.geometry).concat(d.waypoints.map(w=>w.point));if(pts.length)map.fitBounds(L.latLngBounds(pts),{padding:[30,30],maxZoom:15,animate:false});}else{dayFocus=-1;$('fit-route').click();}render();};
  $('go-place').onclick=()=>{const p=network?.places.get($('place-choice').value);if(p)go(p);};
  $('fit-route').onclick=()=>{const points=trip.days.flatMap(d=>d.legs.flatMap(l=>l.geometry).concat(d.waypoints.map(w=>w.point)));if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[30,30],maxZoom:15});else if(base.getLayers().length)map.fitBounds(base.getBounds(),{padding:[20,20]});};
@@ -302,5 +316,8 @@ try{
  $('clear').onclick=()=>{if(window.confirm('Clear this draft?'))apply(newTrip(prefs(),{rehearsal:network?.rehearsal===true}));};
  for(const k of ['paddle','walk','carries','handling'])$(k).onchange=()=>{try{apply(updatePace(trip,prefs()));}catch(e){say(e.message);}};
  render();
+ if(rehearsalMode&&params.get('demo')==='1'){
+  try{const res=await fetch('./interactive-rehearsal-network.json',{cache:'no-store'});if(!res.ok)throw Error('Rehearsal asset unavailable');const bytes=await res.arrayBuffer();if(bytes.byteLength!==274731)throw Error('Unexpected rehearsal size');const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');if(hash!=='7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a')throw Error('Rehearsal integrity mismatch');loadNetwork(JSON.parse(new TextDecoder().decode(bytes)));}catch(e){say('Demo could not load: '+e.message+'. Use the local rehearsal file.');}
+ }
  }
 }catch(e){say(e.message);}
