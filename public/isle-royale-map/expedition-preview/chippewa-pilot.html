@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Chippewa Harbor planning pilot | Isle Royale preview</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
 <link rel="stylesheet" href="./workspace-design.css">
 <link rel="stylesheet" href="./chippewa-pilot.css">
 </head>
@@ -30,12 +30,13 @@
 <aside class="sidebar" aria-label="Trip plan">
 <section class="trip-core">
 <h2 id="trip-days" tabindex="-1">Trip Days</h2>
-<p id="trip-empty">The two-day plan will appear after the approved planning data loads.</p>
+<p id="trip-empty">The two-day plan is unavailable. Use the official park and ferry links below for planning.</p>
 <div id="approved-days" hidden>
 <article class="day"><h3>Day 1 · Arrive and plan an overnight</h3><p id="camp-name"></p><p id="camp-notice"></p></article>
 <article class="day"><h3>Day 2 · Optional harbor paddle</h3><p id="paddle-notice"></p>
 <button id="toggle-outing" class="primary" type="button" aria-pressed="false">Include optional paddle</button>
-<p id="outing-state" role="status">Not included in your plan.</p></article>
+<p id="outing-state" role="status">Not included in your plan.</p>
+<details class="tool" open><summary>Route limits and source</summary><p id="paddle-limits"></p><a id="paddle-source">USGS mapped water source</a></details></article>
 </div>
 </section>
 <section class="trip-tools" aria-label="Official checks"><h2>Before you go</h2><p>Confirm park access, overnight rules, and pickup directly. This preview does not confirm a landing, campsite, or ferry.</p>
@@ -47,7 +48,7 @@
 </main>
 <!-- A trusted release may install exact independently approved pins here; never use URL or local storage pins. -->
 <script type="application/json" id="chippewa-release-pin">null</script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
 <script type="module" src="./chippewa-pilot.mjs"></script>
 </body>
 </html>

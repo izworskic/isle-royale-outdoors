@@ -74,3 +74,40 @@ test('committed preview has no release pin or public entry point',()=>{
  assert.match(html,/<script type="application\/json" id="chippewa-release-pin">null<\/script>/);
  assert.doesNotMatch(fs.readFileSync('public/isle-royale-map/index.html','utf8'),/chippewa-pilot\.html/);
 });
+
+test('Chippewa itinerary degrades independently of its map, still requiring approved data',async()=>{
+ const {mountChippewaPilot}=await import('../public/isle-royale-map/expedition-preview/chippewa-pilot.mjs');
+ const run=async(pin,approved)=>{
+  const nodes=new Map(), element=()=>({hidden:false,disabled:false,dataset:{},attributes:{},handlers:{},
+   setAttribute(name,value){this.attributes[name]=value},removeAttribute(name){delete this.attributes[name]},
+   addEventListener(name,handler){this.handlers[name]=handler}});
+  const doc={getElementById(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)},querySelectorAll(){return [element()]}};
+  const get=id=>doc.getElementById(id);
+  get('chippewa-release-pin').textContent=JSON.stringify(pin);
+  let loadCount=0;
+  const passed=await mountChippewaPilot({doc,L:null,load:async()=>{
+   loadCount++;
+   return approved?{status:'accepted-planning',scope:'Test only',campground:{name:'Chippewa Harbor Campground'},
+    days:[{notice:'Confirm overnight access'},{notice:'Confirm pickup'}],sections:[{waterMiles:2.87,limitations:'The gap is omitted',source:'https://www.usgs.gov/'}]}:{status:'unavailable'};
+  }});
+  return {passed,loadCount,get};
+ };
+ const valid=await run({test:true},true);
+ assert.equal(valid.passed,true);
+ assert.equal(valid.loadCount,1);
+ assert.equal(valid.get('approved-days').hidden,false);
+ assert.equal(valid.get('basemap-state').dataset.state,'unavailable');
+ assert.equal(valid.get('paddle-limits').textContent,'The gap is omitted');
+ assert.equal(valid.get('paddle-source').href,'https://www.usgs.gov/');
+ valid.get('toggle-outing').handlers.click();
+ assert.equal(valid.get('toggle-outing').attributes['aria-pressed'],'true');
+ assert.equal(valid.get('fit-trip').hidden,true);
+ assert.match(valid.get('outing-state').textContent,/again to remove it/);
+ for(const [pin,expectedHits] of [[null,0],[{test:true},1]]){
+  const rejected=await run(pin,false);
+  assert.equal(rejected.passed,false);
+  assert.equal(rejected.loadCount,expectedHits);
+  assert.equal(rejected.get('approved-days').hidden,true);
+  assert.equal(rejected.get('trip-empty').hidden,false);
+ }
+});
