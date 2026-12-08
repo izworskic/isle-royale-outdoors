@@ -138,6 +138,29 @@ function drawNetwork(){
  if(focus.length)map.fitBounds(L.latLngBounds(focus),{padding:[28,28],maxZoom:14,animate:false});
  else if(base.getLayers().length)map.fitBounds(base.getBounds(),{padding:[20,20],animate:false});
 }
+function focusPlannerTarget(target){
+ target.focus({preventScroll:true});
+ target.scrollIntoView({block:'start',behavior:'instant'});
+}
+function updateMobilePlanner(phase,{hasPlaces=false}={}){
+ const button=$('mobile-planner-action');
+ button.hidden=phase==='evidence';
+ $('trip-days-title').hidden=phase!=='days';
+ if(phase==='evidence')return;
+ const startLabel=hasPlaces?'Choose starting place':'Choose starting water on map';
+ button.textContent=phase==='days'?'Trip Days':phase==='start'?startLabel:'Load preview network';
+ button.onclick=()=>{
+  if(phase==='days')focusPlannerTarget($('trip-days-title'));
+  else if(phase==='start'&&hasPlaces){
+   $('places-panel').open=true;
+   focusPlannerTarget($('place-choice'));
+  }else if(phase==='start')focusPlannerTarget($('map'));
+  else{
+   $('network-panel').open=true;
+   focusPlannerTarget($('network'));
+  }
+ };
+}
 function render(){
  const ready=loaded&&!pending,active=ready&&!editing&&!comparing,d=current(),p=last(),open=active&&d&&!d.ended&&!trip.finished;
  $('day-indicator').textContent=d?'Day '+trip.days.length+' · '+(trip.finished?'Trip complete':d.ended?'Day complete':'Planning'):'Your expedition';
@@ -147,6 +170,8 @@ function render(){
  $('fit-route').disabled=!loaded;
  $('place-choice').disabled=!ready||!network?.places.size||!!editing||!!trip.finished||!!d?.ended;
  $('go-place').disabled=$('place-choice').disabled;
+ updateMobilePlanner(d?'days':loaded?'start':'load',{hasPlaces:!$('place-choice').disabled});
+ $('mobile-planner-action').disabled=!d&&Boolean(pending);
  const available=p&&network?[...network.ports.values()].filter(x=>[x.entry.waterId,x.exit.waterId].includes(p.waterId)):[];
  const prior=$('portage').value;$('portage').replaceChildren(...available.map(x=>{const o=document.createElement('option');o.value=x.officialPortageId;o.textContent='P'+x.number+' · '+(x.entry.waterId===p.waterId?network.waters.get(x.exit.waterId).name:network.waters.get(x.entry.waterId).name)+' · '+x.miles.toFixed(1)+' mi';return o;}));if(available.some(x=>x.officialPortageId===prior))$('portage').value=prior;
  $('portage').disabled=!open||!available.length;$('cross').disabled=$('portage').disabled;$('cancel').disabled=!editing&&!comparing&&!['route','camps','edit','compare'].includes(pending?.kind);$('find-camps').disabled=!open;$('compare').disabled=!open||network?.rehearsal===true;$('remaining').disabled=!!pending;
@@ -161,7 +186,7 @@ function render(){
  $('route-overview').textContent=dayFocus===-1||trip.finished&&dayFocus===null?'Focus latest day':'Show all days';
  let total=0,hours=0;const rows=tripSummary(trip);$('days').replaceChildren(...rows.map(row=>{total+=row.paddle+row.portage;hours+=row.hours;const a=document.createElement('article');a.className='day';a.dataset.focused=String(row.day-1===selected);const h=document.createElement('strong');h.textContent='Day '+row.day+' · '+(row.ended?'Complete':'Planning');h.style.borderLeft='4px solid '+colors[(row.day-1)%colors.length];h.style.paddingLeft='8px';const endpoints=document.createElement('p');endpoints.className='fine';endpoints.textContent=(row.start.name??network?.waters.get(row.start.waterId)?.name??'Water waypoint')+' → '+(row.end.name??network?.waters.get(row.end.waterId)?.name??'Water waypoint');const p=document.createElement('p');p.textContent=row.paddle.toFixed(2)+' mi paddle · '+row.portage.toFixed(2)+' mi portage · '+row.walking.toFixed(2)+' mi walked · '+duration(row.hours);a.append(h,endpoints,p);
  const day=trip.days[row.day-1],extensions=dayExtensions(day,{rehearsal:trip.rehearsal===true});
- const focus=document.createElement('button');focus.type='button';focus.className='day-focus';focus.textContent='View day on map';focus.setAttribute('aria-pressed',String(row.day-1===selected));focus.onclick=()=>{dayFocus=row.day-1;const pts=day.legs.flatMap(l=>l.geometry).concat(day.waypoints.map(w=>w.point));if(pts.length)map.fitBounds(L.latLngBounds(pts),{padding:[30,30],maxZoom:15,animate:false});render();};a.append(focus);
+ const focus=document.createElement('button');focus.type='button';focus.className='day-focus';focus.textContent='View day on map';focus.setAttribute('aria-pressed',String(row.day-1===selected));focus.onclick=()=>{dayFocus=row.day-1;const pts=day.legs.flatMap(l=>l.geometry).concat(day.waypoints.map(w=>w.point));if(pts.length)map.fitBounds(L.latLngBounds(pts),{padding:[30,30],maxZoom:15,animate:false});render();if(matchMedia('(max-width:800px)').matches)focusPlannerTarget($('map'));};a.append(focus);
  for(let i=1;!trip.rehearsal&&i<day.waypoints.length-1;i++){
   if([extensions[i-1],extensions[i]].some(legs=>legs.some(l=>l.mode==='portage')))continue;
   const button=document.createElement('button');button.textContent='Move waypoint '+(i+1);button.disabled=!ready||!!editing||comparing;
@@ -181,6 +206,7 @@ try{
  // Research-only overlay is served by the evidence harness, never a routable bundle.
  const evidenceMode=new URLSearchParams(location.search).get('evidence');
  if(['pilot','five-day'].includes(evidenceMode)){
+  updateMobilePlanner('evidence');
   const res=await fetch('./pilot-review-map.geojson');
   if(!res.ok)throw Error('Pilot evidence artifact is not available in this preview');
   const doc=await res.json();

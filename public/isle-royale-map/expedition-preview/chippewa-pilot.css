@@ -1,0 +1,16 @@
+body.chippewa-pilot[data-concept=atlas] .work{grid-template-areas:"intro intro" "map side"}
+.pilot-intro{grid-area:intro;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.pilot-intro h2{font-size:22px}
+.pilot-intro p{margin:4px 0;font-size:13px}
+.pilot-intro [role=status]{color:var(--muted)}
+.pilot-link{display:inline-grid;place-items:center;min-height:44px;min-width:90px;padding:6px 10px;border:1px solid var(--pine);border-radius:7px;font-size:13px;font-weight:700}
+.chippewa-pilot .day h3{margin:0 0 4px;font:700 15px/1.35 system-ui,sans-serif}
+.chippewa-pilot #trip-days:focus{outline:3px solid #217da1;outline-offset:3px}
+.chippewa-pilot #toggle-outing{min-height:44px}
+.pilot-legend{padding:4px 12px;font-size:12px;color:var(--muted)}
+.chippewa-pilot [hidden]{display:none!important}
+@media(max-width:800px){
+ body.chippewa-pilot[data-concept=atlas] .work{grid-template-areas:"intro" "map" "side"}
+ .pilot-intro{align-items:start;flex-direction:column;gap:4px;padding:8px 10px}
+ .pilot-intro h2{font-size:19px}
+}

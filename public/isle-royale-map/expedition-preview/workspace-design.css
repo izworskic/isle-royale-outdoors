@@ -38,3 +38,10 @@ body[data-concept=gateway] #map{height:clamp(350px,60dvh,680px)}
 .legend i.legend-port{width:25px;border:1.5px solid #96672f;background:#fff5d9;color:#714c19;border-radius:4px;font-size:10px;font-weight:750;box-shadow:none}
 .legend .legend-note{flex-basis:100%;font-size:10px;line-height:1.35;color:var(--muted)}
 @media(max-width:800px){.legend{gap:5px 9px}.legend i.legend-place,.legend i.legend-port{height:18px}.legend i.legend-place{width:18px}.legend .legend-note{font-size:10px}}
+.mobile-planner{display:none}.trip-days-title{margin:14px 0 6px;font-size:15px;scroll-margin-block-start:12px}.trip-days-title:focus{outline:3px solid #217da1;outline-offset:3px}
+@media(max-width:800px){
+ body[data-concept=atlas] .work{grid-template-areas:"quick" "map" "side"}
+ body[data-concept=atlas] .mobile-planner{grid-area:quick;display:grid;gap:6px;min-width:0;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ .mobile-planner p{margin:0;font-size:12px;color:var(--ink)}
+ .mobile-planner button{min-height:44px;width:100%}
+}
