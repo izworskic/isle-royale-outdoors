@@ -31,6 +31,21 @@ export function interiorReceiptError(receipt,pin){
  if(receipt.acceptedIds.some(id=>EXCLUDED_FEATURE_IDS.has(id)||receipt.excludedIds.includes(id)))return 'Geographic receipt accepts a feature that it also excludes or that is excluded from this release';
  return null;
 }
+export function interiorApprovalRecordsError(bundle,receipt,pin){
+ if(!bundle||!Array.isArray(bundle.water)||!Array.isArray(bundle.portages)||!Array.isArray(bundle.places))return 'Interior release feature inventory is incomplete';
+ const approved=new Set(Array.isArray(receipt?.acceptedIds)?receipt.acceptedIds:[]);
+ const records=[
+  ...bundle.water.map(record=>({id:record?.id,record})),
+  ...bundle.portages.flatMap(record=>[
+   {id:record?.officialPortageId,record},
+   {id:record?.entry?.id,record:record?.entry},
+   {id:record?.exit?.id,record:record?.exit}
+  ]),
+  ...bundle.places.map(record=>({id:record?.id,record}))
+ ];
+ if(records.some(({id,record})=>!nonempty(id)||!approved.has(id)||record?.review!=='accepted-planning'||record?.reviewReceipt!==pin?.receiptSha256))return 'Release contains a feature or official portage connector not explicitly approved by the pinned receipt';
+ return null;
+}
 export function interiorReleaseScopeError(bundle){
  if(!bundle||!Array.isArray(bundle.water)||!Array.isArray(bundle.portages)||!Array.isArray(bundle.places))return 'Interior release feature inventory is incomplete';
  const waterExcluded=bundle.water.some(w=>w?.id==='chippewa-harbor'||/chippewa harbor/i.test(w?.name??''));
