@@ -55,6 +55,10 @@ try{
   }
   const firstWater=page.locator('.leaflet-overlay-pane svg path').first();await firstWater.scrollIntoViewIfNeeded();const bounds=await firstWater.boundingBox();assert.ok(bounds);await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+  // Cross-water map clicks do not auto-route; the paddler explicitly selects both portage ends.
+  await page.locator('[data-place-id="camp"]').click();
+  assert.match(await page.locator('#status').innerText(),/To cross to another lake/);
+  assert.doesNotMatch(await page.locator('#days').innerText(),/0.20 mi portage/);
   // Explicit user-directed portage: choose the entry marker, then the opposite exit marker.
   await page.locator('#fit-route').click();
   const entryMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="entry"]');
