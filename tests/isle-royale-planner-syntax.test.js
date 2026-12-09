@@ -14,3 +14,13 @@ test('browser acceptance drives the second endpoint after using the Cross contro
  assert.match(source,/opposite end of this same carry/);
  assert.match(source,/Connect selected portage ends/);
 });
+
+
+test('planning-tier browser checks wait for the planning-ready status',async()=>{
+ const [live,preview,render]=await Promise.all([
+  readFile(path.resolve('scripts/test-isle-royale-live-cartography.mjs'),'utf8'),
+  readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8'),
+  readFile(path.resolve('scripts/render-isle-royale-pilot-evidence.mjs'),'utf8')
+ ]);
+ for(const source of [live,preview,render])assert.match(source,/Tap water or a place to extend the route/);
+});
