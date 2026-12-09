@@ -32,7 +32,6 @@ export function assessPlanningReceipt(receipt,{reportBytes,networkBytes,expected
  need(anchors.length===ids.length&&unique(anchors.map(a=>a.id))&&ids.every(id=>anchors.some(a=>a.id===id)),'incomplete or duplicate pilot anchors');
  const rows=Array.isArray(receipt?.decisions)?receipt.decisions:[];
  need(rows.length===ids.length&&unique(rows.map(a=>a.id))&&ids.every(id=>rows.some(a=>a.id===id)),'complete unique anchor decisions required');
- need(rows.length===ids.length&&unique(rows.map(a=>a.id))&&ids.every(id=>rows.some(a=>a.id===id),'complete unique anchor decisions required');
  const acceptedIds=Array.isArray(receipt?.acceptedIds)?receipt.acceptedIds:[];
  need(Array.isArray(receipt?.acceptedIds)&&unique(acceptedIds)&&acceptedIds.every(id=>ids.includes(id)),'acceptedIds must be a unique subset of the anchor ledger');
  const expectedAcceptedIds=rows.filter(d=>d.decision==='accept-planning-estimate').map(d=>d.id);
