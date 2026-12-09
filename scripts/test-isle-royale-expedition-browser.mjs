@@ -55,6 +55,16 @@ try{
   }
   const firstWater=page.locator('.leaflet-overlay-pane svg path').first();await firstWater.scrollIntoViewIfNeeded();const bounds=await firstWater.boundingBox();assert.ok(bounds);await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+  // Explicit user-directed portage: choose the entry marker, then the opposite exit marker.
+  const entryMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="entry"]');
+  const exitMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="exit"]');
+  await entryMarker.waitFor({state:'visible'});await entryMarker.click({force:true});
+  await page.getByRole('button',{name:'Select this portage end'}).click();
+  assert.match(await page.locator('#route-hint').innerText(),/opposite endpoint marker/);
+  await exitMarker.waitFor({state:'visible'});await exitMarker.click({force:true});
+  await page.getByRole('button',{name:'Connect selected portage ends'}).click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+  assert.match(await page.locator('#days').innerText(),/0.20 mi portage/);
   await page.locator('#edit-mode').click();
   const routeLine=page.locator('path.route-editable').first();await routeLine.scrollIntoViewIfNeeded();
   const mid=await routeLine.evaluate(el=>{const p=el.getPointAtLength(el.getTotalLength()/2),q=new DOMPoint(p.x,p.y).matrixTransform(el.getScreenCTM());return {x:q.x,y:q.y};});
@@ -131,6 +141,7 @@ try{
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-start.png'});
   await page.locator('[data-place-id="start"]').click();await page.locator('[data-place-id="camp"]').click();
   await page.waitForFunction(()=>!document.querySelector('#end').disabled);
+  if(concept==='atlas'&&width===390){await page.locator('[data-place-id="pickup"]').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));await page.locator('#end').click();assert.match(await page.locator('#days').innerText(),/Day endpoint only/);assert.ok(await page.locator('#rest-day').isDisabled());}
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-trip.png'});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   if(concept==='atlas'&&width<=800){
