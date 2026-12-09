@@ -164,6 +164,10 @@ export function expeditionRoute(network,from,to,{prefs={},waterOptions={},maxSea
  const a=network.point(from),z=network.point(to),pace=settings(prefs);
  if(!['effort','distance','carry'].includes(objective)||!Number.isInteger(maxSearches)||maxSearches<1||maxSearches>128||!Array.isArray(avoidPortages)||avoidPortages.length>16)throw Error('Invalid expedition search limits');
  if(a.waterId===z.waterId&&same(a.point,z.point))return {status:'same-point',legs:[]};
+ if(a.waterBodyId===z.waterBodyId){
+  const direct=a.waterId===z.waterId?paddleBetween(network,a,z,waterOptions):paddleAcrossRegions(network,a,z,waterOptions);
+  if(direct.status==='ok')return {status:'ok',revision:network.revision,legs:direct.legs,metrics:metrics(direct.legs,pace),searches:1,coverage:direct.coverage??'evaluated-search'};
+ }
  const blocked=new Set(avoidPortages),states=new Map([['origin',{point:a,cost:0,legs:[]}]]),done=new Set();
  let searches=0,incomplete=false;
  const keyOf=p=>JSON.stringify([p.waterId,p.id,p.point]);
@@ -173,7 +177,7 @@ export function expeditionRoute(network,from,to,{prefs={},waterOptions={},maxSea
   const cost=base.cost+costOf(legs);
   if(cost<(states.get(key)?.cost??Infinity))states.set(key,{point,cost,legs:[...base.legs,...legs]});
  };
- while(done.size<=network.ports.size*2+2){
+ while(done.size<=network.ports.size*2+network.seams.size*2+2){
   let key=null,best=Infinity;
   for(const [k,v] of states)if(!done.has(k)&&v.cost<best){key=k;best=v.cost;}
   if(key===null)break;
