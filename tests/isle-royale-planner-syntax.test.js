@@ -48,7 +48,7 @@ test('browser test checks the single-carry official distance before testing a re
 
 test('browser acceptance explicitly routes to a designated campground before creating a rest day',async()=>{
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
- assert.ok(source.includes("await page.locator('#route-mode').click();\n  await page.locator('[data-place-id=\"camp\"]').click();"));
+ assert.ok(source.includes("await page.locator('#route-mode').click();\n  await page.locator('[data-place-id=\"camp-a\"]').click();"));
  assert.ok(source.includes("assert.ok(!(await page.locator('#rest-day').isDisabled()));"));
 });
 
