@@ -12,6 +12,11 @@ const ring=x=>[[x,48],[x+.01,48],[x+.01,48.01],[x,48.01],[x,48]];
 const bundle={schemaVersion:1,revision:'synthetic-browser-fixture',purpose:'accepted-planning-not-navigation',...review,water:[{id:'a',name:p.from,rings:[ring(-88.8)],source:'synthetic',...review},{id:'b',name:p.to,rings:[ring(-88.79)],source:'synthetic',...review}],portages:[{officialPortageId:p.id,...review,evidenceId:'synthetic-portage-fixture:10',entry:{id:'in',waterId:'a',point:[48.005,-88.792],...review},exit:{id:'out',waterId:'b',point:[48.005,-88.788],...review},geometry:[[48.005,-88.792],[48.005,-88.788]]}],places:[{id:'start',name:'Fixture drop-off',kind:'dock',waterId:'a',point:[48.004,-88.798],...review},{id:'camp',name:'Fixture camp',kind:'campground',overnight:true,waterId:'b',point:[48.006,-88.785],...review},{id:'pickup',name:'Fixture pickup',kind:'pickup',waterId:'b',point:[48.008,-88.782],...review}]};
 const server=createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(url.pathname));if(!file.startsWith(root+path.sep))throw Error('Invalid path');const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json','.css':'text/css'};const bytes=await readFile(file);res.writeHead(200,{'Content-Type':types[path.extname(file)]??'application/octet-stream'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+async function routeReferenceData(page){
+ await page.route('**/atlas-reference.json',route=>route.fulfill({status:200,contentType:'application/json',body:atlasReference}));
+ await page.route('**/official-portages-2026.json',route=>route.fulfill({status:200,contentType:'application/json',body:officialPortages}));
+}
+
 const url='http://127.0.0.1:'+server.address().port+'/isle-royale-map/expedition-preview/planner.html';
 const browser=await chromium.launch({headless:true});
 const results=[];
