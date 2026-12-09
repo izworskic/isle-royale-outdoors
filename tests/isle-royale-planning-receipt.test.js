@@ -8,12 +8,28 @@ function fixture(){
  const networkBytes=Buffer.from(JSON.stringify({purpose:'geographic-rehearsal-not-release',review:'candidate-only',revision:'synthetic-only'}));
  const expectedHead='a'.repeat(40);
  const context={reportBytes,networkBytes,expectedHead,implementer:'synthetic author',authenticatedReviewer:'synthetic reviewer',authenticatedSession:'synthetic separate session'};
- const receipt={schemaVersion:1,scope:'planning-estimates-not-navigation',implementationHead:expectedHead,reportSha256:hash(reportBytes),networkSha256:hash(networkBytes),networkRevision:'synthetic-only',reviewer:{name:context.authenticatedReviewer,session:context.authenticatedSession,role:'synthetic fixture',independence:'INDEPENDENT'},evidence:['synthetic fixture only'],decisions:anchors.map(a=>({id:a.id,water:a.water,reference:a.reference,approach:a.point,gapMeters:a.gapMeters,decision:'accept-planning-estimate',gapBasis:'source-representation-offset',materialContradiction:false,gapTreatment:'omit-from-trace-and-distance',navigationGrade:false,accessAuthority:'synthetic',reason:'synthetic',limitations:'synthetic',evidence:['synthetic']}))};
+ const requiredExcluded=new Set(['p5-a','p5-b','chippewa-area']);
+ const decisions=anchors.map(a=>({id:a.id,water:a.water,reference:a.reference,approach:a.point,gapMeters:a.gapMeters,decision:requiredExcluded.has(a.id)?'exclude':'accept-planning-estimate',gapBasis:'source-representation-offset',materialContradiction:false,gapTreatment:'omit-from-trace-and-distance',navigationGrade:false,accessAuthority:'synthetic',reason:'synthetic',limitations:'synthetic',evidence:['synthetic']}));
+ const acceptedIds=decisions.filter(d=>d.decision==='accept-planning-estimate').map(d=>d.id);
+ const receipt={schemaVersion:1,scope:'planning-estimates-not-navigation',implementationHead:expectedHead,reportSha256:hash(reportBytes),networkSha256:hash(networkBytes),networkRevision:'synthetic-only',reviewer:{name:context.authenticatedReviewer,session:context.authenticatedSession,role:'synthetic fixture',independence:'INDEPENDENT'},evidence:['synthetic fixture only'],acceptedIds,decisions};
  return {context,receipt};
 }
 test('complete synthetic receipt passes structural preflight only',async()=>{
  const {assessPlanningReceipt}=await mod,{context,receipt}=fixture();
- const r=assessPlanningReceipt(receipt,context);assert.equal(r.status,'STRUCTURALLY_COMPLETE');assert.equal(r.acceptedRows,22);assert.match(r.limitation,/Never publishes/);
+ const r=assessPlanningReceipt(receipt,context);assert.equal(r.status,'STRUCTURALLY_COMPLETE');assert.equal(r.acceptedRows,19);assert.deepEqual(r.excludedIds.sort(),['chippewa-area','p5-a','p5-b']);assert.match(r.limitation,/Never publishes/);
+});
+test('required Chippewa and portage 5 exclusions remain outside the accepted runtime subset',async()=>{
+ const {assessPlanningReceipt}=await mod,{context,receipt}=fixture();
+ const r=assessPlanningReceipt(receipt,context);
+ assert.equal(r.status,'STRUCTURALLY_COMPLETE');
+ assert.equal(r.acceptedRows,19);
+ assert.deepEqual(r.excludedIds.sort(),['chippewa-area','p5-a','p5-b']);
+ for(const id of ['p5-a','p5-b','chippewa-area']){
+  const {context:c,receipt:q}=fixture();
+  q.decisions.find(d=>d.id===id).decision='accept-planning-estimate';
+  q.acceptedIds.push(id);
+  assert.equal(assessPlanningReceipt(q,c).status,'HOLD');
+ }
 });
 test('pending, excluded, duplicate, changed and unsupported anchors hold release',async()=>{
  const {assessPlanningReceipt}=await mod;
