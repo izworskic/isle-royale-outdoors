@@ -84,7 +84,10 @@ const coastalViewports=[{width:360,height:844},mobile,{width:768,height:844},des
 try{
  for(const viewport of coastalViewports){
   await scenario('coastal-mixed-itinerary',viewport,async page=>{
-   await page.goto(url+'?rehearsal=1');await loadCoastalFixture(page);
+   await page.goto(url+'?rehearsal=1');
+   await page.waitForFunction(()=>{const el=document.querySelector('#basemap-state');return el&&(el.hidden||el.dataset.state!=='loading');},null,{timeout:20000});
+   assert.notEqual(await page.locator('#basemap-state').getAttribute('data-state'),'loading');
+   await loadCoastalFixture(page);
    assert.equal(coastalBundle.water.filter(w=>w.waterBodyId==='lake-superior').length,4);
    assert.equal(coastalBundle.seams.length,4);
    assert.ok(await page.locator('#map .leaflet-overlay-pane svg path[stroke-dasharray]').count()>=4);
@@ -102,9 +105,9 @@ try{
    assert.ok(await page.locator('#map .planning-portage-leader').count()>=2);
    const entry=page.locator('[data-portage-id="'+p6.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p6.id+'"][data-side="exit"]');
    await entry.waitFor({state:'visible'});await entry.click();
-   assert.match(await page.locator('.leaflet-popup-content').innerText(),/Chippewa Harbor → Lake Richie/);
-   assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage 6 · 1\.2 mi/);
-   assert.match(await page.locator('.leaflet-popup-content').innerText(),/Evidence ID: synthetic-portage-fixture:6/);
+   assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Chippewa Harbor → Lake Richie/);
+   assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Portage 6 · 1\.2 mi/);
+   assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Evidence ID: synthetic-portage-fixture:6/);
    await page.getByRole('button',{name:'Select this portage end'}).click();
    await exit.waitFor({state:'visible'});await exit.click();
    await page.getByRole('button',{name:'Connect selected portage ends'}).click();
@@ -113,8 +116,8 @@ try{
    await page.locator('#fit-island').click();
    const p7exit=page.locator('[data-portage-id="'+p7.id+'"][data-side="exit"]'),p7entry=page.locator('[data-portage-id="'+p7.id+'"][data-side="entry"]');
    await p7exit.waitFor({state:'visible'});await p7exit.click();
-   assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage 7 · 2\.0 mi/);
-   assert.match(await page.locator('.leaflet-popup-content').innerText(),/Evidence ID: synthetic-portage-fixture:7/);
+   assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Portage 7 · 2\.0 mi/);
+   assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Evidence ID: synthetic-portage-fixture:7/);
    await page.getByRole('button',{name:'Select this portage end'}).click();
    await p7entry.waitFor({state:'visible'});await p7entry.click();
    await page.getByRole('button',{name:'Connect selected portage ends'}).click();
@@ -172,7 +175,7 @@ try{
   const entryMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="entry"]');
   const exitMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="exit"]');
   await entryMarker.waitFor({state:'visible'});await entryMarker.click();
-  const portagePopup=await page.locator('.leaflet-popup-content').innerText();
+  const portagePopup=await page.locator('.leaflet-popup-content:visible').last().innerText();
   assert.match(portagePopup,/synthetic-portage-fixture:10/);
   assert.match(portagePopup,/entry \d+\.\d m \+ exit \d+\.\d m/);
   await page.getByRole('button',{name:'Select this portage end'}).click();
