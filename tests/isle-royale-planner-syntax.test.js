@@ -63,3 +63,10 @@ test('camp search selects the intended campground when multiple candidates exist
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
  assert.ok(source.includes("#camp-results article').filter({hasText:'Fixture camp'}"));
 });
+
+
+test('browser fixtures distinguish normal start-ready and planning rehearsal-ready states',async()=>{
+ const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
+ assert.ok(source.includes("s.includes('set your start')"));
+ assert.ok(source.includes("s.includes('Tap water or a place to extend the route')"));
+});
