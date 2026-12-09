@@ -93,7 +93,7 @@ try{
    await page.locator('#fit-island').click();
    if(pilot){
     await page.locator('#network').setInputFiles({name:'candidate-rehearsal.json',mimeType:'application/json',buffer:candidate});
-    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Tap water or a place to extend the route'),{},{timeout:60000});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
     await inspect(page,'topo','pilot-topo',width,responses);
     await page.locator('[data-place-id="arrival"]').click();
     for(const [i,id] of ['west-chickenbone','richie-canoe','intermediate','wood','chippewa-area'].entries()){
