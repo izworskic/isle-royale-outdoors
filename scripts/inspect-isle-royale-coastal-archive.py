@@ -1,6 +1,9 @@
 """Inspect candidate NOAA shoreline and ENC archives; never promote geometry."""
 import argparse, io, json, pathlib, re, zipfile, xml.etree.ElementTree as ET
 import shapefile
+from pyproj import CRS,Transformer
+from shapely.geometry import Polygon,shape as geometry_shape
+from shapely.ops import transform,unary_union
 BBOX=(-89.4062884,47.7334319,-88.2428202,48.3130427)
 def audit_cusp(path):
     with zipfile.ZipFile(path) as z:
@@ -29,11 +32,37 @@ def audit_enc(catalog_path,archive_path):
         title=" | ".join(v for v in vals if "lake superior" in v.lower())[:400]
         for cell in ids: cells[cell]={"title":title,"inBulkZip":f"ENC_ROOT/{cell}/{cell}.000" in members}
     return {"catalogLakeSuperiorCells":list(cells.values()),"bulkCellMembers":sum(1 for v in cells.values() if v["inBulkZip"]),"status":"candidate-catalog-coverage-found" if cells else "hold-no-lake-superior-cells"}
+def audit_imagery(tileindex_path,water_path):
+    with zipfile.ZipFile(tileindex_path) as z:
+        members=z.namelist();shp=next((n for n in members if n.lower().endswith(".shp")),None)
+        if not shp: raise ValueError("NOAA imagery tile index has no shapefile")
+        base=shp[:-4];lookup={n.lower():n for n in members}
+        for ext in (".shx",".dbf",".prj"):
+            if (base+ext).lower() not in lookup: raise ValueError("NOAA imagery tile index missing "+ext)
+        r=shapefile.Reader(shp=io.BytesIO(z.read(shp)),shx=io.BytesIO(z.read(lookup[(base+".shx").lower()])),dbf=io.BytesIO(z.read(lookup[(base+".dbf").lower()])),encodingErrors="replace")
+        prj=z.read(lookup[(base+".prj").lower()]).decode("utf-8","replace")
+        crs=CRS.from_wkt(prj);epsg=crs.to_epsg()
+        if epsg!=6345: raise ValueError("Unexpected NOAA imagery tile index CRS: "+str(epsg))
+        water=json.loads(pathlib.Path(water_path).read_text())
+        fs=[f for f in water.get("features",[]) if f.get("attributes",{}).get("gnisidlabel")=="Lake Superior"]
+        if len(fs)!=1: raise ValueError("Expected one Lake Superior polygon for imagery coverage intersection")
+        land=[]
+        for ring in fs[0]["geometry"]["rings"][1:]:
+            p=Polygon(ring);b=p.bounds
+            if p.is_valid and p.area>1e-7 and b[2]>=BBOX[0] and b[0]<=BBOX[2] and b[3]>=BBOX[1] and b[1]<=BBOX[3]:land.append(p)
+        if not land: raise ValueError("No island/shoreline land rings in Lake Superior water polygon")
+        land_utm=transform(Transformer.from_crs(4326,epsg,always_xy=True).transform,unary_union(land)).buffer(500)
+        fields=[x[0] for x in r.fields[1:]];selected=[]
+        for sr in r.iterShapeRecords():
+            g=geometry_shape(sr.shape.__geo_interface__)
+            if g.intersects(land_utm):
+                selected.append({"attributes":sr.record.as_dict(),"bounds":list(sr.shape.bbox)})
+        return {"status":"candidate-imagery-coverage-found" if selected else "hold-no-imagery-tiles","tileIndexFeatures":len(r),"crs":"EPSG:"+str(epsg),"fieldNames":fields,"islandLandComponents":len(land),"tilesIntersectingIslandPlus500m":len(selected),"selectedTiles":selected}
 def main():
     p=argparse.ArgumentParser();p.add_argument("--archive",required=True);p.add_argument("--out",required=True);a=p.parse_args()
     root=pathlib.Path(a.archive);out=pathlib.Path(a.out);out.mkdir(parents=True,exist_ok=True)
-    report={"status":"candidate-inspection-only","cusp":audit_cusp(root/"noaa-cusp-great-lakes.zip"),"enc":audit_enc(root/"noaa-enc-mi-catalog.xml",root/"noaa-enc-mi.zip")}
+    report={"status":"candidate-inspection-only","cusp":audit_cusp(root/"noaa-cusp-great-lakes.zip"),"enc":audit_enc(root/"noaa-enc-mi-catalog.xml",root/"noaa-enc-mi.zip"),"imagery":audit_imagery(root/"noaa-imagery-tile-index.zip",root/"usgs-3dhp-water-features.json")}
     (out/"coastal-geometry-source-audit.json").write_text(json.dumps(report,indent=2)+"\n")
-    print(json.dumps({"status":report["status"],"cusp":{"totalFeatures":report["cusp"]["totalFeatures"],"isleRoyaleSurveyFeatures":report["cusp"]["isleRoyaleSurveyFeatures"],"surveySources":report["cusp"]["surveySources"]},"enc":{"catalogLakeSuperiorCells":len(report["enc"]["catalogLakeSuperiorCells"]),"bulkCellMembers":report["enc"]["bulkCellMembers"]}},indent=2))
+    print(json.dumps({"status":report["status"],"cusp":{"totalFeatures":report["cusp"]["totalFeatures"],"isleRoyaleSurveyFeatures":report["cusp"]["isleRoyaleSurveyFeatures"],"surveySources":report["cusp"]["surveySources"]},"enc":{"catalogLakeSuperiorCells":len(report["enc"]["catalogLakeSuperiorCells"]),"bulkCellMembers":report["enc"]["bulkCellMembers"]},"imagery":{"tileIndexFeatures":report["imagery"]["tileIndexFeatures"],"crs":report["imagery"]["crs"],"tilesIntersectingIslandPlus500m":report["imagery"]["tilesIntersectingIslandPlus500m"],"fieldNames":report["imagery"]["fieldNames"]}},indent=2))
     if report["cusp"]["status"]!="candidate-vector-coverage-found" or report["enc"]["status"]!="candidate-catalog-coverage-found": raise SystemExit(1)
 if __name__=="__main__": main()
