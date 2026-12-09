@@ -17,7 +17,9 @@ test('release scope rejects portage 5 by official identity even when endpoints a
   officialPortageId:'lake-whittlesey-chippewa-harbor',
   entry:{id:'renamed-entry'},exit:{id:'renamed-exit'}
  }]};
- assert.match(interiorReleaseScopeError(bundle),/portage 5/);
+ assert.match(interiorReleaseScopeError(bundle),/portage 5\/6/);
+ const chippewaSix={water:[],places:[],portages:[{officialPortageId:'chippewa-harbor-lake-richie',entry:{id:'renamed-entry'},exit:{id:'renamed-exit'}}]};
+ assert.match(interiorReleaseScopeError(chippewaSix),/portage 5\/6/);
 });
 
 test('release scope rejects excluded portage 5 anchors and Chippewa water or pickup aliases',async()=>{
@@ -27,7 +29,7 @@ test('release scope rejects excluded portage 5 anchors and Chippewa water or pic
   {water:[],places:[],portages:[{officialPortageId:'some-other-portage',entry:{id:'other'},exit:{id:'p5-b'}}]},
   {water:[{id:'chippewa-coastal',name:'Chippewa Harbor'}],places:[],portages:[]},
   {water:[],places:[{id:'pickup-x',name:'Chippewa Harbor pickup'}],portages:[]}
- ]) assert.match(interiorReleaseScopeError(bundle),/Chippewa Harbor or portage 5/);
+ ]) assert.match(interiorReleaseScopeError(bundle),/Chippewa Harbor or its portage 5\/6 connections/);
 });
 
 test('release scope rejects disconnected waterbodies and unsupported portages',async()=>{
