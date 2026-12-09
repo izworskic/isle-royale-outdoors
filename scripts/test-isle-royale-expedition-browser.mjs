@@ -147,7 +147,8 @@ try{
   await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
   await page.goto(url+'?concept='+concept);
   await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'));
+  await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return s.includes('set your start')||s.includes('Network not accepted:')||s.includes('Routing network did not load:');});
+  const loadedStatus=await page.locator('#status').innerText();assert.match(loadedStatus,/set your start/i,'Concept fixture failed to load: '+loadedStatus);
   assert.equal(await page.locator('body').getAttribute('data-concept'),concept);
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-start.png'});
   await page.locator('[data-place-id="start"]').click();
