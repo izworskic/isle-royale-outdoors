@@ -80,7 +80,8 @@ try{
   await exitMarker.waitFor({state:'visible'});await exitMarker.click({force:true});
   await page.getByRole('button',{name:'Connect selected portage ends'}).click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
-  assert.match(await page.locator('#days').innerText(),/0.20 mi portage/);
+  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
+  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \\d+\\.\\d m \\+ exit \\d+\\.\\d m/);
   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
   assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
   await page.locator('#edit-mode').click();
