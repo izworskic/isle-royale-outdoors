@@ -57,3 +57,9 @@ test('final rest-day scenario uses a designated campground on the current waterb
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
  assert.ok(source.includes("[data-place-id=\"camp-a\"]"));
 });
+
+
+test('camp search selects the intended campground when multiple candidates exist',async()=>{
+ const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
+ assert.ok(source.includes("#camp-results article').filter({hasText:'Fixture camp'}"));
+});
