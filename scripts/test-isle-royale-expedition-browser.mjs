@@ -75,7 +75,7 @@ async function clickNorthShoreOnly(page){
   const path=document.querySelector('#map .leaflet-overlay-pane svg path.candidate-water-region-north-shore');
   if(!path)throw Error('North-shore candidate mask is not rendered');
   const b=path.getBBox(),m=path.getScreenCTM();
-  const q=new DOMPoint(b.x+b.width*.25,b.y+b.height*.75).matrixTransform(m);
+  const q=new DOMPoint(b.x+b.width*.1,b.y+b.height*.9).matrixTransform(m);
   const blockers=[...document.querySelectorAll('#map [data-place-id],#map [data-portage-id]')];
   if(blockers.some(el=>{const r=el.getBoundingClientRect();return q.x>=r.left-8&&q.x<=r.right+8&&q.y>=r.top-8&&q.y<=r.bottom+8;}))throw Error('North-shore test point overlaps a marker');
   return {x:q.x,y:q.y};
