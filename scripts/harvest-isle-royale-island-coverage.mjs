@@ -1,6 +1,7 @@
 import {writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {NHD,queryURL,getJSON} from '../public/assets/isle-royale-water-source.mjs';
+import {NHD,queryURL} from '../public/assets/isle-royale-water-source.mjs';
+import {getSourceJSON as getJSON} from './isle-royale-source-fetch.mjs';
 const dir=process.argv[2]??'routing-evidence';await mkdir(dir,{recursive:true});
 const trails='https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails_Geographic/FeatureServer/0';
 const regions=[{id:'west',bbox:[-89.28,47.81,-88.83,48.06]},{id:'central',bbox:[-88.86,47.92,-88.60,48.14]},{id:'east',bbox:[-88.64,48.06,-88.42,48.21]}];
@@ -12,9 +13,7 @@ function query(kind,bbox){
 }
 function tiles([x,y,X,Y]){const a=(x+X)/2,b=(y+Y)/2;return [[x,y,a,b],[a,y,X,b],[x,b,a,Y],[a,b,X,Y]];}
 async function acquire(kind,bbox,allowEmpty=false){
- const url=query(kind,bbox);let raw,last;
- for(let i=0;i<2;i++)try{raw=await getJSON(url,{timeout:20000});break;}catch(e){last=e;}
- if(!raw)throw last;
+ const url=query(kind,bbox),raw=await getJSON(url,{timeout:30000,attempts:2});
  if(raw.type!=='FeatureCollection'||!Array.isArray(raw.features)||(!allowEmpty&&!raw.features.length)||raw.features.length>=2000)throw Error('Empty or incomplete response');
  return {raw,receipt:{url,bounds:bbox,features:raw.features.length,sha256:sha(JSON.stringify(raw))}};
 }
@@ -29,8 +28,7 @@ async function acquireByIds(kind,bbox){
   const batch=ids.slice(i,i+20),u=new URL(query(kind,bbox));
   for(const k of ['geometry','geometryType','inSR','spatialRel'])u.searchParams.delete(k);
   u.searchParams.set('objectIds',batch.join(','));
-  let raw,last;for(let j=0;j<2;j++)try{raw=await getJSON(u.toString(),{timeout:25000});break;}catch(e){last=e;}
-  if(!raw)throw last;
+  const raw=await getJSON(u.toString(),{timeout:35000,attempts:2});
   if(raw.type!=='FeatureCollection'||!Array.isArray(raw.features))throw Error('Invalid batch response');
   const actual=raw.features.map(f=>Number(f.properties?.OBJECTID??f.id)).sort((a,b)=>a-b);
   if(JSON.stringify(actual)!==JSON.stringify(batch))throw Error('Incomplete geometry batch');

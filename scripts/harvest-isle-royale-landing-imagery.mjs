@@ -1,5 +1,6 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {getSourceBytes} from './isle-royale-source-fetch.mjs';
 const dir=process.argv[2]??'routing-evidence',folder=dir+'/landing-imagery';await mkdir(folder,{recursive:true});
 const read=async p=>JSON.parse(await readFile(dir+'/'+p,'utf8'));
 const [candidates,audit,pois]=await Promise.all(['portage-candidates.json','pilot-geographic-audit.json','nps-national-pois.json'].map(read));
@@ -17,13 +18,7 @@ async function acquire(t){
  const [lon,lat]=t.point,dy=110/111195,dx=dy/Math.cos(lat*Math.PI/180),bbox=[lon-dx,lat-dy,lon+dx,lat+dy];
  const url=base+'?'+new URLSearchParams({bbox:bbox.join(','),bboxSR:'4326',imageSR:'4326',size:'768,768',format:'png',f:'image',adjustAspectRatio:'false',interpolation:'RSP_NearestNeighbor'});
  try{
-  let res;
-  for(let attempt=0;attempt<2;attempt++){
-   try{res=await fetch(url,{signal:AbortSignal.timeout(20000)});if(res.ok)break;if(attempt===1)throw Error('HTTP '+res.status);}
-   catch(e){if(attempt===1)throw e;}
-  }
-  if(!res.ok)throw Error('HTTP '+res.status);
-  const bytes=Buffer.from(await res.arrayBuffer());
+  const bytes=await getSourceBytes(url,{timeout:30000,attempts:2,maxBytes:4000000});
   if(bytes.length>4000000||bytes.length<1000||bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')throw Error('Invalid PNG response');
   const file=t.id+'.png';await writeFile(folder+'/'+file,bytes);
   return {...t,bbox,requestedExtentOnly:true,file,url,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length,status:'image-acquired-review-required'};
