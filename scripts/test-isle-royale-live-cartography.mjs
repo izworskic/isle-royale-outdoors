@@ -63,14 +63,15 @@ async function inspect(page,style,label,width,responses){
 }
 try{
  for(const width of [360,390,768,1440]){
-  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[],responses=[];
-  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[],responses=[],requestFailures=[],consoleErrors=[],localResponses=[];
+  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());page.on('requestfailed',r=>requestFailures.push({url:r.url(),errorText:r.failure()?.errorText}));page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text());});page.on('response',r=>{if(r.url().startsWith('http://127.0.0.1:'))localResponses.push({url:r.url(),status:r.status(),type:r.headers()['content-type']});});
   page.on('response',r=>{if(r.url().startsWith('https://basemap.nationalmap.gov/'))responses.push({url:r.url(),status:r.status(),image:(r.headers()['content-type']??'').startsWith('image/')});});
   // Only the Leaflet library is supplied locally for deterministic JS version.
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
   try{
    await page.goto(url+(pilot?'?rehearsal=1':''));
-   await page.waitForFunction(()=>document.querySelector('#landmark-state').dataset.state==='ready');
+   await page.waitForFunction(()=>['ready','unavailable'].includes(document.querySelector('#landmark-state').dataset.state),{},{timeout:15000});
+   const landmarkStatus=await page.locator('#landmark-state').getAttribute('data-state');assert.equal(landmarkStatus,'ready','Island reference load failed: '+JSON.stringify({landmarkStatus,errors,consoleErrors,requestFailures,localResponses}));
    assert.equal(await page.locator('#atlas-portage-directory li').count(),16);
    assert.ok(await page.locator('.atlas-landmark').count()>=2);
    await inspect(page,'topo','whole-island-topo',width,responses);
@@ -118,7 +119,7 @@ try{
    assert.deepEqual(errors,[]);
   }catch(e){
    await page.screenshot({path:out+'/failed-'+width+'.png',fullPage:true}).catch(()=>{});
-   receipts.push({width,status:'failed',error:e.message,basemapState:await page.locator('#basemap-state').getAttribute('data-state').catch(()=>null),coverage:await page.locator('#basemap-state').getAttribute('data-coverage').catch(()=>null),responses});throw e;
+   receipts.push({width,status:'failed',error:e.message,landmarkState:await page.locator('#landmark-state').getAttribute('data-state').catch(()=>null),basemapState:await page.locator('#basemap-state').getAttribute('data-state').catch(()=>null),coverage:await page.locator('#basemap-state').getAttribute('data-coverage').catch(()=>null),responses,errors,consoleErrors,requestFailures,localResponses});throw e;
   }finally{await page.close();}
  }
 }finally{
