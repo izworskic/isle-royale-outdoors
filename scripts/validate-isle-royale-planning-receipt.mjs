@@ -5,16 +5,23 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const nonempty=x=>typeof x==='string'&&x.trim().length>0;
 const norm=x=>String(x??'').trim().toLowerCase();
-const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===2&&b.length===2&&a.every((v,i)=>Number.isFinite(v)&&v===b[i]);
-const ids=['p11-a','p11-b','p10-a','p10-b','p9-a','p9-b','p8-a','p8-b','p2-a','p2-b','p3-a','p3-b','p4-a','p4-b','p5-a','p5-b','west-chickenbone','richie-canoe','intermediate','wood','chippewa-area','arrival'];
-const requiredExcludedIds=new Set(['p5-a','p5-b','chippewa-area']);
 const unique=x=>new Set(x).size===x.length;
 const evidence=x=>Array.isArray(x)&&x.length>0&&x.every(nonempty);
-const allowedBasis=new Set(['source-representation-offset','mapped-access-area-confirmed']);
+const sourceSha256='7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a';
+const anchorIds=['p11-a','p11-b','p10-a','p10-b','p9-a','p9-b','p8-a','p8-b','p2-a','p2-b','p3-a','p3-b','p4-a','p4-b','p5-a','p5-b','west-chickenbone','richie-canoe','intermediate','wood','chippewa-area','arrival'];
+const requiredExcludedIds=new Set(['p5-a','p5-b','chippewa-area','chippewa-harbor','lake-whittlesey-chippewa-harbor']);
+const allowedFeatureIds=new Set([
+ 'chickenbone-lake','intermediate-lake','lake-lesage','lake-livermore','lake-richie','lake-whittlesey','mccargoe-cove','siskiwit-lake',
+ 'siskiwit-lake-intermediate-lake','intermediate-lake-lake-richie','wood-lake-lake-whittlesey',
+ 'lake-richie-lake-lesage','lake-lesage-lake-livermore','lake-livermore-chickenbone-lake','chickenbone-lake-mccargoe-cove',
+ 'p11-a','p11-b','p10-a','p10-b','p9-a','p9-b','p8-a','p8-b','p2-a','p2-b','p3-a','p3-b','p4-a','p4-b',
+ 'arrival','west-chickenbone','richie-canoe','intermediate','wood'
+]);
 /**
- * Verify receipt structure and source identity only. Authentication of reviewer,
- * independent session, evidence, and owner authority is external. This never
- * promotes a candidate to accepted runtime data or permits publication.
+ * Validate one independent corridor-level review receipt against the exact
+ * source snapshot and implementation head. The 22 source anchors remain a
+ * diagnostic inventory; they do not require 22 individually signed decisions.
+ * This is structural preflight only and never publishes or promotes data.
  */
 export function assessPlanningReceipt(receipt,{reportBytes,networkBytes,expectedHead,implementer,authenticatedReviewer,authenticatedSession}={}){
  const errors=[],need=(v,m)=>{if(!v)errors.push(m)};
@@ -23,36 +30,23 @@ export function assessPlanningReceipt(receipt,{reportBytes,networkBytes,expected
  need(report.status==='candidate-five-day-rehearsal'&&report.acceptedLandings===0,'expected candidate report');
  need(network.purpose==='geographic-rehearsal-not-release'&&network.review==='candidate-only','expected isolated candidate network');
  need(sha(expectedHead)&&receipt?.implementationHead===expectedHead,'exact implementation head required');
- need(receipt?.schemaVersion===1&&receipt?.scope==='planning-estimates-not-navigation','planning receipt scope mismatch');
- need(receipt?.reportSha256===hash(reportBytes)&&receipt?.networkSha256===hash(networkBytes)&&receipt?.networkRevision===network.revision,'source identity mismatch');
+ need(receipt?.schemaVersion===2&&receipt?.scope==='planning-estimates-not-navigation','planning receipt scope mismatch');
+ need(receipt?.decision==='accept-planning-estimate'&&receipt.navigationGrade===false,'receipt must accept planning estimates only, never navigation-grade geography');
+ need(receipt?.reportSha256===hash(reportBytes)&&receipt?.networkSha256===hash(networkBytes)&&receipt?.networkRevision===network.revision&&receipt?.sourceSha256===hash(networkBytes)&&receipt?.sourceSha256===sourceSha256,'source identity mismatch');
+ const anchors=Array.isArray(report.anchors)?report.anchors:[];
+ need(anchors.length===anchorIds.length&&unique(anchors.map(a=>a.id))&&anchorIds.every(id=>anchors.some(a=>a.id===id)),'source anchor inventory is incomplete or duplicated');
  const reviewer=receipt?.reviewer;
  need(nonempty(implementer)&&nonempty(authenticatedReviewer)&&nonempty(authenticatedSession)&&nonempty(reviewer?.name)&&norm(reviewer?.name)===norm(authenticatedReviewer)&&norm(reviewer?.name)!==norm(implementer)&&reviewer?.session===authenticatedSession&&reviewer?.independence==='INDEPENDENT'&&nonempty(reviewer?.role),'externally authenticated independent reviewer/session required');
- need(evidence(receipt?.evidence),'missing geographic source evidence');
- const anchors=Array.isArray(report.anchors)?report.anchors:[];
- need(anchors.length===ids.length&&unique(anchors.map(a=>a.id))&&ids.every(id=>anchors.some(a=>a.id===id)),'incomplete or duplicate pilot anchors');
- const rows=Array.isArray(receipt?.decisions)?receipt.decisions:[];
- need(rows.length===ids.length&&unique(rows.map(a=>a.id))&&ids.every(id=>rows.some(a=>a.id===id)),'complete unique anchor decisions required');
+ let validReviewUrl=false;
+ try{const u=new URL(receipt?.reviewUrl);validReviewUrl=u.protocol==='https:'&&!u.username&&!u.password;}catch{}
+ need(validReviewUrl,'independent review permalink must be HTTPS');
+ need(evidence(receipt?.evidence)&&nonempty(receipt?.summary)&&nonempty(receipt?.limitations),'missing corridor evidence, summary or limitations');
  const acceptedIds=Array.isArray(receipt?.acceptedIds)?receipt.acceptedIds:[];
- need(Array.isArray(receipt?.acceptedIds)&&unique(acceptedIds)&&acceptedIds.every(id=>ids.includes(id)),'acceptedIds must be a unique subset of the anchor ledger');
- const expectedAcceptedIds=rows.filter(d=>d.decision==='accept-planning-estimate').map(d=>d.id);
- need(acceptedIds.length===expectedAcceptedIds.length&&expectedAcceptedIds.every(id=>acceptedIds.includes(id)),'acceptedIds must exactly match accepted anchor decisions');
- need([...requiredExcludedIds].every(id=>rows.some(d=>d.id===id&&d.decision==='exclude')),'Chippewa Harbor and portage 5 anchors must be explicitly excluded from this release');
- let accepted=0;
- for(const a of anchors){
-  const d=rows.find(x=>x.id===a.id);
-  if(!d){errors.push(a.id+': missing decision');continue;}
-  const before=errors.length;
-  need(d.water===a.water&&same(d.reference,a.reference)&&same(d.approach,a.point)&&d.gapMeters===a.gapMeters,a.id+': changed anchor coordinates or gap');
-  need(Number.isFinite(a.gapMeters)&&a.gapMeters>=0&&a.gapMeters<=60,a.id+': invalid candidate gap');
-  need(d.decision==='accept-planning-estimate'||d.decision==='exclude',a.id+': unresolved or unsupported decision');
-  need(d.gapTreatment==='omit-from-trace-and-distance'&&d.navigationGrade===false,a.id+': unsupported gap or navigation claim');
-  need(nonempty(d.accessAuthority)&&nonempty(d.reason)&&nonempty(d.limitations)&&evidence(d.evidence),a.id+': missing substantive access reasoning or evidence');
-  if(d.decision==='accept-planning-estimate'){
-   need(allowedBasis.has(d.gapBasis)&&d.materialContradiction===false,a.id+': accepted anchor has unresolved material conflict');
-   if(errors.length===before)accepted++;
-  }else if(acceptedIds.includes(a.id))need(false,a.id+': excluded anchor appears in acceptedIds');
- }
- return {status:errors.length?'HOLD':'STRUCTURALLY_COMPLETE',acceptedRows:accepted,excludedIds:rows.filter(d=>d.decision==='exclude').map(d=>d.id),totalRows:ids.length,errors,limitation:'Structural preflight only. Authenticate the reviewer, inspect underlying sources, and complete independent creative/engineering and production gates separately. Never publishes or promotes geographic data.'};
+ const excludedIds=Array.isArray(receipt?.excludedIds)?receipt.excludedIds:[];
+ need(Array.isArray(receipt?.acceptedIds)&&acceptedIds.length>0&&unique(acceptedIds)&&acceptedIds.every(id=>allowedFeatureIds.has(id)),'accepted feature IDs must be unique members of the approved interior allowlist');
+ need(Array.isArray(receipt?.excludedIds)&&unique(excludedIds)&&[...requiredExcludedIds].every(id=>excludedIds.includes(id)),'explicit exclusions must include Chippewa Harbor and portage 5');
+ need(acceptedIds.every(id=>!excludedIds.includes(id)),'a feature cannot be both accepted and excluded');
+ return {status:errors.length?'HOLD':'STRUCTURALLY_COMPLETE',acceptedFeatureCount:acceptedIds.length,excludedFeatureIds:excludedIds,sourceAnchorInventory:anchors.length,errors,limitation:'One corridor-level independent review record; source anchors are retained for audit, not individually authenticated. Structural preflight only: verify cited evidence, connected route and owner experience acceptance separately. Never publishes or promotes geographic data.'};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const [receiptPath,reportPath,networkPath,expectedHead,implementer,authenticatedReviewer,authenticatedSession]=process.argv.slice(2);
