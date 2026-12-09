@@ -116,10 +116,12 @@ try{
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
   assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
+  await page.locator('#route-mode').click();
   await page.locator('[data-place-id="camp"]').click();
-  await page.waitForFunction(()=>!document.querySelector('#end').disabled);
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   await page.locator('#map-end').click();await page.locator('#map-next').click();
   assert.match(await page.locator('#days').innerText(),/Day 2/);
+  assert.ok(!(await page.locator('#rest-day').isDisabled()));
   await page.locator('#rest-day').click();
   assert.match(await page.locator('#days').innerText(),/Day 2 · Rest day/);
   await page.locator('#map-undo').click();
