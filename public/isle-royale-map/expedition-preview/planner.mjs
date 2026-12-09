@@ -78,10 +78,14 @@ function startWorker(){
  worker.onerror=()=>{pending=null;loaded=false;worker.terminate();say('Routing worker unavailable; route retained. Reload the network to retry.');render();};
  worker.postMessage({id,type:'load-network',bundle,official,rehearsal:network.rehearsal,planning:network.planning,...((network.rehearsal||network.planning)?{precomputed:bundle.precomputed}:{})});render();
 }
+function physicalWaterId(p){return p?.waterBodyId??p?.waterId??null;}
 function pointAt(latlng){
  const point=[latlng.lat,latlng.lng],matches=[...network.waters.values()].filter(w=>w.compiled.inside(w.projection.forward([point[1],point[0]])));
- if(matches.length!==1)throw Error('Choose a point inside a single supported waterbody.');
- return clickWaypoint(network,{id:'waypoint-'+crypto.randomUUID(),waterId:matches[0].id,point});
+ if(!matches.length)throw Error('Choose a point inside a supported waterbody.');
+ const bodies=new Set(matches.map(w=>w.waterBodyId??w.id));
+ if(bodies.size!==1)throw Error('This map point overlaps different physical waterbodies; choose a clearer point.');
+ const selected=matches.sort((a,b)=>String(a.regionId??a.id).localeCompare(String(b.regionId??b.id))||String(a.id).localeCompare(String(b.id)))[0];
+ return clickWaypoint(network,{id:'waypoint-'+crypto.randomUUID(),waterId:selected.id,point});
 }
 function sendVia(dayIndex,index,kind,point=null){
  if(!loaded||pending||comparing){render();return;}
@@ -113,7 +117,7 @@ function go(point){
  if(!routeMode&&!editing){say((point.name??'Water waypoint')+' · '+(network.rehearsal?'Candidate reference; not verified access.':'Planning reference. Switch to Route to add this stop.'));return;}
 
  try{
-  if(last()?.waterId&&point?.waterId&&last().waterId!==point.waterId&&!editing){if(comparing)clearComparison();render();say('To cross to another lake, select the portage entrance on your current lake, then click its opposite endpoint.');return;}
+  if(physicalWaterId(last())&&physicalWaterId(point)&&physicalWaterId(last())!==physicalWaterId(point)&&!editing){if(comparing)clearComparison();render();say('To cross to another lake, select the portage entrance on your current lake, then click its opposite endpoint.');return;}
   if(comparing){
    const q=requestExtension(trip,point),from=$('wind-from').value,speed=$('wind-speed').value;
    const wind=from===''&&speed===''?null:{fromDegrees:from===''?NaN:Number(from),speedMph:speed===''?NaN:Number(speed)};
@@ -158,13 +162,13 @@ function showCamps(r){
 function selectPortageEnd(port,point,other){
  if(!loaded||pending||!last()||trip.finished||current()?.ended||editing||comparing)return;
  if(!selectedPortage){
-  if(last().waterId!==point.waterId){say('Paddle to this side of the portage before selecting its entrance.');return;}
+  if(physicalWaterId(last())!==physicalWaterId(point)){say('Select a portage end on your current physical waterbody.');return;}
   selectedPortage={id:port.officialPortageId,number:port.number,selectedEndId:point.id,otherEndId:other.id,selectedWaterId:point.waterId,otherWaterId:other.waterId};
   say('Portage '+port.number+' entrance selected. Click the opposite end of this same carry to connect it.');if(!map.getBounds().pad(-.04).contains(other.point))map.fitBounds(L.latLngBounds([point.point,other.point]),{padding:[48,48],maxZoom:15,animate:false});render();return;
  }
  if(selectedPortage.id===port.officialPortageId&&selectedPortage.otherEndId===point.id&&selectedPortage.otherWaterId===point.waterId){
   const id=selectedPortage.id;selectedPortage=null;const requestId=String(++seq);pending={id:requestId,kind:'route'};
-  worker.postMessage({id:requestId,type:'cross-portage',revision:network.revision,from:last(),portageId:id,options:routeOptions()});
+  worker.postMessage({id:requestId,type:'cross-portage',revision:network.revision,from:last(),portageId:id,options:{...routeOptions(),entryId:selectedPortage.selectedEndId}});
   say('Connecting the selected portage entrance and exit…');render();return;
  }
  if(selectedPortage.id===port.officialPortageId&&selectedPortage.selectedEndId===point.id){
@@ -175,16 +179,22 @@ function selectPortageEnd(port,point,other){
 function drawNetwork(){
  planningSymbols?.dispose();base.clearLayers();landmarks?.setNetwork(network);
  $('place-choice').replaceChildren(...[...network.places.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name+' · '+p.kind;return o;}));
- for(const w of network.waters.values())L.polygon(w.rings.map(r=>r.map(p=>[p[1],p[0]])),{color:'#187083',weight:1,stroke:!w.artificialClip,fillColor:'#8bc5d3',fillOpacity:w.artificialClip?0:.10,interactive:false}).addTo(base);
+ for(const w of network.waters.values()){
+  const polygons=Array.isArray(w.polygons)?w.polygons:[{rings:w.rings??[]}],projected=w.coordinateSystem==='EPSG:32616'&&typeof w.projection?.inverse==='function',hasArtificial=Array.isArray(w.artificialEdges)&&w.artificialEdges.length>0;
+  for(const polygon of polygons){
+   const rings=(polygon.rings??[]).map(r=>r.map(p=>{const ll=projected?w.projection.inverse(p):p;return [ll[1],ll[0]];}));
+   if(rings.length)L.polygon(rings,{color:'#187083',weight:1,stroke:!hasArtificial&&!w.artificialClip,fillColor:'#8bc5d3',fillOpacity:w.artificialClip?0:.10,interactive:false}).addTo(base);
+  }
+ }
  for(const p of network.ports.values())L.polyline(p.geometry,{color:'#a36b2f',weight:3,dashArray:'6 5',interactive:false}).addTo(base);
  planningSymbols=drawPlanningPlaces(L,map,base,network,{onPlace:go,onPortage:(port,side,marker)=>{
-  const point=port[side],other=port[side==='entry'?'exit':'entry'],name=network.waters.get(point.waterId).name,destination=network.waters.get(other.waterId).name;
+  const point=port[side],other=port[side==='entry'?'exit':'entry'],name=point.areaId??network.waters.get(point.waterId).name,destination=other.areaId??network.waters.get(other.waterId).name;
    const box=document.createElement('div'),title=document.createElement('strong'),note=document.createElement('p');
    title.textContent='Portage '+port.number+' · '+port.miles.toFixed(1)+' mi';const gaps=Array.isArray(port.accessGapsMeters)&&port.accessGapsMeters.length===2&&port.accessGapsMeters.every(v=>Number.isFinite(v)&&v>=0)?'Omitted approach gaps (not drawn or counted): entry '+port.accessGapsMeters[0].toFixed(1)+' m + exit '+port.accessGapsMeters[1].toFixed(1)+' m.':'Approach gap data unavailable; do not treat this as a continuous route.';note.textContent=name+' → '+destination+' · Evidence ID: '+(port.evidenceId??'unavailable')+' · '+gaps+(network.rehearsal?' Candidate approach; access not accepted.':' Select this end, then its opposite end to connect the published carry.');box.append(title,note);
    const button=document.createElement('button');button.type='button';button.disabled=!loaded||!!pending||!!trip.finished||!!current()?.ended||!!editing||comparing;
    if(selectedPortage?.id===port.officialPortageId&&selectedPortage.otherEndId===point.id){button.textContent='Connect selected portage ends';button.onclick=()=>{map.closePopup();selectPortageEnd(port,point,other);};}
    else if(selectedPortage?.id===port.officialPortageId&&selectedPortage.selectedEndId===point.id){button.textContent='Cancel portage selection';button.onclick=()=>{map.closePopup();selectPortageEnd(port,point,other);};}
-   else if(last()?.waterId===point.waterId){button.textContent='Select this portage end';button.onclick=()=>{map.closePopup();selectPortageEnd(port,point,other);};}
+   else if(physicalWaterId(last())===physicalWaterId(point)){button.textContent='Select this portage end';button.onclick=()=>{map.closePopup();selectPortageEnd(port,point,other);};}
    else{button.textContent='Route to this approach';button.disabled=button.disabled||!!last();button.onclick=()=>{map.closePopup();go(point);};}
    box.append(button);
    L.popup({maxWidth:280,autoPan:true}).setLatLng(point.point).setContent(box).openOn(map);

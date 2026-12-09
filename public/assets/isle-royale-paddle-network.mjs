@@ -11,6 +11,7 @@ function reviewed(x){return x?.review==='accepted'&&label(x.evidenceId)&&label(x
 export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=false}={}){
  if(rehearsal&&planning)throw Error('Conflicting geography tiers');
  const logicalTransitions=rehearsal||planning;
+ if(bundle?.requirePortageAccessAreas!==undefined&&typeof bundle.requirePortageAccessAreas!=='boolean')throw Error('Invalid portage access-area contract');
  if(planning&&bundle?.purpose!=='accepted-planning-not-navigation')throw Error('Planning network must be separately accepted');
  const validEvidence=x=>rehearsal?x?.review==='candidate-only'&&label(x.evidenceId):planning?x?.review==='accepted-planning'&&label(x.evidenceId)&&label(x.reviewReceipt):reviewed(x);
  if(rehearsal&&bundle?.purpose!=='geographic-rehearsal-not-release')throw Error('Not an isolated geographic rehearsal');
@@ -35,9 +36,11 @@ export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=f
   const samePhysicalWater=a.waterBodyId===z.waterBodyId;
   if(a.waterId===z.waterId||!validEvidence(p.entry)||!validEvidence(p.exit)||a.id===z.id||samePhysicalWater!==(p.sameWaterBodyTransition===true))throw Error('Unaccepted landing transition');
   if(samePhysicalWater&&(!label(a.areaId)||!label(z.areaId)||a.areaId===z.areaId))throw Error('Same-waterbody portage requires distinct named access areas');
+  if(bundle.requirePortageAccessAreas===true&&(!label(a.areaId)||!label(z.areaId)))throw Error('Portage requires explicit named access-area identities');
   if(!logicalTransitions&&(!same(p.geometry[0],a.point)||!same(p.geometry.at(-1),z.point)))throw Error('Unaccepted landing transition');
   const names=w=>[w.name,...(logicalTransitions&&Array.isArray(w.candidateAliases)?w.candidateAliases:[])];
-  if(!(samePhysicalWater?a.areaId===fact.from:names(waters.get(a.waterId)).includes(fact.from))||!(samePhysicalWater?z.areaId===fact.to:names(waters.get(z.waterId)).includes(fact.to)))throw Error('Portage waterbody identity mismatch');
+  const endpointMatches=(p,w,expected)=>label(p.areaId)?p.areaId===expected:names(w).includes(expected);
+  if(!endpointMatches(a,waters.get(a.waterId),fact.from)||!endpointMatches(z,waters.get(z.waterId),fact.to))throw Error('Portage access-area identity mismatch');
   if(logicalTransitions){
    const gaps=[distanceMiles(lonlat(a.point),lonlat(p.geometry[0]))*1609.344,distanceMiles(lonlat(z.point),lonlat(p.geometry.at(-1)))*1609.344];
    if(gaps.some(g=>g>60))throw Error('Rehearsal access gap exceeds evidence limit');
@@ -144,10 +147,22 @@ export function crossWaterSeam(network,from,id,options={}){
 
 export function crossPortage(network,from,id,options={}){
  const p=network.ports.get(id);if(!p)return {status:'unreviewed-portage',legs:[]};
- const a=network.point(from),reverse=a.waterId===p.exit.waterId;
- const entry=reverse?p.exit:p.entry,exit=reverse?p.entry:p.exit;
- if(a.waterId!==entry.waterId)return {status:'wrong-waterbody',legs:[]};
- const legs=[];
+ const a=network.point(from);
+ let entry,exit;
+ if(options.entryId!==undefined){
+  if(options.entryId===p.entry.id){entry=p.entry;exit=p.exit;}
+  else if(options.entryId===p.exit.id){entry=p.exit;exit=p.entry;}
+  else return {status:'wrong-portage-entry',legs:[]};
+ }else{
+  const sameBody=[p.entry,p.exit].filter(x=>x.waterBodyId===a.waterBodyId);
+  const exact=[p.entry,p.exit].find(x=>x.waterId===a.waterId);
+  if(sameBody.length===1)entry=sameBody[0];
+  else if(exact)entry=exact;
+  else return {status:sameBody.length>1?'select-portage-entry':'wrong-waterbody',legs:[]};
+  exit=entry.id===p.entry.id?p.exit:p.entry;
+ }
+ if(a.waterBodyId!==entry.waterBodyId)return {status:'wrong-waterbody',legs:[]};
+ const reverse=entry.id===p.exit.id,legs=[];
  let startId=a.id;
  if(!same(a.point,entry.point)){
   const r=paddleBetween(network,a,entry,options);if(r.status!=='ok')return r;

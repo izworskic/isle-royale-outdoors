@@ -11,6 +11,21 @@ const officialPortages=await readFile(root+'/isle-royale-map/data/official-porta
 const p=official.portages.find(p=>p.number===10),review={review:'accepted-planning',evidenceId:'synthetic-only',reviewReceipt:'browser-fixture-not-geographic-review'};
 const ring=x=>[[x,48],[x+.01,48],[x+.01,48.01],[x,48.01],[x,48]];
 const bundle={schemaVersion:1,revision:'synthetic-browser-fixture',purpose:'accepted-planning-not-navigation',...review,water:[{id:'a',name:p.from,rings:[ring(-88.8)],source:'synthetic',...review},{id:'b',name:p.to,rings:[ring(-88.79)],source:'synthetic',...review}],portages:[{officialPortageId:p.id,...review,evidenceId:'synthetic-portage-fixture:10',entry:{id:'in',waterId:'a',point:[48.005,-88.792],...review},exit:{id:'out',waterId:'b',point:[48.005,-88.788],...review},geometry:[[48.005,-88.792],[48.005,-88.788]]}],places:[{id:'start',name:'Fixture drop-off',kind:'dock',waterId:'a',point:[48.004,-88.798],...review},{id:'camp',name:'Fixture camp',kind:'campground',overnight:true,waterId:'b',point:[48.006,-88.785],...review},{id:'camp-a',name:'Start Lake Campground',kind:'campground',overnight:true,waterId:'a',point:[48.006,-88.795],...review},{id:'pickup',name:'Fixture pickup',kind:'pickup',waterId:'b',point:[48.008,-88.782],...review}]};
+const coastalReview={review:'accepted-planning',evidenceId:'synthetic-coastal-ui-fixture',reviewReceipt:'synthetic-browser-fixture-not-geographic-review'};
+const utmRing=(west,south,east,north)=>[[west,south],[east,south],[east,north],[west,north],[west,south]];
+const p6=official.portages.find(p=>p.number===6);
+const coastalEntry={id:'chippewa-entry',waterId:'superior-east',areaId:'Chippewa Harbor',point:[48.04,-88.75],...coastalReview};
+const coastalExit={id:'richie-exit',waterId:'lake-richie',areaId:'Lake Richie',point:[48.03,-88.71],...coastalReview};
+const coastalBundle={schemaVersion:1,revision:'synthetic-coastal-ui-fixture',purpose:'accepted-planning-not-navigation',requirePortageAccessAreas:true,...coastalReview,
+ water:[
+  {id:'superior-west',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'western',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(364238.543,5317902.873,367222.211,5324571.307)]}],artificialEdges:[[0,0,0]],source:'synthetic-coastal-source',...coastalReview},
+  {id:'superior-east',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'north-shore',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(365730.376,5317867.839,370205.885,5324536.28)]}],artificialEdges:[[0,0,0]],source:'synthetic-coastal-source',...coastalReview},
+  {id:'lake-richie',name:'Lake Richie',waterBodyId:'lake-richie',regionId:'interior',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(371500,5317700,373400,5324400)]}],artificialEdges:[],source:'synthetic-interior-source',...coastalReview}
+ ],
+ portages:[{officialPortageId:p6.id,sameWaterBodyTransition:false,...coastalReview,evidenceId:'synthetic-portage-fixture:6',entry:coastalEntry,exit:coastalExit,geometry:[coastalEntry.point,coastalExit.point]}],
+ places:[{id:'start-west',name:'Synthetic west shore start',kind:'dock',waterId:'superior-west',point:[48.03,-88.81],...coastalReview},{id:'camp-richie',name:'Synthetic Lake Richie campground',kind:'campground',overnight:true,waterId:'lake-richie',point:[48.04,-88.705],...coastalReview}],
+ seams:[{id:'west-east-overlap',...coastalReview,evidenceId:'synthetic-superior-seam',from:{id:'west-seam',waterId:'superior-west',point:[48.03,-88.79],...coastalReview,evidenceId:'synthetic-superior-seam'},to:{id:'east-seam',waterId:'superior-east',point:[48.03,-88.79],...coastalReview,evidenceId:'synthetic-superior-seam'}}]
+};
 const server=createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(url.pathname));if(!file.startsWith(root+path.sep))throw Error('Invalid path');const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json','.css':'text/css'};const bytes=await readFile(file);res.writeHead(200,{'Content-Type':types[path.extname(file)]??'application/octet-stream'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 async function routeReferenceData(page){
@@ -32,6 +47,22 @@ async function loadFixture(page){
  await page.waitForFunction(()=>/set your start|Network not accepted:|Routing network did not load:|Official portage table unavailable/.test(document.querySelector('#status').textContent));
  assert.match(await page.locator('#status').innerText(),/set your start/);
 }
+async function loadCoastalFixture(page){
+ await page.locator('#network').setInputFiles({name:'coastal-fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(coastalBundle))});
+ await page.waitForFunction(()=>/set your start/.test(document.querySelector('#status').textContent));
+ assert.match(await page.locator('#status').innerText(),/set your start/);
+}
+async function clickOverlapCenter(page){
+ const p=await page.evaluate(()=>{
+  const paths=[...document.querySelectorAll('#map .leaflet-overlay-pane svg path')].slice(0,2);
+  if(paths.length!==2)throw Error('Expected two regional mask paths');
+  const bounds=paths.map(el=>{const b=el.getBBox(),m=el.getScreenCTM(),pts=[[b.x,b.y],[b.x+b.width,b.y],[b.x+b.width,b.y+b.height],[b.x,b.y+b.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(m));return {left:Math.min(...pts.map(p=>p.x)),right:Math.max(...pts.map(p=>p.x)),top:Math.min(...pts.map(p=>p.y)),bottom:Math.max(...pts.map(p=>p.y))};});
+  const left=Math.max(bounds[0].left,bounds[1].left),right=Math.min(bounds[0].right,bounds[1].right),top=Math.max(bounds[0].top,bounds[1].top),bottom=Math.min(bounds[0].bottom,bounds[1].bottom);
+  if(right<=left||bottom<=top)throw Error('Regional mask paths do not overlap on screen');
+  return {x:(left+right)/2,y:(top+bottom)/2};
+ });
+ await page.mouse.click(p.x,p.y);
+}
 async function scenario(name,viewport,run){
  const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  try{await configure(page);await run(page);assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);results.push({name,viewport,status:'pass'});}
@@ -42,6 +73,24 @@ async function start(page){await page.goto(url);await loadFixture(page);await ch
 const desktop={width:1440,height:900},mobile={width:390,height:844};
 try{
  for(const viewport of [desktop,mobile]){
+  await scenario('coastal-mixed-itinerary',viewport,async page=>{
+   await page.goto(url);await loadCoastalFixture(page);await choosePlace(page,'start-west');
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
+   await clickOverlapCenter(page);
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+   await page.locator('#fit-route').click();
+   const entry=page.locator('[data-portage-id="'+p6.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p6.id+'"][data-side="exit"]');
+   await entry.waitFor({state:'visible'});await entry.click();
+   assert.match(await page.locator('.leaflet-popup-content').innerText(),/Chippewa Harbor → Lake Richie/);
+   await page.getByRole('button',{name:'Select this portage end'}).click();
+   await exit.waitFor({state:'visible'});await exit.click();
+   await page.getByRole('button',{name:'Connect selected portage ends'}).click();
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+   await choosePlace(page,'camp-richie');await waitExtended(page);
+   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:6/);
+   assert.match(await page.locator('#days').innerText(),/1\.20 mi portage/);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  });
   await scenario('map-and-portage',viewport,async page=>{
    await page.goto(url);
   const small=viewport.width<=800,shortcut=page.locator('#mobile-planner-action');

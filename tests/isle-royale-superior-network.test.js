@@ -26,3 +26,30 @@ test('same-waterbody named bays do not become a direct paddle route across an in
  assert.notEqual(direct.status,'ok');
  assert.equal(n.expeditionRoute(g,p.entry,p.exit,{waterOptions:{shoreWeight:0}}).status,'ok');
 });
+
+const utmRing=(west,south,east,north)=>[[west,south],[east,south],[east,north],[west,north],[west,south]];
+const coastalFixture=()=>{
+ const p=official.portages.find(x=>x.number===6);
+ const superior=(id,regionId,ring)=>({id,name:'Lake Superior',waterBodyId:'lake-superior',regionId,coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[ring]}],artificialEdges:[[0,0,0]],source:'synthetic-coastal-source',...review});
+ const richie={id:'lake-richie',name:'Lake Richie',waterBodyId:'lake-richie',regionId:'interior',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(371500,5317700,373400,5324400)]}],artificialEdges:[],source:'synthetic-interior-source',...review};
+ const entry=point('chippewa-entry','superior-east','Chippewa Harbor',48.04,-88.75),exit=point('richie-exit','lake-richie','Lake Richie',48.03,-88.71);
+ const seamReview={...review,evidenceId:'synthetic-superior-seam'};
+ return {schemaVersion:1,revision:'coastal-mixed-fixture',requirePortageAccessAreas:true,...review,water:[superior('superior-west','western',utmRing(364238.543,5317902.873,367222.211,5324571.307)),superior('superior-east','north-shore',utmRing(365730.376,5317867.839,370205.885,5324536.28)),richie],portages:[{officialPortageId:p.id,sameWaterBodyTransition:false,entry,exit,geometry:[entry.point,exit.point],...review}],places:[],seams:[{id:'west-east-overlap',from:{id:'west-seam',waterId:'superior-west',point:[48.03,-88.79],...seamReview},to:{id:'east-seam',waterId:'superior-east',point:[48.03,-88.79],...seamReview},...seamReview}]};
+};
+
+test('same physical Lake Superior routes across overlapping regions and then through a named portage to Lake Richie',async()=>{
+ const n=await net,f=coastalFixture(),g=n.compilePaddleNetwork(f,official),p=official.portages.find(x=>x.number===6);
+ const start=n.clickWaypoint(g,{id:'west-start',waterId:'superior-west',point:[48.03,-88.81]});
+ const east=n.clickWaypoint(g,{id:'east-target',waterId:'superior-east',point:[48.03,-88.76]});
+ const regional=n.paddleBetween(g,start,east,{shoreWeight:0});
+ assert.equal(regional.status,'ok');assert.ok(regional.legs.length>=2);assert.ok(regional.legs.every(x=>x.mode==='paddle'));
+ const mixed=n.crossPortage(g,start,p.id,{entryId:g.ports.get(p.id).entry.id,shoreWeight:0});
+ assert.equal(mixed.status,'ok');assert.equal(mixed.destination.id,'richie-exit');assert.ok(mixed.legs.some(x=>x.mode==='paddle'));assert.ok(mixed.legs.some(x=>x.mode==='portage'));
+ const target=n.clickWaypoint(g,{id:'richie-target',waterId:'lake-richie',point:[48.04,-88.705]});
+ const itinerary=n.expeditionRoute(g,start,target,{waterOptions:{shoreWeight:0}});
+ assert.equal(itinerary.status,'ok');assert.ok(itinerary.legs.some(x=>x.mode==='paddle'));assert.ok(itinerary.legs.some(x=>x.mode==='portage'));
+});
+
+test('unified coastal portages fail closed without explicit named access areas on both ends',async()=>{
+ const n=await net,f=coastalFixture();delete f.portages[0].entry.areaId;assert.throws(()=>n.compilePaddleNetwork(f,official),/explicit named access-area identities/);
+});
