@@ -51,7 +51,7 @@ jobs:
 
       - name: Inspect shoreline, ENC, regional masks and portage evidence
         run: |
-          python scripts/inspect-isle-royale-coastal-archive.py --archive coastal-source-archive
+          python scripts/inspect-isle-royale-coastal-archive.py --archive coastal-source-archive --out coastal-source-archive
           python scripts/compile-isle-royale-superior-regions.py --water coastal-source-archive/usgs-3dhp-water-features.json --out coastal-source-archive/superior-regions
           python scripts/audit-isle-royale-coastal-evidence.py --archive coastal-source-archive --out coastal-source-archive --official public/isle-royale-map/data/official-portages-2026.json
 
