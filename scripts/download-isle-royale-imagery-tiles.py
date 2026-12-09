@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 import numpy as np
 import rasterio
 from rasterio.enums import Resampling
+from rasterio.warp import transform_bounds
 from PIL import Image, ImageDraw
 
 EXPECTED_HOST="coastalimagery.blob.core.windows.net"
@@ -40,7 +41,7 @@ def inspect_raster(path,thumb_path):
         arr=np.stack(rgb,axis=-1);arr[~valid]=0
         Image.fromarray(arr).save(thumb_path,format="JPEG",quality=88,optimize=True)
         b=ds.bounds
-        return {"width":ds.width,"height":ds.height,"bandCount":ds.count,"dtypes":list(ds.dtypes),"crs":ds.crs.to_string(),"crsEpsg":ds.crs.to_epsg(),"bounds":{"left":b.left,"bottom":b.bottom,"right":b.right,"top":b.top},"transform":list(ds.transform)[:6],"nodata":ds.nodata,"overviewsBand1":ds.overviews(1),"validSamplePercent":round(float(valid.mean())*100,4),"rgbBandStats":stats,"tags":ds.tags()}
+        return {"width":ds.width,"height":ds.height,"bandCount":ds.count,"dtypes":list(ds.dtypes),"crs":ds.crs.to_string(),"crsEpsg":ds.crs.to_epsg(),"bounds":{"left":b.left,"bottom":b.bottom,"right":b.right,"top":b.top},"boundsWgs84":dict(zip(["left","bottom","right","top"],transform_bounds(ds.crs,"EPSG:4326",b.left,b.bottom,b.right,b.top,densify_pts=21))),"transform":list(ds.transform)[:6],"nodata":ds.nodata,"overviewsBand1":ds.overviews(1),"validSamplePercent":round(float(valid.mean())*100,4),"rgbBandStats":stats,"tags":ds.tags()}
 
 def upload(tag,path):
     p=subprocess.run(["gh","release","upload",tag,str(path),"--clobber"],capture_output=True,text=True)
@@ -76,9 +77,18 @@ def download_one(item,tmpdir,thumbdir,tag,no_upload=False):
             if attempt<2:time.sleep(2**attempt)
     else:raise RuntimeError(f"Download failed after retries: {last_error}")
     thumb=thumbdir/(pathlib.Path(filename).stem+".jpg")
+    index_bounds=item.get("bounds")
+    if not isinstance(index_bounds,list) or len(index_bounds)!=4 or not all(isinstance(x,(int,float)) for x in index_bounds):
+        raise ValueError("Tile index bounds must be four numeric WGS84 values")
+    west,south,east,north=map(float,index_bounds)
+    if east<=west or north<=south:raise ValueError("Tile index bounds are invalid")
     raster=inspect_raster(final,thumb)
+    rb=raster["boundsWgs84"]
+    overlap=[max(west,rb["left"]),max(south,rb["bottom"]),min(east,rb["right"]),min(north,rb["top"])]
+    if overlap[2]<=overlap[0] or overlap[3]<=overlap[1]:
+        raise ValueError("Original TIFF footprint does not overlap its selected NOAA tile-index bounds")
     if not no_upload:upload(tag,final)
-    record={"location":attrs.get("location"),"missionId":attrs.get("missionid"),"url":url,"filename":filename,"sha256":digest,"sizeBytes":final.stat().st_size,"thumbnail":thumb.name,**raster}
+    record={"location":attrs.get("location"),"missionId":attrs.get("missionid"),"url":url,"filename":filename,"sha256":digest,"sizeBytes":final.stat().st_size,"thumbnail":thumb.name,"tileIndexBoundsWgs84":[west,south,east,north],"tileIndexOverlapBoundsWgs84":overlap,**raster}
     final.unlink(missing_ok=True)
     return record
 
