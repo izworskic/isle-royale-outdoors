@@ -67,7 +67,10 @@ test('production receipt gate requires an independent reviewer, evidence and exa
   reviewer:{name:'Independent reviewer',role:'GIS reviewer',session:'separate-review-session',independence:'INDEPENDENT'},
   reviewUrl:'https://example.org/geographic-review',
   evidence:['https://www.nps.gov/isro/'],
-  acceptedIds:['p11-a','p11-b']
+  summary:'Reviewed the corridor and its material exclusions.',
+  limitations:'Approximate planning geography, not surveyed or navigation-grade.',
+  acceptedIds:['p11-a','p11-b'],
+  excludedIds:['p5-a','p5-b','chippewa-area','chippewa-harbor','lake-whittlesey-chippewa-harbor']
  };
  assert.equal(interiorReceiptError(receipt,pin),null);
  for(const mutate of [
