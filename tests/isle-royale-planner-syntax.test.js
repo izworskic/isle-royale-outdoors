@@ -44,3 +44,10 @@ test('browser test checks the single-carry official distance before testing a re
  assert.ok(source.includes("assert.match(await page.locator('#days').innerText(),/0\\.20 mi portage/);"));
  assert.ok(source.includes("assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);"));
 });
+
+
+test('browser acceptance explicitly routes to a designated campground before creating a rest day',async()=>{
+ const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
+ assert.ok(source.includes("await page.locator('#route-mode').click();\n  await page.locator('[data-place-id=\"camp\"]').click();"));
+ assert.ok(source.includes("assert.ok(!(await page.locator('#rest-day').isDisabled()));"));
+});
