@@ -234,7 +234,9 @@ function render(){
 $('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','edit','via','compare'].includes(pending?.kind);$('portage').disabled=!open||!available.length||!!selectedPortage;$('cross').disabled=$('portage').disabled;$('find-camps').disabled=!open||!!selectedPortage;$('compare').disabled=!open||network?.rehearsal===true||!!selectedPortage;
  $('end').disabled=!open||!d?.legs.length||!!selectedPortage;$('next').disabled=!active||!d?.ended||trip.finished||!!selectedPortage;$('finish').disabled=!open||!d?.legs.length||!!selectedPortage;
  $('undo').disabled=!active||!past.length||!!selectedPortage;$('redo').disabled=!active||!future.length||!!selectedPortage;$('clear').disabled=!active||!d||!!selectedPortage;
- $('rest-day').disabled=!!selectedPortage||!(open&&d.legs.length===0&&p?.kind==='campground'&&(network.rehearsal?p.overnightCandidate===true:p.overnight===true));
+ const restDayAllowed=open&&d.legs.length===0&&p?.kind==='campground'&&(network.rehearsal?p.overnightCandidate===true:p.overnight===true);
+  $('rest-day').disabled=!!selectedPortage||!restDayAllowed;
+  $('rest-day').title=restDayAllowed?'Record a rest day at this designated campground.':'Rest days require an NPS-designated campground as the current endpoint.';
  const origin=trip.days[0]?.waypoints[0];$('return-start').disabled=!!selectedPortage||!(open&&origin&&p&&(p.id!==origin.id||p.point[0]!==origin.point[0]||p.point[1]!==origin.point[1]));
  for(const [shortcut,target] of [['map-end','end'],['map-next','next'],['map-undo','undo'],['map-loop','return-start']])$(shortcut).disabled=$(target).disabled;
 
