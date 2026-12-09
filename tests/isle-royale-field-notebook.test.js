@@ -49,3 +49,15 @@ test('offline field notebook distinguishes a custom day endpoint from an overnig
  assert.match(html,/Day endpoint only/);
  assert.match(html,/not a designated overnight campground/);
 });
+
+test('finished designated campground endpoint is not mislabeled as a custom stop',async()=>{
+ const {fieldNotebook}=await import('../public/assets/isle-royale-field-notebook.mjs');
+ const draft=trip(portage);
+ draft.days[0].ended=true;
+ draft.days[0].overnightVerified=false;
+ draft.days[0].waypoints.at(-1).kind='campground';
+ draft.days[0].waypoints.at(-1).overnight=true;
+ const html=fieldNotebook(draft,'planning-revision-1');
+ assert.match(html,/Designated campground endpoint/);
+ assert.doesNotMatch(html,/Day endpoint only/);
+});
