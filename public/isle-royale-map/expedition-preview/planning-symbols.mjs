@@ -3,7 +3,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 import {accessType,accessLabel,symbols} from './access-symbols.mjs';
 export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  const labelGroup=L.layerGroup().addTo(group),portGroup=L.layerGroup().addTo(group);
- const places=[],portMarkers=[];
+ const places=[],portMarkers=[],coastalRehearsal=network.rehearsal&&[...network.waters.values()].some(w=>w.waterBodyId==='lake-superior');
  for(const p of network.places.values()){
   const candidate=network.rehearsal,type=p.kind==='campground'?'camp':accessType(p.name,p.kind),icon=L.divIcon({className:'planning-place '+type+(candidate?' candidate':''),html:symbols[type],iconSize:[28,28],iconAnchor:[14,14]});
   const m=L.marker(p.point,{icon,keyboard:true,title:p.name+' · '+accessLabel(type)+(candidate?' · Unverified approach':''),alt:p.name,bubblingMouseEvents:false,zIndexOffset:1000}).addTo(group);
@@ -35,8 +35,8 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
    L.marker(p.point,{interactive:false,keyboard:false,zIndexOffset:900,icon:L.divIcon({className:'planning-place-label',html:esc(name),iconSize:[w,20],iconAnchor:[-offset[0],-offset[1]]})}).addTo(labelGroup);
   }
   for(const {p,m} of portMarkers){
-   let show=zoom>=(network.rehearsal?9:12)&&visible(p.point);
-   if(show){const xy=map.latLngToContainerPoint(p.point),r=[xy.x-13,xy.y-13,xy.x+13,xy.y+13];show=!collides(r)||zoom>=(network.rehearsal?11:14);if(show)occupied.push(r);}
+   let show=zoom>=(coastalRehearsal?9:12)&&visible(p.point);
+   if(show){const xy=map.latLngToContainerPoint(p.point),r=[xy.x-13,xy.y-13,xy.x+13,xy.y+13];show=!collides(r)||zoom>=(coastalRehearsal?11:14);if(show)occupied.push(r);}
    if(show&&!portGroup.hasLayer(m))portGroup.addLayer(m);
    else if(!show&&portGroup.hasLayer(m))portGroup.removeLayer(m);
   }
