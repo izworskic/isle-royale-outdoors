@@ -7,6 +7,7 @@ const nonempty=x=>typeof x==='string'&&x.trim().length>0;
 const norm=x=>String(x??'').trim().toLowerCase();
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===2&&b.length===2&&a.every((v,i)=>Number.isFinite(v)&&v===b[i]);
 const ids=['p11-a','p11-b','p10-a','p10-b','p9-a','p9-b','p8-a','p8-b','p2-a','p2-b','p3-a','p3-b','p4-a','p4-b','p5-a','p5-b','west-chickenbone','richie-canoe','intermediate','wood','chippewa-area','arrival'];
+const requiredExcludedIds=new Set(['p5-a','p5-b','chippewa-area']);
 const unique=x=>new Set(x).size===x.length;
 const evidence=x=>Array.isArray(x)&&x.length>0&&x.every(nonempty);
 const allowedBasis=new Set(['source-representation-offset','mapped-access-area-confirmed']);
@@ -31,6 +32,13 @@ export function assessPlanningReceipt(receipt,{reportBytes,networkBytes,expected
  need(anchors.length===ids.length&&unique(anchors.map(a=>a.id))&&ids.every(id=>anchors.some(a=>a.id===id)),'incomplete or duplicate pilot anchors');
  const rows=Array.isArray(receipt?.decisions)?receipt.decisions:[];
  need(rows.length===ids.length&&unique(rows.map(a=>a.id))&&ids.every(id=>rows.some(a=>a.id===id)),'complete unique anchor decisions required');
+ const rows=Array.isArray(receipt?.decisions)?receipt.decisions:[];
+ need(rows.length===ids.length&&unique(rows.map(a=>a.id))&&ids.every(id=>rows.some(a=>a.id===id),'complete unique anchor decisions required');
+ const acceptedIds=Array.isArray(receipt?.acceptedIds)?receipt.acceptedIds:[];
+ need(Array.isArray(receipt?.acceptedIds)&&unique(acceptedIds)&&acceptedIds.every(id=>ids.includes(id)),'acceptedIds must be a unique subset of the anchor ledger');
+ const expectedAcceptedIds=rows.filter(d=>d.decision==='accept-planning-estimate').map(d=>d.id);
+ need(acceptedIds.length===expectedAcceptedIds.length&&expectedAcceptedIds.every(id=>acceptedIds.includes(id)),'acceptedIds must exactly match accepted anchor decisions');
+ need([...requiredExcludedIds].every(id=>rows.some(d=>d.id===id&&d.decision==='exclude')),'Chippewa Harbor and portage 5 anchors must be explicitly excluded from this release');
  let accepted=0;
  for(const a of anchors){
   const d=rows.find(x=>x.id===a.id);
@@ -38,13 +46,15 @@ export function assessPlanningReceipt(receipt,{reportBytes,networkBytes,expected
   const before=errors.length;
   need(d.water===a.water&&same(d.reference,a.reference)&&same(d.approach,a.point)&&d.gapMeters===a.gapMeters,a.id+': changed anchor coordinates or gap');
   need(Number.isFinite(a.gapMeters)&&a.gapMeters>=0&&a.gapMeters<=60,a.id+': invalid candidate gap');
-  need(d.decision==='accept-planning-estimate',a.id+': not accepted; full pilot cannot be released');
-  need(allowedBasis.has(d.gapBasis)&&d.materialContradiction===false,a.id+': unresolved material conflict');
+  need(d.decision==='accept-planning-estimate'||d.decision==='exclude',a.id+': unresolved or unsupported decision');
   need(d.gapTreatment==='omit-from-trace-and-distance'&&d.navigationGrade===false,a.id+': unsupported gap or navigation claim');
   need(nonempty(d.accessAuthority)&&nonempty(d.reason)&&nonempty(d.limitations)&&evidence(d.evidence),a.id+': missing substantive access reasoning or evidence');
-  if(errors.length===before)accepted++;
+  if(d.decision==='accept-planning-estimate'){
+   need(allowedBasis.has(d.gapBasis)&&d.materialContradiction===false,a.id+': accepted anchor has unresolved material conflict');
+   if(errors.length===before)accepted++;
+  }else if(acceptedIds.includes(a.id))need(false,a.id+': excluded anchor appears in acceptedIds');
  }
- return {status:errors.length?'HOLD':'STRUCTURALLY_COMPLETE',acceptedRows:accepted,totalRows:ids.length,errors,limitation:'Structural preflight only. Authenticate the reviewer, inspect underlying sources, and complete independent creative/engineering and production gates separately. Never publishes or promotes geographic data.'};
+ return {status:errors.length?'HOLD':'STRUCTURALLY_COMPLETE',acceptedRows:accepted,excludedIds:rows.filter(d=>d.decision==='exclude').map(d=>d.id),totalRows:ids.length,errors,limitation:'Structural preflight only. Authenticate the reviewer, inspect underlying sources, and complete independent creative/engineering and production gates separately. Never publishes or promotes geographic data.'};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const [receiptPath,reportPath,networkPath,expectedHead,implementer,authenticatedReviewer,authenticatedSession]=process.argv.slice(2);
