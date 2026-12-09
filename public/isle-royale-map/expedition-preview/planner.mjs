@@ -109,6 +109,7 @@ function canMoveVia(dayIndex,index){
 }
 function go(point){
  if(!loaded||pending)return;
+ if(selectedPortage){say('Finish or cancel the selected portage before choosing another point.');return;}
  if(!routeMode&&!editing){say((point.name??'Water waypoint')+' · '+(network.rehearsal?'Candidate reference; not verified access.':'Planning reference. Switch to Route to add this stop.'));return;}
 
  try{
@@ -229,7 +230,7 @@ function render(){
  $('route-mode').setAttribute('aria-pressed',String(routeMode));$('explore-mode').setAttribute('aria-pressed',String(!routeMode&&!editMap));$('edit-mode').setAttribute('aria-pressed',String(editMap));$('edit-mode').disabled=!ready||!trip.days.some(day=>day.legs.some(l=>l.mode==='paddle'))||!!editing||comparing;
  const available=p&&network?[...network.ports.values()].filter(x=>[x.entry.waterId,x.exit.waterId].includes(p.waterId)):[];
  const prior=$('portage').value;$('portage').replaceChildren(...available.map(x=>{const o=document.createElement('option');o.value=x.officialPortageId;o.textContent='P'+x.number+' · '+(x.entry.waterId===p.waterId?network.waters.get(x.exit.waterId).name:network.waters.get(x.entry.waterId).name)+' · '+x.miles.toFixed(1)+' mi';return o;}));if(available.some(x=>x.officialPortageId===prior))$('portage').value=prior;
-$('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','edit','via','compare'].includes(pending?.kind);
+$('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','edit','via','compare'].includes(pending?.kind);$('find-camps').disabled=!open||!!selectedPortage;$('compare').disabled=!open||network?.rehearsal===true||!!selectedPortage;
  $('end').disabled=!open||!d?.legs.length;$('next').disabled=!active||!d?.ended||trip.finished;$('finish').disabled=!open||!d?.legs.length;
  $('undo').disabled=!active||!past.length;$('redo').disabled=!active||!future.length;$('clear').disabled=!active||!d;
  $('rest-day').disabled=!(open&&d.legs.length===0&&p?.kind==='campground'&&(network.rehearsal?p.overnightCandidate===true:p.overnight===true));
