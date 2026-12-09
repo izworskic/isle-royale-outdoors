@@ -103,6 +103,8 @@ try{
    const entry=page.locator('[data-portage-id="'+p6.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p6.id+'"][data-side="exit"]');
    await entry.waitFor({state:'visible'});await entry.click();
    assert.match(await page.locator('.leaflet-popup-content').innerText(),/Chippewa Harbor → Lake Richie/);
+   assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage 6 · 1\.2 mi/);
+   assert.match(await page.locator('.leaflet-popup-content').innerText(),/Evidence ID: synthetic-portage-fixture:6/);
    await page.getByRole('button',{name:'Select this portage end'}).click();
    await exit.waitFor({state:'visible'});await exit.click();
    await page.getByRole('button',{name:'Connect selected portage ends'}).click();
@@ -111,6 +113,8 @@ try{
    await page.locator('#fit-island').click();
    const p7exit=page.locator('[data-portage-id="'+p7.id+'"][data-side="exit"]'),p7entry=page.locator('[data-portage-id="'+p7.id+'"][data-side="entry"]');
    await p7exit.waitFor({state:'visible'});await p7exit.click();
+   assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage 7 · 2\.0 mi/);
+   assert.match(await page.locator('.leaflet-popup-content').innerText(),/Evidence ID: synthetic-portage-fixture:7/);
    await page.getByRole('button',{name:'Select this portage end'}).click();
    await p7entry.waitFor({state:'visible'});await p7entry.click();
    await page.getByRole('button',{name:'Connect selected portage ends'}).click();
@@ -119,10 +123,7 @@ try{
    await choosePlace(page,'coast-return-ne');await waitExtended(page);
    await choosePlace(page,'coast-return-south');await waitExtended(page);
    const itinerary=await page.locator('#days').innerText();
-   assert.match(itinerary,/Evidence ID: synthetic-portage-fixture:6/);
-   assert.match(itinerary,/Evidence ID: synthetic-portage-fixture:7/);
-   assert.match(itinerary,/1\.20 mi portage/);
-   assert.match(itinerary,/2\.00 mi portage/);
+   assert.match(itinerary,/3\.20 mi portage/);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   });
   await scenario('map-and-portage',viewport,async page=>{
