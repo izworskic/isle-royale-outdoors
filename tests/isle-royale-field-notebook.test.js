@@ -39,3 +39,13 @@ test('planning field notebook fails closed when carry gap or source evidence is 
  assert.match(html,/APPROACH GAP DATA UNAVAILABLE/);
  assert.match(html,/Source evidence reference unavailable/);
 });
+
+test('offline field notebook distinguishes a custom day endpoint from an overnight campground',async()=>{
+ const {fieldNotebook}=await import('../public/assets/isle-royale-field-notebook.mjs');
+ const draft=trip(portage);
+ draft.days[0].ended=true;
+ draft.days[0].overnightVerified=false;
+ const html=fieldNotebook(draft,'planning-revision-1');
+ assert.match(html,/Day endpoint only/);
+ assert.match(html,/not a designated overnight campground/);
+});
