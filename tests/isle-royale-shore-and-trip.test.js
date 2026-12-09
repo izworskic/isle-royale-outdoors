@@ -128,6 +128,10 @@ test('only a designated campground can be marked as an overnight stop',async()=>
  assert.equal(added.status,'ok');
  const ended=t.endDay(added.trip,{overnightVerified:true});
  assert.equal(ended.days[0].overnightVerified,true);
+ const finished=t.endDay(added.trip,{finish:true}),finishedRow=t.tripSummary(finished)[0];
+ assert.equal(finishedRow.endIsDesignatedCampground,true);
+ assert.equal(finishedRow.overnightVerified,false);
  const custom=w('custom-stop',-88.8),s2=t.startTrip(t.newTrip(),a),q2=t.requestExtension(s2,custom),added2=t.appendExtension(s2,q2,result(a,custom));
  assert.throws(()=>t.endDay(added2.trip,{overnightVerified:true}),/Only a designated campground/);
+ assert.equal(t.tripSummary(t.endDay(added2.trip,{finish:true}))[0].endIsDesignatedCampground,false);
 });
