@@ -51,3 +51,9 @@ test('browser acceptance explicitly routes to a designated campground before cre
  assert.ok(source.includes("await page.locator('#route-mode').click();\n  await page.locator('[data-place-id=\"camp\"]').click();"));
  assert.ok(source.includes("assert.ok(!(await page.locator('#rest-day').isDisabled()));"));
 });
+
+
+test('final rest-day scenario uses a designated campground on the current waterbody',async()=>{
+ const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
+ assert.ok(source.includes("[data-place-id=\"camp-a\"]"));
+});
