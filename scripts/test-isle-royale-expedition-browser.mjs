@@ -91,7 +91,11 @@ const desktop={width:1440,height:900},mobile={width:390,height:844};
 try{
  for(const viewport of [desktop,mobile]){
   await scenario('coastal-mixed-itinerary',viewport,async page=>{
-   await page.goto(url+'?rehearsal=1');await loadCoastalFixture(page);await choosePlace(page,'start-west');
+   await page.goto(url+'?rehearsal=1');await loadCoastalFixture(page);
+   assert.equal(coastalBundle.water.filter(w=>w.waterBodyId==='lake-superior').length,4);
+   assert.equal(coastalBundle.seams.length,4);
+   assert.ok(await page.locator('#map .leaflet-overlay-pane svg path[stroke-dasharray]').count()>=4);
+   await choosePlace(page,'start-west');
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
    assert.match(await page.locator('#rehearsal-warning').innerText(),/rehearsal/i);
    assert.ok(await page.locator('#export-gpx').isDisabled());

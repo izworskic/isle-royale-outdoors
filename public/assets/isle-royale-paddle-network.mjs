@@ -52,7 +52,7 @@ export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=f
  for(const seam of bundle.seams??[]){
   if(!validEvidence(seam)||!label(seam.id)||seams.has(seam.id)||!validEvidence(seam.from)||!validEvidence(seam.to))throw Error('Unaccepted water-region seam');
   const from=point(seam.from),to=point(seam.to);
-  if(from.waterId===to.waterId||from.waterBodyId!==to.waterBodyId||distanceMiles(lonlat(from.point),lonlat(to.point))*1609.344>0.5)throw Error('Water-region seam identity or coordinate mismatch');
+  if(from.waterId===to.waterId||from.waterBodyId!==to.waterBodyId||!same(from.point,to.point))throw Error('Water-region seam identity or coordinate mismatch');
   seams.set(seam.id,{id:seam.id,from,to,evidenceId:seam.evidenceId});
  }
  for(const p of bundle.places){
@@ -130,10 +130,31 @@ function paddleAcrossRegions(network,from,to,options={}){
  if(region!==a.waterId)return {status:'no-water-region-connection',legs:[]};
  const legs=[];let cursor=a;
  for(const step of path){
-  if(!same(cursor.point,step.entry.point)){const r=paddleBetween(network,cursor,step.entry,options);if(r.status!=='ok')return r;legs.push(...r.legs);}
+  if(!same(cursor.point,step.entry.point)){
+   const r=paddleBetween(network,cursor,step.entry,options);
+   if(r.status!=='ok')return r;
+   if(r.legs.length){
+    const last=r.legs.at(-1);
+    if(!same(last.geometry.at(-1),step.exit.point))return {status:'invalid-water-region-seam',legs:[]};
+    last.to=step.exit.id;
+    legs.push(...r.legs);
+   }
+  }else if(legs.length){
+   const last=legs.at(-1);
+   if(!same(last.geometry.at(-1),step.exit.point))return {status:'invalid-water-region-seam',legs:[]};
+   last.to=step.exit.id;
+  }else{
+   // Starting exactly on a seam: retain the original trip waypoint ID on the outgoing leg.
+   cursor={...step.exit,id:a.id};
+   continue;
+  }
   cursor=step.exit;
  }
- if(!same(cursor.point,b.point)){const r=paddleBetween(network,cursor,b,options);if(r.status!=='ok')return r;legs.push(...r.legs);}
+ if(!same(cursor.point,b.point)){
+  const r=paddleBetween(network,cursor,b,options);
+  if(r.status!=='ok')return r;
+  legs.push(...r.legs);
+ }
  return {status:'ok',revision:network.revision,legs,coverage:'evaluated-region-seams'};
 }
 export function crossWaterSeam(network,from,id,options={}){

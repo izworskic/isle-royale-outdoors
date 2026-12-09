@@ -43,7 +43,7 @@ test('same physical Lake Superior routes across overlapping regions and then thr
  const start=n.clickWaypoint(g,{id:'west-start',waterId:'superior-west',point:[48.03,-88.81]});
  const east=n.clickWaypoint(g,{id:'east-target',waterId:'superior-east',point:[48.03,-88.76]});
  const regional=n.paddleBetween(g,start,east,{shoreWeight:0});
- assert.equal(regional.status,'ok');assert.ok(regional.legs.length>=2);assert.ok(regional.legs.every(x=>x.mode==='paddle'));
+ assert.equal(regional.status,'ok');assert.ok(regional.legs.length>=2);assert.ok(regional.legs.every(x=>x.mode==='paddle'));for(let i=1;i<regional.legs.length;i++){assert.equal(regional.legs[i-1].to,regional.legs[i].from);assert.deepEqual(regional.legs[i-1].geometry.at(-1),regional.legs[i].geometry[0]);}
  const mixed=n.crossPortage(g,start,p.id,{entryId:g.ports.get(p.id).entry.id,shoreWeight:0});
  assert.equal(mixed.status,'ok');assert.equal(mixed.destination.id,'richie-exit');assert.ok(mixed.legs.some(x=>x.mode==='paddle'));assert.ok(mixed.legs.some(x=>x.mode==='portage'));
  const target=n.clickWaypoint(g,{id:'richie-target',waterId:'lake-richie',point:[48.04,-88.705]});
@@ -51,6 +51,7 @@ test('same physical Lake Superior routes across overlapping regions and then thr
  assert.equal(itinerary.status,'ok');assert.ok(itinerary.legs.some(x=>x.mode==='paddle'));assert.ok(itinerary.legs.some(x=>x.mode==='portage'));
 });
 
-test('unified coastal portages fail closed without explicit named access areas on both ends',async()=>{
+test('unified coastal portages fail closed without explicit named access areas or exact shared seam coordinates',async()=>{
  const n=await net,f=coastalFixture();delete f.portages[0].entry.areaId;assert.throws(()=>n.compilePaddleNetwork(f,official),/explicit named access-area identities/);
+ const mismatch=coastalFixture();mismatch.seams[0].to.point=[48.03,-88.789999];assert.throws(()=>n.compilePaddleNetwork(mismatch,official),/Water-region seam identity or coordinate mismatch/);
 });
