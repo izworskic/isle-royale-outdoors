@@ -197,7 +197,7 @@ function drawNetwork(){
    else if(physicalWaterId(last())===physicalWaterId(point)){button.textContent='Select this portage end';button.onclick=()=>{map.closePopup();selectPortageEnd(port,point,other);};}
    else{button.textContent='Route to this approach';button.disabled=button.disabled||!!last();button.onclick=()=>{map.closePopup();go(point);};}
    box.append(button);
-   L.popup({maxWidth:280,autoPan:true}).setLatLng(point.point).setContent(box).openOn(map);
+   L.popup({maxWidth:280,autoPan:true}).setLatLng(marker.getLatLng()).setContent(box).openOn(map);
  }});
  const places=[...network.places.values()].map(p=>p.point);const carries=[...network.ports.values()].flatMap(p=>p.geometry);const focus=[...places,...carries];
  if(focus.length)map.fitBounds(L.latLngBounds(focus),{padding:[28,28],maxZoom:14,animate:false});

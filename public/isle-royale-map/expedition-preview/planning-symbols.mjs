@@ -2,7 +2,7 @@
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 import {accessType,accessLabel,symbols} from './access-symbols.mjs';
 export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
- const labelGroup=L.layerGroup().addTo(group),portGroup=L.layerGroup().addTo(group);
+ const labelGroup=L.layerGroup().addTo(group),leaderGroup=L.layerGroup().addTo(group),portGroup=L.layerGroup().addTo(group);
  const places=[],portMarkers=[],coastalRehearsal=network.rehearsal&&[...network.waters.values()].some(w=>w.waterBodyId==='lake-superior');
  for(const p of network.places.values()){
   const candidate=network.rehearsal,type=p.kind==='campground'?'camp':accessType(p.name,p.kind),icon=L.divIcon({className:'planning-place '+type+(candidate?' candidate':''),html:symbols[type],iconSize:[28,28],iconAnchor:[14,14]});
@@ -34,14 +34,41 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
    if(!offset)continue;
    L.marker(p.point,{interactive:false,keyboard:false,zIndexOffset:900,icon:L.divIcon({className:'planning-place-label',html:esc(name),iconSize:[w,20],iconAnchor:[-offset[0],-offset[1]]})}).addTo(labelGroup);
   }
+  leaderGroup.clearLayers();
+  const visiblePorts=[];
   for(const {p,m} of portMarkers){
    // Rehearsal portages are the primary interaction: never suppress their
    // candidate endpoints because nearby place labels happen to collide.
    let show=zoom>=(coastalRehearsal?8:12)&&visible(p.point);
    if(show&&!coastalRehearsal){const xy=map.latLngToContainerPoint(p.point),r=[xy.x-13,xy.y-13,xy.x+13,xy.y+13];show=!collides(r)||zoom>=14;if(show)occupied.push(r);}
-   if(show&&!portGroup.hasLayer(m))portGroup.addLayer(m);
-   else if(!show&&portGroup.hasLayer(m))portGroup.removeLayer(m);
+   if(show){visiblePorts.push({p,m,screen:map.latLngToContainerPoint(p.point)});if(!portGroup.hasLayer(m))portGroup.addLayer(m);}
+   else{m.setLatLng(p.point);if(portGroup.hasLayer(m))portGroup.removeLayer(m);}
   }
+  if(coastalRehearsal){
+   const remaining=new Set(visiblePorts);
+   while(remaining.size){
+    const seed=remaining.values().next().value;remaining.delete(seed);
+    const cluster=[seed];let expanded=true;
+    while(expanded){
+     expanded=false;
+     for(const item of [...remaining]){
+      if(cluster.some(other=>Math.hypot(item.screen.x-other.screen.x,item.screen.y-other.screen.y)<34)){
+       cluster.push(item);remaining.delete(item);expanded=true;
+      }
+     }
+    }
+    if(cluster.length===1){seed.m.setLatLng(seed.p.point);continue;}
+    const center=L.point(cluster.reduce((sum,x)=>sum+x.screen.x,0)/cluster.length,cluster.reduce((sum,x)=>sum+x.screen.y,0)/cluster.length);
+    const radius=Math.max(22,Math.min(32,14+cluster.length*4));
+    cluster.forEach((item,index)=>{
+     const angle=-Math.PI/2+index*2*Math.PI/cluster.length;
+     const target=L.point(Math.min(size.x-20,Math.max(20,center.x+Math.cos(angle)*radius)),Math.min(size.y-20,Math.max(20,center.y+Math.sin(angle)*radius)));
+     const display=map.containerPointToLatLng(target);
+     item.m.setLatLng(display);
+     L.polyline([item.p.point,display],{color:'#946b35',weight:1,dashArray:'2 3',opacity:.85,interactive:false,className:'planning-portage-leader'}).addTo(leaderGroup);
+    });
+   }
+  }else for(const item of visiblePorts)item.m.setLatLng(item.p.point);
  }
  map.on('zoomend moveend resize',labels);labels();
  return {dispose(){map.off('zoomend moveend resize',labels);}};

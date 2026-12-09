@@ -80,8 +80,9 @@ async function scenario(name,viewport,run){
 }
 async function start(page){await page.goto(url);await loadFixture(page);await choosePlace(page,'start');assert.match(await page.locator('#status').innerText(),/Start set/);}
 const desktop={width:1440,height:900},mobile={width:390,height:844};
+const coastalViewports=[{width:360,height:844},mobile,{width:768,height:844},desktop];
 try{
- for(const viewport of [desktop,mobile]){
+ for(const viewport of coastalViewports){
   await scenario('coastal-mixed-itinerary',viewport,async page=>{
    await page.goto(url+'?rehearsal=1');await loadCoastalFixture(page);
    assert.equal(coastalBundle.water.filter(w=>w.waterBodyId==='lake-superior').length,4);
@@ -96,6 +97,9 @@ try{
    await choosePlace(page,'northshore-route-point');await waitExtended(page);
    await page.locator('#fit-island').click();
    await page.waitForFunction(()=>document.querySelectorAll('#map [data-portage-id]').length>=4);
+   const markerGeometry=await page.locator('#map [data-portage-id]').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};}));
+   for(let i=0;i<markerGeometry.length;i++)for(let j=i+1;j<markerGeometry.length;j++)assert.ok(Math.hypot(markerGeometry[i].x-markerGeometry[j].x,markerGeometry[i].y-markerGeometry[j].y)>=28,'candidate portage markers must remain individually selectable');
+   assert.ok(await page.locator('#map .planning-portage-leader').count()>=2);
    const entry=page.locator('[data-portage-id="'+p6.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p6.id+'"][data-side="exit"]');
    await entry.waitFor({state:'visible'});await entry.click();
    assert.match(await page.locator('.leaflet-popup-content').innerText(),/Chippewa Harbor → Lake Richie/);
