@@ -49,7 +49,7 @@ export function returnStart(s){
  return requestExtension(s,s.days[0].waypoints[0]);
 }
 export function updatePace(s,prefs){const v=next(s);v.prefs=settings({...s.prefs,...prefs});return v;}
-export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,restDay:d.restDay===true,overnightVerified:d.overnightVerified===true,overnightCandidate:d.overnightCandidate===true,...metrics(d.legs,s.prefs)}));}
+export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,restDay:d.restDay===true,endIsDesignatedCampground:d.waypoints.at(-1)?.kind==='campground'&&d.waypoints.at(-1)?.overnight===true,overnightVerified:d.overnightVerified===true,overnightCandidate:d.overnightCandidate===true,...metrics(d.legs,s.prefs)}));}
 
 // Explicit edit transaction: split existing day into original user extensions using
 // ordered waypoint identities and exact geometry endpoints. Only the two adjacent
