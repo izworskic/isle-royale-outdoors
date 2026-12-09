@@ -30,3 +30,10 @@ test('browser workflow verifies evidence disclosure after its second portage sel
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
  assert.ok(source.includes("assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);"));
 });
+
+
+test('browser test checks official carry mileage once and evidence for repeated carry legs',async()=>{
+ const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
+ assert.equal((source.match(/0\\.20 mi portage/g)||[]).length,1);
+ assert.ok(source.includes("assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);"));
+});
