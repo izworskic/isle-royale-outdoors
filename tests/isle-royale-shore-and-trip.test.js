@@ -108,3 +108,25 @@ test('planning trips reject portages without explicit estimate and omitted-gap m
  disclosed.legs[0]={...disclosed.legs[0],planningEstimate:true,fromPoint:[...a.point],toPoint:[...b.point],accessGapsMeters:[14,30]};
  assert.equal(t.appendExtension(s,q,disclosed).status,'ok');
 });
+
+test('a custom day endpoint is valid without claiming designated overnight access',async()=>{
+ const t=await trip,a=w('custom-start',-89),b=w('custom-day-end',-88.9);
+ const s=t.startTrip(t.newTrip(),a),q=t.requestExtension(s,b),added=t.appendExtension(s,q,result(a,b));
+ assert.equal(added.status,'ok');
+ const ended=t.endDay(added.trip);
+ assert.equal(ended.days[0].ended,true);
+ assert.equal(ended.days[0].overnightVerified,false);
+ assert.equal(t.tripSummary(ended)[0].overnightVerified,false);
+ const next=t.nextDay(ended);
+ assert.equal(next.days[1].waypoints[0].id,'custom-day-end');
+ assert.throws(()=>t.restDay(next),/designated campground/);
+});
+
+test('only a designated campground can be marked as an overnight stop',async()=>{
+ const t=await trip,a=w('camp-start',-89),camp={...w('verified-camp',-88.9),kind:'campground',overnight:true};
+ const s=t.startTrip(t.newTrip(),a),q=t.requestExtension(s,camp),added=t.appendExtension(s,q,result(a,camp));
+ assert.equal(added.status,'ok');
+ assert.throws(()=>t.endDay(added.trip,{overnightVerified:true}).days[0].overnightVerified!==true?new Error('not marked'):null, /./);
+ const ended=t.endDay(added.trip,{overnightVerified:true});
+ assert.equal(ended.days[0].overnightVerified,true);
+});
