@@ -5,6 +5,8 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 const root=path.resolve('public'),out='live-cartography-evidence';
 await mkdir(out,{recursive:true});
+const atlasReference=await readFile(root+'/isle-royale-map/expedition-preview/atlas-reference.json');
+const officialPortages=await readFile(root+'/isle-royale-map/data/official-portages-2026.json');
 const pilot=process.argv.includes('--pilot');
 let candidate=null;
 if(pilot){
@@ -24,6 +26,11 @@ const server=createServer(async(req,res)=>{try{
 }catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({headless:true});
+
+async function routeReferenceData(page){
+ await page.route('**/atlas-reference.json',route=>route.fulfill({status:200,contentType:'application/json',body:atlasReference}));
+ await page.route('**/official-portages-2026.json',route=>route.fulfill({status:200,contentType:'application/json',body:officialPortages}));
+}
 const url='http://127.0.0.1:'+server.address().port+'/isle-royale-map/expedition-preview/planner.html';
 const receipts=[];
 async function inspect(page,style,label,width,responses){
