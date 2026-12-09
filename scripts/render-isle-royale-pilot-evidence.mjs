@@ -4,6 +4,8 @@ import {readFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 const root=path.resolve('public'),dir='pilot-visual-evidence';await mkdir(dir,{recursive:true});
+const atlasReference=await readFile(root+'/isle-royale-map/expedition-preview/atlas-reference.json');
+const officialPortages=await readFile(root+'/isle-royale-map/data/official-portages-2026.json');
 const artifacts=new Map(await Promise.all(['pilot-review-map.geojson','five-day-rehearsal.json','five-day-rehearsal.geojson','interactive-rehearsal-network.json'].map(async n=>[n,await readFile('routing-evidence/'+n)])));
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(url.pathname));
@@ -12,10 +14,15 @@ const server=createServer(async(req,res)=>{try{
  const data=await readFile(file);res.writeHead(200,{'Content-Type':({'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.json':'application/json'})[path.extname(file)]??'application/octet-stream'});res.end(data);
 }catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
+async function routeReferenceData(page){
+ await page.route('**/atlas-reference.json',route=>route.fulfill({status:200,contentType:'application/json',body:atlasReference}));
+ await page.route('**/official-portages-2026.json',route=>route.fulfill({status:200,contentType:'application/json',body:officialPortages}));
+}
+
 const browser=await chromium.launch({headless:true});
 try{
  for(const concept of ['atlas','daybook','gateway'])for(const width of [360,390,768,1440]){
-  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());await routeReferenceData(page);
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
   await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
   await page.goto('http://127.0.0.1:'+server.address().port+'/isle-royale-map/expedition-preview/planner.html?concept='+concept+'&evidence=pilot');
