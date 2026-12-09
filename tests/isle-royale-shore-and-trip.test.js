@@ -154,5 +154,5 @@ test('same physical waterbody portages require an explicit named-area transition
  assert.equal(r.status,'ok');assert.deepEqual(r.legs.map(x=>x.mode),['paddle','portage','paddle']);assert.equal(r.legs[1].officialPortageId,port.id);
  assert.throws(()=>n.compilePaddleNetwork(make(false),official),/Unaccepted landing transition/);
  assert.throws(()=>n.compilePaddleNetwork(make(true,'wrong-area'),official),/identity mismatch/);
- const sameRegion=make();sameRegion.portages[0].exit.waterId='superior-west';assert.throws(()=>n.compilePaddleNetwork(sameRegion,official),/Unaccepted landing transition/);
+ const sameRegion=make();sameRegion.portages[0].exit.waterId='superior-west';sameRegion.portages[0].exit.point=[48.005,-88.805];assert.throws(()=>n.compilePaddleNetwork(sameRegion,official),/Unaccepted landing transition/);
 });
