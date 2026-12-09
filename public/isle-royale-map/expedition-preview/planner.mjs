@@ -123,6 +123,7 @@ function go(point){
   if(editing){sendVia(editing.dayIndex,editing.waypointIndex,'move',point);return;}
   if(!current()){if(!network.rehearsal&&preserveDraft&&readSaved()&&!window.confirm('Start a new draft and replace the saved trip? Restore or export it first if you want to keep it.'))return;apply(startTrip(trip,point));say('Start set. Click another water point.');return;}
   if(current().ended){say('Start the next day before extending the trip.');return;}
+  if(last()?.waterId&&point?.waterId&&last().waterId!==point.waterId){say('To cross to another lake, select the portage entrance on your current lake, then click its opposite endpoint.');return;}
   const q=requestExtension(trip,point),id=String(++seq);pending={id,kind:'route',request:q};
   worker.postMessage({id,type:'expedition-route',revision:network.revision,from:q.from,to:q.to,options:{prefs:q.prefs,objective:$('objective').value,waterOptions:routeOptions()}});say('Calculating paddling and portage route…');render();
  }catch(e){say(e.message);}
