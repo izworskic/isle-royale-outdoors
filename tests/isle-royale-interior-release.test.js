@@ -44,7 +44,7 @@ test('release scope rejects disconnected waterbodies and unsupported portages',a
   places:[]
  };
  assert.match(interiorReleaseScopeError(unsupported),/unsupported portage connector/);
- const unknownWater={water:[{id:'lake-richie'},{id:'other-interior-lake'}],portages:[],places:[]};
+ const unknownWater={water:[{id:'lake-richie'},{id:'other-interior-lake'}],portages:[{officialPortageId:'lake-richie-lake-lesage',entry:{waterId:'lake-richie'},exit:{waterId:'other-interior-lake'}}],places:[]};
  assert.match(interiorReleaseScopeError(unknownWater),/waterbody outside the approved corridor allowlist/);
  const unknownPlace={water:[{id:'lake-richie'},{id:'lake-lesage'}],portages:[{officialPortageId:'lake-richie-lake-lesage',entry:{waterId:'lake-richie'},exit:{waterId:'lake-lesage'}}],places:[{id:'east-chickenbone',waterId:'lake-richie'}]};
  assert.match(interiorReleaseScopeError(unknownPlace),/place outside the approved stop allowlist/);
