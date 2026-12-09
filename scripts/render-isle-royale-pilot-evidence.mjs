@@ -58,7 +58,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Network not accepted'));
   await page.goto(url+'?rehearsal=1');
   await page.locator('#network').setInputFiles(input);
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Tap water or a place to extend the route'),{},{timeout:60000});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
   assert.equal(await page.locator('#rehearsal-warning').isVisible(),true);
   await page.locator('[data-place-id="arrival"]').click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
