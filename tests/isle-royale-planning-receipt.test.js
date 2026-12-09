@@ -2,7 +2,8 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const mod=import('../scripts/validate-isle-royale-planning-receipt.mjs');
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(){
- const reportBytes=fs.readFileSync(path.join(__dirname,'../public/isle-royale-map/expedition-preview/five-day-rehearsal.json'));
+ const anchorIds=['p11-a','p11-b','p10-a','p10-b','p9-a','p9-b','p8-a','p8-b','p2-a','p2-b','p3-a','p3-b','p4-a','p4-b','p5-a','p5-b','west-chickenbone','richie-canoe','intermediate','wood','chippewa-area','arrival'];
+ const reportBytes=Buffer.from(JSON.stringify({status:'candidate-five-day-rehearsal',acceptedLandings:0,anchors:anchorIds.map(id=>({id}))}));
  const networkBytes=fs.readFileSync(path.join(__dirname,'../public/isle-royale-map/expedition-preview/interactive-rehearsal-network.json'));
  const network=JSON.parse(networkBytes);
  const expectedHead='a'.repeat(40);
