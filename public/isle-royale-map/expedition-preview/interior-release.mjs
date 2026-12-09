@@ -2,6 +2,15 @@ import {interiorReleasePin} from './interior-release-pin.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 const EXCLUDED_PORTAGE_ID='lake-whittlesey-chippewa-harbor';
+const ALLOWED_PORTAGE_IDS=new Set([
+ 'siskiwit-lake-intermediate-lake',
+ 'intermediate-lake-lake-richie',
+ 'wood-lake-lake-whittlesey',
+ 'lake-richie-lake-lesage',
+ 'lake-lesage-lake-livermore',
+ 'lake-livermore-chickenbone-lake',
+ 'chickenbone-lake-mccargoe-cove'
+]);
 const EXCLUDED_ANCHOR_IDS=new Set(['p5-a','p5-b']);
 const sha40=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const nonempty=x=>typeof x==='string'&&x.trim().length>0;
@@ -20,10 +29,25 @@ export function interiorReceiptError(receipt,pin){
 }
 export function interiorReleaseScopeError(bundle){
  if(!bundle||!Array.isArray(bundle.water)||!Array.isArray(bundle.portages)||!Array.isArray(bundle.places))return 'Interior release feature inventory is incomplete';
+ if(bundle.water.length<2||bundle.portages.length<1)return 'Interior release must contain a connected water-and-portage corridor';
  const waterExcluded=bundle.water.some(w=>w?.id==='chippewa-harbor'||/chippewa harbor/i.test(w?.name??''));
  const placeExcluded=bundle.places.some(p=>p?.id==='chippewa-area'||/chippewa harbor/i.test(p?.name??''));
  const portageExcluded=bundle.portages.some(p=>p?.officialPortageId===EXCLUDED_PORTAGE_ID||[p?.id,p?.entry?.id,p?.exit?.id].some(id=>EXCLUDED_ANCHOR_IDS.has(id)));
- return waterExcluded||placeExcluded||portageExcluded?'Release includes excluded Chippewa Harbor or portage 5 geography':null;
+ if(waterExcluded||placeExcluded||portageExcluded)return 'Release includes excluded Chippewa Harbor or portage 5 geography';
+ const waterIds=new Set(bundle.water.map(w=>w?.id));
+ if(waterIds.size!==bundle.water.length||[...waterIds].some(id=>!nonempty(id)))return 'Interior release has missing or duplicate waterbody identities';
+ const graph=new Map([...waterIds].map(id=>[id,new Set()]));
+ for(const portage of bundle.portages){
+  if(!ALLOWED_PORTAGE_IDS.has(portage?.officialPortageId))return 'Release includes an unsupported portage connector';
+  const from=portage.entry?.waterId,to=portage.exit?.waterId;
+  if(!graph.has(from)||!graph.has(to)||from===to)return 'Interior portage references an unsupported waterbody transition';
+  graph.get(from).add(to);graph.get(to).add(from);
+ }
+ const pending=[waterIds.values().next().value],connected=new Set(pending);
+ while(pending.length){for(const next of graph.get(pending.pop())??[])if(!connected.has(next)){connected.add(next);pending.push(next);}}
+ if(connected.size!==waterIds.size)return 'Interior release contains disconnected waterbody components';
+ if(bundle.places.some(place=>!waterIds.has(place?.waterId)))return 'Interior place is not attached to the accepted water network';
+ return null;
 }
 export async function loadInteriorRelease(pin=interiorReleasePin,{fetcher=fetch}={}){
  if(!sha(pin?.networkSha256)||!sha(pin?.receiptSha256)||!sha40(pin?.implementationHead)||typeof pin.revision!=='string')throw Error('Interior planning geography is not independently accepted yet');
