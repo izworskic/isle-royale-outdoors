@@ -55,7 +55,8 @@ test('production receipt gate requires an independent reviewer, evidence and exa
   r=>{r.reviewUrl='http://example.org/review'},
   r=>{r.sourceSha256='0'.repeat(64)},
   r=>{r.evidence=[]},
-  r=>{r.acceptedIds=['p11-a','p11-a']}
+  r=>{r.acceptedIds=['p11-a','p11-a']},
+  r=>{r.acceptedIds.push('p5-a')}
  ]){
   const invalid=structuredClone(receipt);mutate(invalid);
   assert.ok(interiorReceiptError(invalid,pin));
