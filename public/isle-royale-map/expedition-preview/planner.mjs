@@ -167,8 +167,8 @@ function selectPortageEnd(port,point,other){
   say('Portage '+port.number+' entrance selected. Click the opposite end of this same carry to connect it.');if(!map.getBounds().pad(-.04).contains(other.point))map.fitBounds(L.latLngBounds([point.point,other.point]),{padding:[48,48],maxZoom:15,animate:false});render();return;
  }
  if(selectedPortage.id===port.officialPortageId&&selectedPortage.otherEndId===point.id&&selectedPortage.otherWaterId===point.waterId){
-  const id=selectedPortage.id;selectedPortage=null;const requestId=String(++seq);pending={id:requestId,kind:'route'};
-  worker.postMessage({id:requestId,type:'cross-portage',revision:network.revision,from:last(),portageId:id,options:{...routeOptions(),entryId:selectedPortage.selectedEndId}});
+  const id=selectedPortage.id,entryId=selectedPortage.selectedEndId;selectedPortage=null;const requestId=String(++seq);pending={id:requestId,kind:'route'};
+  worker.postMessage({id:requestId,type:'cross-portage',revision:network.revision,from:last(),portageId:id,options:{...routeOptions(),entryId}});
   say('Connecting the selected portage entrance and exit…');render();return;
  }
  if(selectedPortage.id===port.officialPortageId&&selectedPortage.selectedEndId===point.id){

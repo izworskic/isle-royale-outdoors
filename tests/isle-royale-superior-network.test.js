@@ -11,6 +11,7 @@ test('published Superior portages between bays on the same physical waterbody re
  const n=await net,f=fixture(),g=n.compilePaddleNetwork(f,official),p=official.portages.find(x=>x.number===15),a=g.ports.get(p.id).entry,z=g.ports.get(p.id).exit;
  assert.equal(a.waterBodyId,'lake-superior');assert.equal(z.waterBodyId,'lake-superior');assert.notEqual(a.waterId,z.waterId);
  const crossed=n.crossPortage(g,a,p.id);assert.equal(crossed.status,'ok');assert.equal(crossed.destination.id,z.id);assert.deepEqual(crossed.legs.map(x=>x.mode),['portage']);assert.equal(crossed.legs[0].officialPortageId,p.id);assert.equal(crossed.legs[0].miles,.8);
+ const reversed=n.crossPortage(g,z,p.id,{entryId:z.id});assert.equal(reversed.status,'ok');assert.equal(reversed.destination.id,a.id);assert.deepEqual(reversed.legs.map(x=>x.mode),['portage']);
  const route=n.expeditionRoute(g,a,z);assert.equal(route.status,'ok');assert.deepEqual(route.legs.map(x=>x.mode),['portage']);assert.equal(route.legs[0].officialPortageId,p.id);
 });
 
