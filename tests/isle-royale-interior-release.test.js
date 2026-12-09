@@ -6,7 +6,7 @@ test('release scope permits the connected interior corridor without excluded fea
  const bundle={
   water:[{id:'intermediate-lake',name:'Intermediate Lake'},{id:'lake-richie',name:'Lake Richie'}],
   portages:[{officialPortageId:'intermediate-lake-lake-richie',entry:{id:'p3-a',waterId:'intermediate-lake'},exit:{id:'p3-b',waterId:'lake-richie'}}],
-  places:[{id:'richie-canoe',name:'Lake Richie Canoe',waterId:'lake-richie'}]
+  places:[{id:'richie-canoe',name:'Lake Richie Canoe',waterId:'lake-richie',kind:'campground',overnight:true}]
  };
  assert.equal(interiorReleaseScopeError(bundle),null);
 });
@@ -48,6 +48,8 @@ test('release scope rejects disconnected waterbodies and unsupported portages',a
  assert.match(interiorReleaseScopeError(unknownWater),/waterbody outside the approved corridor allowlist/);
  const unknownPlace={water:[{id:'lake-richie'},{id:'lake-lesage'}],portages:[{officialPortageId:'lake-richie-lake-lesage',entry:{waterId:'lake-richie'},exit:{waterId:'lake-lesage'}}],places:[{id:'east-chickenbone',waterId:'lake-richie'}]};
  assert.match(interiorReleaseScopeError(unknownPlace),/place outside the approved stop allowlist/);
+ const noOvernight={water:[{id:'lake-richie'},{id:'lake-lesage'}],portages:[{officialPortageId:'lake-richie-lake-lesage',entry:{waterId:'lake-richie'},exit:{waterId:'lake-lesage'}}],places:[{id:'arrival',name:'McCargoe dock area',waterId:'lake-richie',kind:'dock'}]};
+ assert.match(interiorReleaseScopeError(noOvernight),/accepted overnight campground/);
 });
 
 test('release scope fails closed when the feature inventory is missing',async()=>{
