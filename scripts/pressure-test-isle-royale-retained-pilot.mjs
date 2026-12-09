@@ -4,7 +4,8 @@ import {performance} from 'node:perf_hooks';
 import {compilePaddleNetwork,seedFixedRoutes,expeditionRoute} from '../public/assets/isle-royale-paddle-network.mjs';
 import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,dayExtensions,tripSummary,updatePace} from '../public/assets/isle-royale-trip-editor.mjs';
 import {snapshotTrip,restoreTrip,tripGPX,tripGeoJSON} from '../public/assets/isle-royale-trip-persistence.mjs';
-const bundle=JSON.parse(await readFile('routing-evidence/interactive-rehearsal-network.json','utf8'));
+import {interiorReviewScope} from '../public/isle-royale-map/expedition-preview/owner-review-network.mjs';
+const bundle=interiorReviewScope(JSON.parse(await readFile('routing-evidence/interactive-rehearsal-network.json','utf8')));
 const official=JSON.parse(await readFile('public/isle-royale-map/data/official-portages-2026.json','utf8'));
 assert.equal(bundle.purpose,'geographic-rehearsal-not-release');
 assert.throws(()=>compilePaddleNetwork(bundle,official));
@@ -12,7 +13,7 @@ const start=performance.now(),network=compilePaddleNetwork(bundle,official,{rehe
 const seeded=seedFixedRoutes(network,bundle.precomputed),compileMs=performance.now()-start;
 const options={waterOptions:bundle.precomputed.waterOptions};
 const place=id=>{const p=network.places.get(id);assert.ok(p,id);return p;};
-const sequence=['arrival','west-chickenbone','richie-canoe','intermediate','wood','intermediate','wood','chippewa-area'];
+const sequence=['arrival','west-chickenbone','richie-canoe','intermediate','wood','intermediate','wood','richie-canoe'];
 let trip=startTrip(newTrip({}, {rehearsal:true}),place(sequence[0]));
 const times=[],routes=[];
 function calculate(a,b){

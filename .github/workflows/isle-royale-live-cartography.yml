@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'scripts/isle-royale-browser-flow.mjs'
       - 'public/isle-royale-map/expedition-preview/**'
       - 'scripts/test-isle-royale-live-cartography.mjs'
       - 'scripts/pressure-test-isle-royale-retained-pilot.mjs'
@@ -24,6 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -46,39 +48,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Wait for successful routing evidence at this exact head
-        id: routing
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify and stage the original retained candidate snapshot
         run: |
-          for attempt in $(seq 1 180); do
-            record="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/isle-royale-routing-evidence.yml/runs?head_sha=${GITHUB_SHA}&event=pull_request&per_page=20" --jq ".workflow_runs | map(select(.head_sha == \"${GITHUB_SHA}\")) | sort_by(.created_at) | last")"
-            status="$(jq -r '.status // empty' <<<"$record")"
-            conclusion="$(jq -r '.conclusion // empty' <<<"$record")"
-            run_id="$(jq -r '.id // empty' <<<"$record")"
-            if [ "$status" = "completed" ]; then
-              if [ "$conclusion" != "success" ]; then
-                echo "Exact-head routing evidence did not pass: $conclusion"
-                exit 1
-              fi
-              echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            sleep 10
-          done
-          echo "Timed out waiting for exact-head routing evidence"
-          exit 1
-      - uses: actions/download-artifact@v4
-        with:
-          name: isle-royale-routing-candidates
-          run-id: ${{ steps.routing.outputs.run_id }}
-          github-token: ${{ github.token }}
-          path: routing-evidence
-      - name: Verify corrected candidate snapshot identity
-        run: echo '7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a  routing-evidence/interactive-rehearsal-network.json' | sha256sum --check --strict
+          mkdir -p routing-evidence
+          cp public/isle-royale-map/expedition-preview/interactive-rehearsal-network.json routing-evidence/
+          echo '7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a  routing-evidence/interactive-rehearsal-network.json' | sha256sum --check --strict
       - run: npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund playwright@1.56.1 leaflet@1.9.4
       - run: npx playwright install --with-deps chromium
       - run: node scripts/pressure-test-isle-royale-retained-pilot.mjs

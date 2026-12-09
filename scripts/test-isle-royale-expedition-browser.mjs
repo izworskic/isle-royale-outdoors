@@ -1,8 +1,9 @@
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
-import {readFile,mkdir} from 'node:fs/promises';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import {interiorDays,openControl,choosePlace,connectCarry,extendDay,waitExtended} from './isle-royale-browser-flow.mjs';
 const root=path.resolve('public'),out='expedition-browser-evidence';await mkdir(out,{recursive:true});
 const official=JSON.parse(await readFile(root+'/isle-royale-map/data/official-portages-2026.json','utf8'));
 const atlasReference=await readFile(root+'/isle-royale-map/expedition-preview/atlas-reference.json');
@@ -20,13 +21,29 @@ async function routeReferenceData(page){
 const url='http://127.0.0.1:'+server.address().port+'/isle-royale-map/expedition-preview/planner.html';
 const browser=await chromium.launch({headless:true});
 const results=[];
-try{
- for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
-  const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push({message:e.message,stack:e.stack}));page.on('dialog',d=>d.accept());await routeReferenceData(page);
-  // Deterministic synthetic browser workflow; do not claim external tile delivery or real geographic acceptance.
+async function configure(page){
+ await routeReferenceData(page);
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
   await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
-  await page.goto(url);
+
+}
+async function loadFixture(page){
+ await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+ await page.waitForFunction(()=>/set your start|Network not accepted:|Routing network did not load:|Official portage table unavailable/.test(document.querySelector('#status').textContent));
+ assert.match(await page.locator('#status').innerText(),/set your start/);
+}
+async function scenario(name,viewport,run){
+ const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ try{await configure(page);await run(page);assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);results.push({name,viewport,status:'pass'});}
+ catch(e){results.push({name,viewport,status:'fail',error:String(e.stack??e),pageErrors:errors});await page.screenshot({path:out+'/'+name+'-'+viewport.width+'-failure.png',fullPage:true}).catch(()=>{});}
+ finally{await page.close();console.log(JSON.stringify(results.at(-1)));}
+}
+async function start(page){await page.goto(url);await loadFixture(page);await choosePlace(page,'start');assert.match(await page.locator('#status').innerText(),/Start set/);}
+const desktop={width:1440,height:900},mobile={width:390,height:844};
+try{
+ for(const viewport of [desktop,mobile]){
+  await scenario('map-and-portage',viewport,async page=>{
+   await page.goto(url);
   const small=viewport.width<=800,shortcut=page.locator('#mobile-planner-action');
   async function initialFold(label){
    await page.evaluate(()=>window.scrollTo(0,0));
@@ -41,9 +58,7 @@ try{
    await shortcut.press('Enter');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'network');
   }else assert.ok(await shortcut.isHidden());
-  await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
-  await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return s.includes('set your start')||s.includes('Routing network did not load:')||s.includes('Network not accepted:')||s.includes('Official portage table unavailable');});
-  const networkStatus=await page.locator('#status').innerText();assert.match(networkStatus,/set your start/,'Preview network failed to load: '+networkStatus+'; page errors: '+errors.join(' | '));
+  await loadFixture(page);
   if(small){
    await initialFold('Choose starting place');
    await shortcut.press('Enter');
@@ -68,7 +83,7 @@ try{
   assert.match(await page.locator('#status').innerText(),/To cross to another lake/);
   assert.doesNotMatch(await page.locator('#days').innerText(),/0.20 mi portage/);
   // Explicit user-directed portage: choose the entry marker, then the opposite exit marker.
-  await page.locator('#fit-route').click();
+  // The fixture's initial map fit contains both waterbodies and carry markers.
   const entryMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="entry"]');
   const exitMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="exit"]');
   await entryMarker.waitFor({state:'visible'});await entryMarker.click({force:true});
@@ -85,6 +100,10 @@ try{
   assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
   assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
+
+  });
+  await scenario('via-edit',viewport,async page=>{
+   await start(page);await choosePlace(page,'camp-a');await waitExtended(page);
   await page.locator('#edit-mode').click();
   const routeLine=page.locator('path.route-editable').first();await routeLine.scrollIntoViewIfNeeded();
   const mid=await routeLine.evaluate(el=>{const p=el.getPointAtLength(el.getTotalLength()/2),q=new DOMPoint(p.x,p.y).matrixTransform(el.getScreenCTM());return {x:q.x,y:q.y};});
@@ -95,30 +114,29 @@ try{
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Via point moved'));
   await page.getByRole('button',{name:'Remove waypoint 2',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Via point removed'));
-  await page.locator('#route-mode').click();
-  await page.locator('#compare').click();
-  await page.locator('[data-place-id="camp"]').click();
-  await page.waitForFunction(()=>document.querySelector('#comparison').textContent.includes('Carry effort priority'));
-  await page.getByRole('button',{name:'Use shoreline preference'}).click();
-  await page.waitForFunction(()=>!document.querySelector('#end').disabled);
-  await page.locator('#undo').click();
-  await page.locator('#find-camps').click();
-  await page.waitForFunction(()=>document.querySelector('#camp-results').textContent.includes('Fixture camp'));
-  await page.locator('#camp-results article').filter({hasText:'Fixture camp'}).getByRole('button',{name:'Route to camp'}).click();
-  await page.waitForFunction(()=>!document.querySelector('#end').disabled);
-  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
-  await page.locator('#undo').click();
-  await page.locator('details').filter({has:page.locator('#cross')}).locator('summary').click();
-  await page.locator('#cross').click();
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('opposite end of this same carry'));
-  await entryMarker.waitFor({state:'visible'});await entryMarker.click({force:true});
-  await page.getByRole('button',{name:'Connect selected portage ends'}).click();
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
-  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
-  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
-  await page.locator('#route-mode').click();
-  await page.locator('[data-place-id="camp-a"]').click();
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+
+  });
+  await scenario('camp-and-comparison',viewport,async page=>{
+   await start(page);
+   await page.locator('#compare').click();await choosePlace(page,'camp');assert.match(await page.locator('#status').innerText(),/To cross to another lake/);assert.equal(await page.locator('#comparison article').count(),0);
+   await connectCarry(page,p.id);
+   await page.locator('#compare').click();await choosePlace(page,'camp');
+   await page.waitForFunction(()=>document.querySelector('#comparison').textContent.includes('Carry effort priority'));
+   await page.getByRole('button',{name:'Use shoreline preference'}).click();assert.match(await page.locator('#status').innerText(),/Selected route added/);
+   await page.locator('#undo').click();
+   await openControl(page,'#remaining');await page.locator('#remaining').fill('24');
+   await page.locator('#find-camps').click();await page.waitForFunction(()=>/Camp travel estimates ready|Camp search not available/.test(document.querySelector('#status').textContent));
+   const camp=page.locator('#camp-results article[data-camp-id="camp"]');
+   assert.equal(await camp.getAttribute('data-camp-status'),'within-budget');
+   const other=page.locator('#camp-results article[data-camp-id="camp-a"]');assert.equal(await other.getAttribute('data-camp-status'),'within-budget');
+   assert.match(await other.innerText(),/On another lake/);assert.equal(await other.getByRole('button',{name:'Route to camp'}).count(),0);
+   await camp.getByRole('button',{name:'Route to camp'}).click();await waitExtended(page);
+   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
+   await page.locator('#undo').click();await connectCarry(page,p.id);
+   assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
+  });
+  await scenario('rest-and-persistence',viewport,async page=>{
+   await start(page);await choosePlace(page,'camp-a');await waitExtended(page);
   await page.locator('#map-end').click();await page.locator('#map-next').click();
   assert.match(await page.locator('#days').innerText(),/Day 2/);
   assert.ok(!(await page.locator('#rest-day').isDisabled()));
@@ -132,48 +150,41 @@ try{
   await page.locator('#map-loop').click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   await page.locator('#map-undo').click();
-  await page.locator('#places-panel summary').click();await page.locator('#place-choice').selectOption('pickup');await page.locator('#go-place').click();
+  await connectCarry(page,p.id);
+  await choosePlace(page,'pickup');await waitExtended(page);
   await page.waitForFunction(()=>!document.querySelector('#finish').disabled);
   await page.locator('#finish').click();assert.match(await page.locator('#status').innerText(),/Trip finished/);
-  await page.locator('details').filter({has:page.locator('#paddle')}).locator('summary').click();
+  await openControl(page,'#paddle');
   const before=await page.locator('#summary').innerText();await page.locator('#paddle').fill('3.5');await page.locator('#paddle').dispatchEvent('change');assert.notEqual(await page.locator('#summary').innerText(),before);
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('isle-royale-expedition-v1')));
   assert.equal(saved.trip.finished,true);assert.equal(saved.trip.days.length,2);
-  await page.locator('#transport-panel summary').click();
+  await openControl(page,'#arrive-date');
   await page.locator('#arrive-date').fill('2027-07-01');await page.locator('#depart-date').fill('2027-07-02');
   await page.locator('#arrive-time').fill('10:00');await page.locator('#depart-time').fill('16:00');
   await page.locator('#check-transport').click();assert.match(await page.locator('#transport-result').innerText(),/Fixture pickup/);
-  await page.locator('details').filter({has:page.locator('#export-field')}).locator('summary').click();
+  await openControl(page,'#export-field');
   const fieldPromise=page.waitForEvent('download');await page.locator('#export-field').click();const field=await fieldPromise;assert.equal(field.suggestedFilename(),'isle-royale-field-notebook.html');
   assert.equal(await page.locator('#export-gpx').isDisabled(),true);assert.equal(await page.locator('#export-geojson').isDisabled(),true);
   await page.reload();await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
   await page.waitForFunction(()=>!document.querySelector('#restore').disabled);
-  await page.locator('details').filter({has:page.locator('#restore')}).locator('summary').click();
+  await openControl(page,'#restore');
   await page.locator('#restore').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('restored without rerouting'));
   assert.match(await page.locator('#days').innerText(),/Day 2/);
   await page.locator('#undo').click();await page.locator('#redo').click();assert.match(await page.locator('#days').innerText(),/Day 2/);
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  assert.deepEqual(errors,[]);await page.locator('#workspace').scrollIntoViewIfNeeded();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/'+viewport.width+'.png',fullPage:true});results.push({viewport,status:'synthetic-workflow-pass'});await page.close();
+
+   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/rest-and-persistence-'+viewport.width+'.png',fullPage:true});
+  });
  }
- // Distinct layout concepts: render actual working UI at four target widths.
  for(const concept of ['atlas','daybook','gateway'])for(const width of [360,390,768,1440]){
-  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[];page.on('pageerror',e=>errors.push({message:e.message,stack:e.stack}));page.on('dialog',d=>d.accept());
-  await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
-  await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
-  await page.goto(url+'?concept='+concept);
-  await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
-  await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return s.includes('set your start')||s.includes('Network not accepted:')||s.includes('Routing network did not load:');});
-  const loadedStatus=await page.locator('#status').innerText();assert.match(loadedStatus,/set your start/i,'Concept fixture failed to load: '+loadedStatus);
+  await scenario('concept-'+concept,{width,height:width<800?844:900},async page=>{
+   await page.goto(url+'?concept='+concept);await loadFixture(page);
   assert.equal(await page.locator('body').getAttribute('data-concept'),concept);
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-start.png'});
-  await page.locator('[data-place-id="start"]').click();
-  const entry=page.locator('[data-portage-id="'+p.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p.id+'"][data-side="exit"]');
-  await entry.waitFor({state:'visible'});await entry.click({force:true});await page.getByRole('button',{name:'Select this portage end'}).click();
-  await exit.waitFor({state:'visible'});await exit.click({force:true});await page.getByRole('button',{name:'Connect selected portage ends'}).click();
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
-  await page.locator('[data-place-id="camp"]').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+  await choosePlace(page,'start');
+  await connectCarry(page,p.id);
+  await choosePlace(page,'camp');await waitExtended(page);
   await page.waitForFunction(()=>!document.querySelector('#end').disabled);
-  if(concept==='atlas'&&width===390){await page.locator('[data-place-id="pickup"]').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));await page.locator('#end').click();assert.match(await page.locator('#days').innerText(),/Day endpoint only/);assert.ok(await page.locator('#rest-day').isDisabled());}
+  if(concept==='atlas'&&width===390){await choosePlace(page,'pickup');await waitExtended(page);await page.locator('#end').click();assert.match(await page.locator('#days').innerText(),/Day endpoint only/);await page.locator('#next').click();assert.ok(await page.locator('#rest-day').isDisabled());}
   if(concept==='atlas'&&width===1440){await page.locator('#finish').click();assert.match(await page.locator('#days').innerText(),/Designated campground endpoint/);}
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-trip.png'});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -187,43 +198,36 @@ try{
    await page.getByRole('button',{name:'View day on map'}).first().press('Enter');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'map');
   }
-  assert.deepEqual(errors,[]);results.push({concept,width,status:'concept-rendered-with-synthetic-fixture'});await page.close();
+
+  });
  }
- // Exact recovered source data, not synthetic coordinates. Map tiles remain mocked here;
- // external tile delivery is measured in the separate live cartography workflow.
- const actual=await readFile(root+'/isle-royale-map/expedition-preview/interactive-rehearsal-network.json').catch(e=>{if(e.code==='ENOENT')return null;throw e;});
- if(actual){
-  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push({message:e.message,stack:e.stack}));page.on('dialog',d=>d.accept());
-  await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
-  await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
+ const actual=await readFile(root+'/isle-royale-map/expedition-preview/interactive-rehearsal-network.json');
+ await scenario('candidate-seven-day',mobile,async page=>{
   await page.goto(url+'?rehearsal=1&demo=1');
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
   assert.equal(await page.locator('#place-choice option[value="chippewa-area"]').count(),0);
   assert.match(await page.locator('#rehearsal-warning').innerText(),/Chippewa connector and pickup excluded/);
-  await page.locator('[data-place-id="arrival"]').click();
-  const itinerary=['west-chickenbone','richie-canoe','intermediate','wood','richie-canoe','west-chickenbone','arrival'];
-  for(const [i,id] of itinerary.entries()){
-   await page.locator('[data-place-id="'+id+'"]').click();
-   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'),{},{timeout:60000});
+  await choosePlace(page,'arrival');assert.match(await page.locator('#status').innerText(),/Start set/);
+  for(const [i,day] of interiorDays.entries()){
+   await extendDay(page,day);
    assert.ok(await page.locator('[data-route-day="'+(i+1)+'"]').count()>0);
-   if(i<itinerary.length-1){await page.locator('#map-end').click();await page.locator('#map-next').click();}else await page.locator('#finish').click();
+   if(i<interiorDays.length-1){await page.locator('#map-end').click();await page.locator('#map-next').click();}else await page.locator('#finish').click();
   }
   assert.equal(await page.locator('#days .day').count(),7);
   assert.match(await page.locator('#status').innerText(),/Trip finished/);
   assert.ok(await page.locator('#export-gpx').isDisabled());assert.ok(await page.locator('#export-geojson').isDisabled());
   assert.equal(await page.evaluate(()=>localStorage.getItem('isle-royale-expedition-v1')),null);
-  assert.deepEqual(errors,[]);
   await page.screenshot({path:out+'/owner-demo-seven-day-candidate.png',fullPage:true});
-  results.push({status:'exact-candidate-geography-seven-day-rehearsal',width:390,days:7,chippewaExcluded:true,navigationExport:false});
-  await page.close();
-  const tampered=await browser.newPage();
-  await tampered.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
+ });
+ await scenario('candidate-tamper',mobile,async page=>{
   const bad=Buffer.from(actual);bad[10]^=1;
-  await tampered.route('**/interactive-rehearsal-network.json',r=>r.fulfill({status:200,contentType:'application/json',body:bad}));
-  await tampered.goto(url+'?rehearsal=1&demo=1');
-  await tampered.waitForFunction(()=>document.querySelector('#status').textContent.includes('Rehearsal integrity mismatch'));
-  assert.equal(await tampered.locator('[data-place-id]').count(),0);
-  await tampered.close();
- }
- console.log(JSON.stringify(results,null,2));
-}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+  await page.route('**/interactive-rehearsal-network.json',r=>r.fulfill({status:200,contentType:'application/json',body:bad}));
+  await page.goto(url+'?rehearsal=1&demo=1');
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Rehearsal integrity mismatch'));
+  assert.equal(await page.locator('[data-place-id]').count(),0);
+ });
+}finally{
+ await writeFile(out+'/scenarios.json',JSON.stringify(results,null,2));
+ await browser.close();await new Promise(resolve=>server.close(resolve));
+}
+if(results.some(r=>r.status!=='pass'))process.exitCode=1;

@@ -3,6 +3,8 @@ import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import {interiorDays,choosePlace,extendDay} from './isle-royale-browser-flow.mjs';
+import {interiorReviewScope} from '../public/isle-royale-map/expedition-preview/owner-review-network.mjs';
 import {execFileSync} from 'node:child_process';
 const root=path.resolve('public'),out='live-cartography-evidence';
 execFileSync(process.execPath,['--check',path.resolve(root,'isle-royale-map/expedition-preview/planner.mjs')],{stdio:'inherit'});
@@ -14,11 +16,8 @@ let candidate=null;
 if(pilot){
  const snapshot=JSON.parse(await readFile('routing-evidence/interactive-rehearsal-network.json','utf8'));
  if(snapshot.purpose!=='geographic-rehearsal-not-release'||snapshot.review!=='candidate-only')throw Error('Expected candidate-only evidence');
- const queue=JSON.parse(await readFile('routing-evidence/island-review-queue.json','utf8'));
- const clips=new Set(queue.water.filter(w=>w.artificialClip).map(w=>w.name));
- // Presentation metadata only; do not alter historical geometry or acceptance.
- for(const w of snapshot.water)if(clips.has(w.name))w.artificialClip=true;
- candidate=Buffer.from(JSON.stringify(snapshot));
+ // Retained visual regression uses the original snapshot, not fresh acquisition.
+ candidate=Buffer.from(JSON.stringify(interiorReviewScope(snapshot)));
 }
 const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(u.pathname));
@@ -95,10 +94,10 @@ try{
     await page.locator('#network').setInputFiles({name:'candidate-rehearsal.json',mimeType:'application/json',buffer:candidate});
     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
     await inspect(page,'topo','pilot-topo',width,responses);
-    await page.locator('[data-place-id="arrival"]').click();
-    for(const [i,id] of ['west-chickenbone','richie-canoe','intermediate','wood','chippewa-area'].entries()){
-     await page.locator('[data-place-id="'+id+'"]').click();
-     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'),{},{timeout:60000});
+    await choosePlace(page,'arrival');assert.match(await page.locator('#status').innerText(),/Start set/);
+    const days=interiorDays.slice(0,5);
+    for(const [i,day] of days.entries()){
+     await extendDay(page,day);
      assert.ok(await page.locator('[data-route-day="'+(i+1)+'"][data-route-emphasis="active"]').count()>0);
      if(i>0)assert.ok(await page.locator('[data-route-emphasis="muted"]').count()>0);
      if(i<4){await page.locator('#end').click();await page.locator('#next').click();}else{
@@ -114,7 +113,7 @@ try{
     const entrance=page.locator('.planning-carry:visible').first();
     await entrance.waitFor({state:'visible'});await entrance.click();
     assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage \d+.*mi[\s\S]*Candidate approach; access not accepted/);
-    assert.equal(await page.getByRole('button',{name:'Route to this approach'}).isDisabled(),true);
+    assert.equal(await page.locator('.leaflet-popup-content button').isDisabled(),true);
     await page.locator('.leaflet-popup-close-button').click();
     await page.locator('#route-overview').click();
     assert.equal(await page.locator('[data-route-emphasis="muted"]').count(),0);
