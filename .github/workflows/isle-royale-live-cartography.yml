@@ -9,12 +9,13 @@ on:
       - 'scripts/pressure-test-isle-royale-retained-pilot.mjs'
       - 'public/assets/isle-royale-*.mjs'
       - '.github/workflows/isle-royale-live-cartography.yml'
+      - '.github/workflows/isle-royale-expedition-browser.yml'
 permissions:
   contents: read
   actions: read
 concurrency:
   group: isle-royale-live-cartography-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   live-map:
     runs-on: ubuntu-24.04
@@ -40,7 +41,7 @@ jobs:
     # Reproducible visual/interaction evidence only. Live source acquisition
     # remains a separate mandatory gate; this does not authorize routing.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,10 +49,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Wait for successful routing evidence at this exact head
+        id: routing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 180); do
+            record="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/isle-royale-routing-evidence.yml/runs?head_sha=${GITHUB_SHA}&event=pull_request&per_page=20" --jq ".workflow_runs | map(select(.head_sha == \"${GITHUB_SHA}\")) | sort_by(.created_at) | last")"
+            status="$(jq -r '.status // empty' <<<"$record")"
+            conclusion="$(jq -r '.conclusion // empty' <<<"$record")"
+            run_id="$(jq -r '.id // empty' <<<"$record")"
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" != "success" ]; then
+                echo "Exact-head routing evidence did not pass: $conclusion"
+                exit 1
+              fi
+              echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Timed out waiting for exact-head routing evidence"
+          exit 1
       - uses: actions/download-artifact@v4
         with:
           name: isle-royale-routing-candidates
-          run-id: 47951063252
+          run-id: ${{ steps.routing.outputs.run_id }}
           github-token: ${{ github.token }}
           path: routing-evidence
       - name: Verify corrected candidate snapshot identity
