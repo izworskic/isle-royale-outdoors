@@ -35,6 +35,7 @@ const coastalBundle={schemaVersion:1,revision:'synthetic-coastal-ui-rehearsal',p
   {id:'camp-richie',name:'Synthetic Lake Richie campground',kind:'campground',overnight:true,waterId:'lake-richie',point:[48.04,-88.705],...coastalReview},
   {id:'coast-return-west',name:'Synthetic west shore return',kind:'dock',waterId:'superior-west',point:[48.0282023,-88.7987069],...coastalReview},
   {id:'coast-return-ne',name:'Synthetic northeastern coast return',kind:'dock',waterId:'superior-northeastern',point:[48.0427423,-88.7307845],...coastalReview},
+  {id:'northshore-route-point',name:'Synthetic north-shore route point',kind:'dock',waterId:'superior-north-shore',point:[48.0419214,-88.7844256],...coastalReview},
   {id:'coast-return-south',name:'Synthetic south shore return',kind:'dock',waterId:'superior-south-shore',point:[48.0189,-88.7300],...coastalReview}
  ],
  seams:[
@@ -70,18 +71,7 @@ async function loadCoastalFixture(page){
  await page.waitForFunction(()=>/set your start/.test(document.querySelector('#status').textContent));
  assert.match(await page.locator('#status').innerText(),/set your start/);
 }
-async function clickNorthShoreOnly(page){
- const p=await page.evaluate(()=>{
-  const path=document.querySelector('#map .leaflet-overlay-pane svg path.candidate-water-region-north-shore');
-  if(!path)throw Error('North-shore candidate mask is not rendered');
-  const b=path.getBBox(),m=path.getScreenCTM();
-  const q=new DOMPoint(b.x+b.width*.1,b.y+b.height*.9).matrixTransform(m);
-  const blockers=[...document.querySelectorAll('#map [data-place-id],#map [data-portage-id]')];
-  if(blockers.some(el=>{const r=el.getBoundingClientRect();return q.x>=r.left-8&&q.x<=r.right+8&&q.y>=r.top-8&&q.y<=r.bottom+8;}))throw Error('North-shore test point overlaps a marker');
-  return {x:q.x,y:q.y};
- });
- await page.mouse.click(p.x,p.y);
-}
+
 async function scenario(name,viewport,run){
  const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  try{await configure(page);await run(page);assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);results.push({name,viewport,status:'pass'});}
@@ -103,8 +93,7 @@ try{
    assert.ok(await page.locator('#export-gpx').isDisabled());
    assert.ok(await page.locator('#export-geojson').isDisabled());
    await page.locator('#fit-island').click();
-   await clickNorthShoreOnly(page);
-   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+   await choosePlace(page,'northshore-route-point');await waitExtended(page);
    await page.locator('#fit-island').click();
    await page.waitForFunction(()=>document.querySelectorAll('#map [data-portage-id]').length>=4);
    const entry=page.locator('[data-portage-id="'+p6.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p6.id+'"][data-side="exit"]');
