@@ -34,8 +34,9 @@ jobs:
         run: python scripts/acquire-isle-royale-coastal-archive.py --out coastal-source-archive --head "$(git rev-parse HEAD)"
       - name: Inspect original NOAA shoreline and ENC candidate coverage
         run: |
-          python -m pip install --disable-pip-version-check pyshp==2.3.1
+          python -m pip install --disable-pip-version-check pyshp==2.3.1 shapely==2.1.2 pyproj==3.7.2
           python scripts/inspect-isle-royale-coastal-archive.py --archive coastal-source-archive --out coastal-source-archive
+          python scripts/compile-isle-royale-superior-regions.py --water coastal-source-archive/usgs-3dhp-water-features.json --out coastal-source-archive/superior-regions
       - uses: actions/upload-artifact@v4
         if: always()
         with:

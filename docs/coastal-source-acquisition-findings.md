@@ -2,7 +2,7 @@
 
 Status: **HOLD / candidate evidence only**. Acquisition implementation head: `84c1d7a547d351d59280ce8525b54616bfae1e65`.
 
-The staged source artifact is approximately 107 MB and retained the original interior evidence ZIP with all three expected member hashes verified. It is a 90-day Actions artifact, not durable release storage.
+The staged source artifact is approximately 113 MB and retained the original interior evidence ZIP with all three expected member hashes verified. It is a 90-day Actions artifact, not durable release storage.
 
 ## NOAA 2009 Isle Royale shoreline / CUSP
 
@@ -21,7 +21,20 @@ The Michigan bulk package contains 499 S-57 cell files. Its catalog has 111 Lake
 
 ## USGS 3DHP
 
-The acquired service responses report 404 waterbody records and 1,179 flowline records in the requested island envelope. The EDH workunit layer returned zero records. The initial attempt saved metadata and counts, not full original waterbody/flowline geometry. Count-only evidence is insufficient for coastal compilation. The next acquisition step now requests the original 3DHP waterbody and flowline geometries as well.
+The second archive acquired full original feature responses: 404 waterbodies (14.56 MB) and 1,179 flowlines (2.17 MB). Every record in both responses is attributed to workunitid `NHD`; the sole `Ocean or Great Lake` waterbody is GNIS Lake Superior (`id3dhp` KYLWH), also NHD-derived. The queried EDH workunit layer returned zero features. This is 3DHP-hosted geometry, but it is not evidence of local EDH workunits or replacement EDH coverage. The Lake Superior feature has 328,788 vertices, 2,361 rings and is valid as a single polygon in the offline inspection. It exceeds the engine's 50,000-vertex mask limit and must be clipped into regional candidate components with explicit seam topology.
+
+## Candidate regional compilation
+
+An offline EPSG:32616 clipping experiment on the original Lake Superior polygon produced four candidate region masks, all below the 50,000-vertex engine limit:
+
+| Region | Components | Vertices | Artificial clip edges |
+|---|---:|---:|---:|
+| Western | 1 | 14,959 | 8 |
+| North shore | 3 | 7,900 | 16 |
+| Northeastern | 1 | 9,075 | 6 |
+| South shore | 3 | 7,808 | 14 |
+
+The region overlaps produce candidate seam areas, but those overlaps are still broad and their portal geometry has not been accepted. Artificial clip edges must not be counted as physical shoreline or used for offshore-distance calculations. The compiler and runtime seam graph remain separate work. These are clipped NHD-derived candidates, not NOAA-validated coastal routes.
 
 ## NOAA 2022 imagery
 
@@ -36,7 +49,7 @@ NPS national trails returned 71 features. The 2026 Greenstone PDF, Superior camp
 - NOAA bulk imagery index is returning HTTP 404; obtain original GeoTIFF tiles through the official distribution path and verify actual flight-line coverage.
 - The initial NOAA NSDE service endpoint was incorrect. Acquisition now uses the official NOAA InPort WAF metadata endpoint; that metadata does not replace actual project vector delivery.
 - The official MN0904A project vectors must be acquired or CUSP source lineage reconciled as candidate delivery; no silent substitution.
-- 3DHP waterbody/flowline geometries must be acquired and inspected; EDH workunit coverage is zero in the queried envelope.
+- 3DHP waterbody/flowline geometries are archived, but all acquired records are NHD-workunit lineage; EDH workunit coverage is zero in the queried envelope. Reconcile lineage and coverage before using them as accepted coastal evidence.
 - Parse ENC S-57 coverage polygons and inspect relevant cells/editions.
 - Create a durable immutable archive. Actions artifacts expire after 90 days and are staging only.
 - No coastal mask, regional mesh, landing, portage or exposure class is accepted or promoted.

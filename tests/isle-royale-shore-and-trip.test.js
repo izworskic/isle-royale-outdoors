@@ -156,3 +156,14 @@ test('same physical waterbody portages require an explicit named-area transition
  assert.throws(()=>n.compilePaddleNetwork(make(true,'wrong-area'),official),/identity mismatch/);
  const sameRegion=make();sameRegion.portages[0].exit.waterId='superior-west';sameRegion.portages[0].exit.point=[48.005,-88.805];assert.throws(()=>n.compilePaddleNetwork(sameRegion,official),/Unaccepted landing transition/);
 });
+
+test('artificial regional clip edges constrain masks but never masquerade as shoreline',async()=>{
+ const s=await shore,ring=[[0,0],[100,0],[100,100],[0,100],[0,0]];
+ const m=s.compileWaterMask({schemaVersion:1,units:'meters',revision:'tile',evidenceId:'fixture-only',polygons:[{rings:[ring]}],artificialEdges:[[0,0,0]]});
+ assert.equal(m.artificialEdgeCount,1);assert.equal(m.shoreEdgeCount,3);
+ assert.equal(m.inside([50,1]),true);assert.equal(m.inside([50,-1]),false);
+ assert.ok(m.shore([50,1])>40,'the artificial tile edge must not be measured as coast');
+ assert.equal(m.clearWithMargin([30,10],[70,10],20),true,'margin checks ignore artificial tile edges');
+ assert.equal(m.clear([50,1],[50,-1]),false,'tile edge still constrains the region mask');
+ assert.throws(()=>s.compileWaterMask({schemaVersion:1,units:'meters',revision:'tile',evidenceId:'fixture-only',polygons:[{rings:[ring]}],artificialEdges:[[0,0,8]]}));
+});

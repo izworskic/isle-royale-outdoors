@@ -62,13 +62,25 @@ export function compileWaterMask(input){
    return r.slice(0,-1).map(p=>[...p]);
   });
  });
+ const artificial=new Set();
+ if(input.artificialEdges!==undefined){
+  if(!Array.isArray(input.artificialEdges)||input.artificialEdges.length>50000)throw Error('Invalid artificial edge index');
+  for(const ref of input.artificialEdges){
+   if(!Array.isArray(ref)||ref.length!==3||!ref.every(Number.isInteger))throw Error('Invalid artificial edge reference');
+   const [polygon,ring,edge]=ref;
+   if(!polygons[polygon]||!polygons[polygon][ring]||edge<0||edge>=polygons[polygon][ring].length)throw Error('Artificial edge reference outside mask');
+   const key=ref.join(':');if(artificial.has(key))throw Error('Duplicate artificial edge reference');artificial.add(key);
+  }
+ }
  const edges=polygons.flatMap((rings,polygon)=>rings.flatMap((r,ring)=>r.map((a,i)=>{
-  const b=r[(i+1)%r.length];
-  return {a,b,polygon,ring,box:[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]};
+  const b=r[(i+1)%r.length],isArtificial=artificial.has([polygon,ring,i].join(':'));
+  return {a,b,polygon,ring,artificial:isArtificial,box:[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]};
  })));
  const outers=polygons.map(r=>r[0]),all=outers.flat();
  const bounds=[Math.min(...all.map(p=>p[0])),Math.min(...all.map(p=>p[1])),Math.max(...all.map(p=>p[0])),Math.max(...all.map(p=>p[1]))];
- const tree=edgeTree([...edges]);
+ const tree=edgeTree([...edges]),shoreEdges=edges.filter(e=>!e.artificial);
+ if(!shoreEdges.length)throw Error('Water mask has no physical shoreline edges');
+ const shoreTree=edgeTree([...shoreEdges]);
  const inside=(p,spend=noop)=>{
   if(!valid(p)||p[0]<bounds[0]||p[0]>bounds[2]||p[1]<bounds[1]||p[1]>bounds[3])return false;
   const parity=new Map();
@@ -84,15 +96,15 @@ export function compileWaterMask(input){
   return !boundary&&[...parity].some(([polygon,set])=>set.has(0)&&set.size===1);
  };
  const clear=(a,b,spend=noop)=>inside(a,spend)&&inside(b,spend)&&!visit(tree,[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])],e=>intersects(a,b,e.a,e.b),spend);
- const shore=(p,spend=noop)=>nearest(tree,p,Infinity,spend);
+ const shore=(p,spend=noop)=>nearest(shoreTree,p,Infinity,spend);
  const clearWithMargin=(a,b,margin,spend=noop)=>{
   if(!Number.isFinite(margin)||margin<0||margin>100)throw Error('Invalid modeled margin');
   if(!clear(a,b,spend))return false;
   if(!margin)return true;
   const box=[Math.min(a[0],b[0])-margin,Math.min(a[1],b[1])-margin,Math.max(a[0],b[0])+margin,Math.max(a[1],b[1])+margin];
-  return !visit(tree,box,e=>Math.min(pointSegment(a,e.a,e.b),pointSegment(b,e.a,e.b),pointSegment(e.a,a,b),pointSegment(e.b,a,b))<margin,spend);
+  return !visit(shoreTree,box,e=>Math.min(pointSegment(a,e.a,e.b),pointSegment(b,e.a,e.b),pointSegment(e.a,a,b),pointSegment(e.b,a,b))<margin,spend);
  };
- return {revision:input.revision,evidenceId:input.evidenceId,bounds,inside,clear,clearWithMargin,shore,edgeCount:edges.length,indexed:true,polygonCount:polygons.length};
+ return {revision:input.revision,evidenceId:input.evidenceId,bounds,inside,clear,clearWithMargin,shore,edgeCount:edges.length,indexed:true,polygonCount:polygons.length,shoreEdgeCount:shoreEdges.length,artificialEdgeCount:artificial.size};
 }
 class Queue{
  constructor(){this.a=[];}
