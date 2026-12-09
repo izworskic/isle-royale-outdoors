@@ -5,7 +5,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 const root=path.resolve('public'),out='expedition-browser-evidence';await mkdir(out,{recursive:true});
 const official=JSON.parse(await readFile(root+'/isle-royale-map/data/official-portages-2026.json','utf8'));
-const p=official.portages.find(p=>p.number===10),review={review:'accepted',evidenceId:'synthetic-only',reviewReceipt:'browser-fixture-not-geographic-review'};
+const p=official.portages.find(p=>p.number===10),review={review:'accepted-planning',evidenceId:'synthetic-only',reviewReceipt:'browser-fixture-not-geographic-review'};
 const ring=x=>[[x,48],[x+.01,48],[x+.01,48.01],[x,48.01],[x,48]];
 const bundle={schemaVersion:1,revision:'synthetic-browser-fixture',...review,water:[{id:'a',name:p.from,rings:[ring(-88.8)],source:'synthetic',...review},{id:'b',name:p.to,rings:[ring(-88.78)],source:'synthetic',...review}],portages:[{officialPortageId:p.id,...review,entry:{id:'in',waterId:'a',point:[48.005,-88.792],...review},exit:{id:'out',waterId:'b',point:[48.005,-88.778],...review},geometry:[[48.005,-88.792],[48.005,-88.778]]}],places:[{id:'start',name:'Fixture drop-off',kind:'dock',waterId:'a',point:[48.004,-88.798],...review},{id:'camp',name:'Fixture camp',kind:'campground',overnight:true,waterId:'b',point:[48.006,-88.775],...review},{id:'pickup',name:'Fixture pickup',kind:'pickup',waterId:'b',point:[48.008,-88.772],...review}]};
 const server=createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(url.pathname));if(!file.startsWith(root+path.sep))throw Error('Invalid path');const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json','.css':'text/css'};const bytes=await readFile(file);res.writeHead(200,{'Content-Type':types[path.extname(file)]??'application/octet-stream'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
@@ -65,7 +65,7 @@ try{
   const exitMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="exit"]');
   await entryMarker.waitFor({state:'visible'});await entryMarker.click({force:true});
   const portagePopup=await page.locator('.leaflet-popup-content').innerText();
-  assert.match(portagePopup,/NPS-carry-candidate:10/);
+  assert.match(portagePopup,/synthetic-portage-fixture:10/);
   assert.match(portagePopup,/entry \\d+\\.\\d m \\+ exit \\d+\\.\\d m/);
   await page.getByRole('button',{name:'Select this portage end'}).click();
   assert.match(await page.locator('#route-hint').innerText(),/opposite endpoint marker/);
@@ -73,7 +73,7 @@ try{
   await page.getByRole('button',{name:'Connect selected portage ends'}).click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   assert.match(await page.locator('#days').innerText(),/0.20 mi portage/);
-  assert.match(await page.locator('#days').innerText(),/Evidence ID: NPS-carry-candidate:10/);
+  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
   assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \\d+\\.\\d m \\+ exit \\d+\\.\\d m/);
   await page.locator('#edit-mode').click();
   const routeLine=page.locator('path.route-editable').first();await routeLine.scrollIntoViewIfNeeded();
@@ -149,7 +149,12 @@ try{
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'));
   assert.equal(await page.locator('body').getAttribute('data-concept'),concept);
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-start.png'});
-  await page.locator('[data-place-id="start"]').click();await page.locator('[data-place-id="camp"]').click();
+  await page.locator('[data-place-id="start"]').click();
+  const entry=page.locator('[data-portage-id="'+p.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p.id+'"][data-side="exit"]');
+  await entry.waitFor({state:'visible'});await entry.click({force:true});await page.getByRole('button',{name:'Select this portage end'}).click();
+  await exit.waitFor({state:'visible'});await exit.click({force:true});await page.getByRole('button',{name:'Connect selected portage ends'}).click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
+  await page.locator('[data-place-id="camp"]').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   await page.waitForFunction(()=>!document.querySelector('#end').disabled);
   if(concept==='atlas'&&width===390){await page.locator('[data-place-id="pickup"]').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));await page.locator('#end').click();assert.match(await page.locator('#days').innerText(),/Day endpoint only/);assert.ok(await page.locator('#rest-day').isDisabled());}
   if(concept==='atlas'&&width===1440){await page.locator('#finish').click();assert.match(await page.locator('#days').innerText(),/Designated campground endpoint/);}
