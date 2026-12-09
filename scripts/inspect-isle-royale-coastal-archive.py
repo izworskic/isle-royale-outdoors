@@ -33,6 +33,8 @@ def audit_enc(catalog_path,archive_path):
         for cell in ids: cells[cell]={"title":title,"inBulkZip":f"ENC_ROOT/{cell}/{cell}.000" in members}
     return {"catalogLakeSuperiorCells":list(cells.values()),"bulkCellMembers":sum(1 for v in cells.values() if v["inBulkZip"]),"status":"candidate-catalog-coverage-found" if cells else "hold-no-lake-superior-cells"}
 def audit_imagery(tileindex_path,water_path):
+    if not pathlib.Path(tileindex_path).is_file():
+        return {"status":"hold-imagery-index-unavailable","tileIndexFeatures":0,"crs":None,"fieldNames":[],"islandLandComponents":0,"tilesIntersectingIslandPlus500m":0,"selectedTiles":[],"limitation":"The provider tile-index archive was not acquired. Metadata or catalog bounds are not proof of imagery coverage."}
     with zipfile.ZipFile(tileindex_path) as z:
         members=z.namelist();shp=next((n for n in members if n.lower().endswith(".shp")),None)
         if not shp: raise ValueError("NOAA imagery tile index has no shapefile")
@@ -63,6 +65,6 @@ def main():
     root=pathlib.Path(a.archive);out=pathlib.Path(a.out);out.mkdir(parents=True,exist_ok=True)
     report={"status":"candidate-inspection-only","cusp":audit_cusp(root/"noaa-cusp-great-lakes.zip"),"enc":audit_enc(root/"noaa-enc-mi-catalog.xml",root/"noaa-enc-mi.zip"),"imagery":audit_imagery(root/"noaa-imagery-tile-index.zip",root/"usgs-3dhp-water-features.json")}
     (out/"coastal-geometry-source-audit.json").write_text(json.dumps(report,indent=2)+"\n")
-    print(json.dumps({"status":report["status"],"cusp":{"totalFeatures":report["cusp"]["totalFeatures"],"isleRoyaleSurveyFeatures":report["cusp"]["isleRoyaleSurveyFeatures"],"surveySources":report["cusp"]["surveySources"]},"enc":{"catalogLakeSuperiorCells":len(report["enc"]["catalogLakeSuperiorCells"]),"bulkCellMembers":report["enc"]["bulkCellMembers"]},"imagery":{"tileIndexFeatures":report["imagery"]["tileIndexFeatures"],"crs":report["imagery"]["crs"],"tilesIntersectingIslandPlus500m":report["imagery"]["tilesIntersectingIslandPlus500m"],"fieldNames":report["imagery"]["fieldNames"]}},indent=2))
+    print(json.dumps({"status":report["status"],"cusp":{"totalFeatures":report["cusp"]["totalFeatures"],"isleRoyaleSurveyFeatures":report["cusp"]["isleRoyaleSurveyFeatures"],"surveySources":report["cusp"]["surveySources"]},"enc":{"catalogLakeSuperiorCells":len(report["enc"]["catalogLakeSuperiorCells"]),"bulkCellMembers":report["enc"]["bulkCellMembers"]},"imagery":report["imagery"]},indent=2))
     if report["cusp"]["status"]!="candidate-vector-coverage-found" or report["enc"]["status"]!="candidate-catalog-coverage-found": raise SystemExit(1)
 if __name__=="__main__": main()
