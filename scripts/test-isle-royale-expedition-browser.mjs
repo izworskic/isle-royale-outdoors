@@ -35,7 +35,8 @@ try{
    assert.equal(await page.evaluate(()=>document.activeElement.id),'network');
   }else assert.ok(await shortcut.isHidden());
   await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'));
+  await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return s.includes('set your start')||s.includes('Routing network did not load:')||s.includes('Network not accepted:')||s.includes('Official portage table unavailable');});
+  const networkStatus=await page.locator('#status').innerText();assert.match(networkStatus,/set your start/,'Preview network failed to load: '+networkStatus+'; page errors: '+errors.join(' | '));
   if(small){
    await initialFold('Choose starting place');
    await shortcut.press('Enter');
