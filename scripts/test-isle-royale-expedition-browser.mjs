@@ -56,6 +56,7 @@ try{
   const firstWater=page.locator('.leaflet-overlay-pane svg path').first();await firstWater.scrollIntoViewIfNeeded();const bounds=await firstWater.boundingBox();assert.ok(bounds);await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   // Explicit user-directed portage: choose the entry marker, then the opposite exit marker.
+  await page.locator('#fit-route').click();
   const entryMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="entry"]');
   const exitMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="exit"]');
   await entryMarker.waitFor({state:'visible'});await entryMarker.click({force:true});
