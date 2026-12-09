@@ -91,3 +91,15 @@ test('production receipt gate requires an independent reviewer, evidence and exa
   assert.ok(interiorReceiptError(invalid,pin));
  }
 });
+
+test('receipt approval uses officialPortageId and separately approves both approaches',async()=>{
+ const {interiorApprovalRecordsError}=await load,pin={receiptSha256:'r'.repeat(64)};
+ const accepted={review:'accepted-planning',reviewReceipt:pin.receiptSha256};
+ const portage={...accepted,id:'lake-richie',officialPortageId:'intermediate-lake-lake-richie',entry:{...accepted,id:'p3-a'},exit:{...accepted,id:'p3-b'}};
+ const bundle={water:[],portages:[portage],places:[]},receipt={acceptedIds:['lake-richie','p3-a','p3-b']};
+ assert.match(interiorApprovalRecordsError(bundle,receipt,pin),/official portage connector/);
+ receipt.acceptedIds.push('intermediate-lake-lake-richie');
+ assert.equal(interiorApprovalRecordsError(bundle,receipt,pin),null);
+ receipt.acceptedIds=receipt.acceptedIds.filter(id=>id!=='p3-b');
+ assert.match(interiorApprovalRecordsError(bundle,receipt,pin),/official portage connector/);
+});
