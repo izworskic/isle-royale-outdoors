@@ -117,3 +117,18 @@ The 1:45,000 regional cells are the useful detailed coverage candidates. CATCOV=
 **Still on HOLD:** actual imagery raster downloads and visual inspection; MN0904A survey-vector reconciliation; full ENC feature-layer inspection; EDH coverage (zero local workunits returned, with current 3DHP records retaining NHD lineage); durable immutable evidence archive; independently reviewed coastal geometry, regional seams, access and exposure classification; and all 16 portage dispositions.
 
 The Actions artifact remains temporary staging, not the durable archive. No coastal route or safety conclusion is accepted by this update.
+
+
+## Engineering verification at the current PR head
+
+Current PR head: `e03895b10b2b528f272000bc1e7c356527b9d618` (owner-approved branch remains `release/interior-expedition-planning`).
+
+At the immediately preceding exact implementation head `3a4c57299b47f89862467173fcc6ed67964f1a85`:
+- Repository CI: 144 passed, 0 failed.
+- Expedition browser preview: passed.
+- Live cartography: passed.
+- Retained pilot cartography: passed.
+
+The subsequent change at `e03895b10b2b528f272000bc1e7c356527b9d618` updates this evidence review document only. Its exact-head CI must still be checked before calling the current head green.
+
+The above existing checks do not constitute expanded coastal browser acceptance. No actual coastal routes, coast-to-interior journeys or partial circumnavigation have been exercised in the visitor planner. The regional mask and seam mechanics have synthetic tests only. No coastal safety or navigation claims are authorized.
