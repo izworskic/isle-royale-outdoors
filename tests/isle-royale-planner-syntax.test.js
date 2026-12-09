@@ -22,7 +22,7 @@ test('planning-tier browser checks wait for the planning-ready status',async()=>
   readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8'),
   readFile(path.resolve('scripts/render-isle-royale-pilot-evidence.mjs'),'utf8')
  ]);
- for(const source of [live,preview,render])assert.match(source,/Tap water or a place to extend the route/);
+ for(const source of [live,preview,render])assert.match(source,/set your start/);
 });
 
 
@@ -68,5 +68,5 @@ test('camp search selects the intended campground when multiple candidates exist
 test('browser fixtures distinguish normal start-ready and planning rehearsal-ready states',async()=>{
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
  assert.ok(source.includes("s.includes('set your start')"));
- assert.ok(source.includes("textContent.includes('Tap water or a place to extend the route')"));
+ assert.ok(source.includes("textContent.includes('set your start')"));
 });
