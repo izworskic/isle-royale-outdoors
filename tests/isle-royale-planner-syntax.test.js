@@ -22,7 +22,7 @@ test('planning-tier browser checks wait for the planning-ready status',async()=>
   readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8'),
   readFile(path.resolve('scripts/render-isle-royale-pilot-evidence.mjs'),'utf8')
  ]);
- for(const source of [live,preview,render])assert.match(source,/Tap water or a place to extend route/);
+ for(const source of [live,preview,render])assert.match(source,/set your start/);
 });
 
 
