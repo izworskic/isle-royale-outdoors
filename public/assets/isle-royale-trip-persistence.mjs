@@ -70,7 +70,7 @@ export function restoreTrip(network,doc){
   if(d.restDay===true){
    if(!d.ended||d.legs.length||d.waypoints.length!==1||(raw.finished&&i===raw.days.length-1))throw Error('Invalid saved rest day');
    result=restDay(result);
-  }else if(d.ended){const legacyVerified=d.overnightVerified===undefined&&points.at(-1).kind==='campground'&&points.at(-1).overnight===true;result=endDay(result,{overnightVerified:d.overnightVerified===true||legacyVerified,finish:raw.finished&&i===raw.days.length-1});}
+  }else if(d.ended){const legacyVerified=d.overnightVerified===undefined&&!(raw.finished&&i===raw.days.length-1)&&points.at(-1).kind==='campground'&&points.at(-1).overnight===true;result=endDay(result,{overnightVerified:d.overnightVerified===true||legacyVerified,finish:raw.finished&&i===raw.days.length-1});}
   else if(i!==raw.days.length-1||raw.finished)throw Error('Invalid saved day boundary');
  }
  if(result.finished!==raw.finished)throw Error('Invalid finish state');
