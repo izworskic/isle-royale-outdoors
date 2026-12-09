@@ -15,6 +15,7 @@ export function interiorReceiptError(receipt,pin){
  if(!nonempty(reviewer?.name)||!nonempty(reviewer?.role)||!nonempty(reviewer?.session)||reviewer?.independence!=='INDEPENDENT'||!validReviewUrl)return 'Geographic receipt lacks an independently identified reviewer and review record';
  if(!Array.isArray(receipt?.evidence)||!receipt.evidence.length||!receipt.evidence.every(nonempty))return 'Geographic receipt lacks source evidence';
  if(!Array.isArray(receipt?.acceptedIds)||!receipt.acceptedIds.length||new Set(receipt.acceptedIds).size!==receipt.acceptedIds.length||!receipt.acceptedIds.every(nonempty))return 'Geographic receipt accepted feature list is invalid';
+ if(receipt.acceptedIds.some(id=>EXCLUDED_ANCHOR_IDS.has(id)||id==='chippewa-area'))return 'Geographic receipt accepts Chippewa Harbor or portage 5 features that are excluded from this release';
  return null;
 }
 export function interiorReleaseScopeError(bundle){
