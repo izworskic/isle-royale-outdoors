@@ -11,20 +11,38 @@ const officialPortages=await readFile(root+'/isle-royale-map/data/official-porta
 const p=official.portages.find(p=>p.number===10),review={review:'accepted-planning',evidenceId:'synthetic-only',reviewReceipt:'browser-fixture-not-geographic-review'};
 const ring=x=>[[x,48],[x+.01,48],[x+.01,48.01],[x,48.01],[x,48]];
 const bundle={schemaVersion:1,revision:'synthetic-browser-fixture',purpose:'accepted-planning-not-navigation',...review,water:[{id:'a',name:p.from,rings:[ring(-88.8)],source:'synthetic',...review},{id:'b',name:p.to,rings:[ring(-88.79)],source:'synthetic',...review}],portages:[{officialPortageId:p.id,...review,evidenceId:'synthetic-portage-fixture:10',entry:{id:'in',waterId:'a',point:[48.005,-88.792],...review},exit:{id:'out',waterId:'b',point:[48.005,-88.788],...review},geometry:[[48.005,-88.792],[48.005,-88.788]]}],places:[{id:'start',name:'Fixture drop-off',kind:'dock',waterId:'a',point:[48.004,-88.798],...review},{id:'camp',name:'Fixture camp',kind:'campground',overnight:true,waterId:'b',point:[48.006,-88.785],...review},{id:'camp-a',name:'Start Lake Campground',kind:'campground',overnight:true,waterId:'a',point:[48.006,-88.795],...review},{id:'pickup',name:'Fixture pickup',kind:'pickup',waterId:'b',point:[48.008,-88.782],...review}]};
-const coastalReview={review:'accepted-planning',evidenceId:'synthetic-coastal-ui-fixture',reviewReceipt:'synthetic-browser-fixture-not-geographic-review'};
+const coastalReview={review:'candidate-only',evidenceId:'synthetic-coastal-ui-fixture'};
 const utmRing=(west,south,east,north)=>[[west,south],[east,south],[east,north],[west,north],[west,south]];
-const p6=official.portages.find(p=>p.number===6);
-const coastalEntry={id:'chippewa-entry',waterId:'superior-east',areaId:'Chippewa Harbor',point:[48.04,-88.75],...coastalReview};
-const coastalExit={id:'richie-exit',waterId:'lake-richie',areaId:'Lake Richie',point:[48.03,-88.71],...coastalReview};
-const coastalBundle={schemaVersion:1,revision:'synthetic-coastal-ui-fixture',purpose:'accepted-planning-not-navigation',requirePortageAccessAreas:true,...coastalReview,
+const p6=official.portages.find(p=>p.number===6),p7=official.portages.find(p=>p.number===7);
+const coastalEntry={id:'chippewa-entry',waterId:'superior-northeastern',areaId:'Chippewa Harbor',point:[48.04,-88.75],...coastalReview};
+const coastalExit={id:'richie-exit-6',waterId:'lake-richie',areaId:'Lake Richie',point:[48.03,-88.71],...coastalReview};
+const moskeyEntry={id:'moskey-entry-7',waterId:'superior-south-shore',areaId:'Moskey Basin',point:[48.0184207,-88.7326522],...coastalReview};
+const richie7Exit={id:'richie-exit-7',waterId:'lake-richie',areaId:'Lake Richie',point:[48.0301,-88.7101],...coastalReview};
+const coastalBundle={schemaVersion:1,revision:'synthetic-coastal-ui-rehearsal',purpose:'geographic-rehearsal-not-release',requirePortageAccessAreas:true,...coastalReview,
  water:[
-  {schemaVersion:1,revision:'synthetic-coastal-ui-fixture',id:'superior-west',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'western',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(364900,5320500,366800,5321800)]}],artificialEdges:[[0,0,0]],source:'synthetic-coastal-source',...coastalReview},
-  {schemaVersion:1,revision:'synthetic-coastal-ui-fixture',id:'superior-east',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'north-shore',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(366000,5320500,370000,5322300)]}],artificialEdges:[[0,0,0]],source:'synthetic-coastal-source',...coastalReview},
-  {schemaVersion:1,revision:'synthetic-coastal-ui-fixture',id:'lake-richie',name:'Lake Richie',waterBodyId:'lake-richie',regionId:'interior',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(372200,5320000,373100,5323000)]}],artificialEdges:[],source:'synthetic-interior-source',...coastalReview}
+  {schemaVersion:1,revision:'synthetic-coastal-ui-rehearsal',id:'superior-west',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'western',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(364900,5320500,366800,5321800)]}],artificialEdges:[[0,0,0]],source:'synthetic-coastal-source',...coastalReview},
+  {schemaVersion:1,revision:'synthetic-coastal-ui-rehearsal',id:'superior-north-shore',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'north-shore',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(366000,5321500,369500,5323500)]}],artificialEdges:[[0,0,0]],source:'synthetic-coastal-source',...coastalReview},
+  {schemaVersion:1,revision:'synthetic-coastal-ui-rehearsal',id:'superior-northeastern',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'northeastern',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(369000,5320500,372000,5323500)]}],artificialEdges:[[0,0,0]],source:'synthetic-coastal-source',...coastalReview},
+  {schemaVersion:1,revision:'synthetic-coastal-ui-rehearsal',id:'superior-south-shore',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'south-shore',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(365500,5318500,372000,5321000)]}],artificialEdges:[[0,0,0]],source:'synthetic-coastal-source',...coastalReview},
+  {schemaVersion:1,revision:'synthetic-coastal-ui-rehearsal',id:'lake-richie',name:'Lake Richie',waterBodyId:'lake-richie',regionId:'interior',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(372200,5320000,373100,5323000)]}],artificialEdges:[],source:'synthetic-interior-source',...coastalReview}
  ],
- portages:[{officialPortageId:p6.id,sameWaterBodyTransition:false,...coastalReview,evidenceId:'synthetic-portage-fixture:6',entry:coastalEntry,exit:coastalExit,geometry:[coastalEntry.point,coastalExit.point]}],
- places:[{id:'start-west',name:'Synthetic west shore start',kind:'dock',waterId:'superior-west',point:[48.03,-88.81],...coastalReview},{id:'camp-richie',name:'Synthetic Lake Richie campground',kind:'campground',overnight:true,waterId:'lake-richie',point:[48.04,-88.705],...coastalReview}],
- seams:[{id:'west-east-overlap',...coastalReview,evidenceId:'synthetic-superior-seam',from:{id:'west-seam',waterId:'superior-west',point:[48.03,-88.79],...coastalReview,evidenceId:'synthetic-superior-seam'},to:{id:'east-seam',waterId:'superior-east',point:[48.03,-88.79],...coastalReview,evidenceId:'synthetic-superior-seam'}}]
+ portages:[
+  {officialPortageId:p6.id,sameWaterBodyTransition:false,...coastalReview,evidenceId:'synthetic-portage-fixture:6',entry:coastalEntry,exit:coastalExit,geometry:[coastalEntry.point,coastalExit.point]},
+  {officialPortageId:p7.id,sameWaterBodyTransition:false,...coastalReview,evidenceId:'synthetic-portage-fixture:7',entry:moskeyEntry,exit:richie7Exit,geometry:[moskeyEntry.point,richie7Exit.point]}
+ ],
+ places:[
+  {id:'start-west',name:'Synthetic west shore start',kind:'dock',waterId:'superior-west',point:[48.03,-88.81],...coastalReview},
+  {id:'camp-richie',name:'Synthetic Lake Richie campground',kind:'campground',overnight:true,waterId:'lake-richie',point:[48.04,-88.705],...coastalReview},
+  {id:'coast-return-west',name:'Synthetic west shore return',kind:'dock',waterId:'superior-west',point:[48.0282023,-88.7987069],...coastalReview},
+  {id:'coast-return-ne',name:'Synthetic northeastern coast return',kind:'dock',waterId:'superior-northeastern',point:[48.0427423,-88.7307845],...coastalReview},
+  {id:'coast-return-south',name:'Synthetic south shore return',kind:'dock',waterId:'superior-south-shore',point:[48.0189,-88.7300],...coastalReview}
+ ],
+ seams:[
+  {id:'west-north-shore',...coastalReview,evidenceId:'synthetic-superior-seam:west-north',from:{id:'west-north-seam',waterId:'superior-west',point:[48.0341523,-88.7922064],...coastalReview,evidenceId:'synthetic-superior-seam:west-north'},to:{id:'north-west-seam',waterId:'superior-north-shore',point:[48.0341523,-88.7922064],...coastalReview,evidenceId:'synthetic-superior-seam:west-north'}},
+  {id:'north-shore-northeastern',...coastalReview,evidenceId:'synthetic-superior-seam:north-ne',from:{id:'north-ne-seam',waterId:'superior-north-shore',point:[48.0423862,-88.7542528],...coastalReview,evidenceId:'synthetic-superior-seam:north-ne'},to:{id:'ne-north-seam',waterId:'superior-northeastern',point:[48.0423862,-88.7542528],...coastalReview,evidenceId:'synthetic-superior-seam:north-ne'}},
+  {id:'northeastern-south-shore',...coastalReview,evidenceId:'synthetic-superior-seam:ne-south',from:{id:'ne-south-seam',waterId:'superior-northeastern',point:[48.0269033,-88.7369606],...coastalReview,evidenceId:'synthetic-superior-seam:ne-south'},to:{id:'south-ne-seam',waterId:'superior-south-shore',point:[48.0269033,-88.7369606],...coastalReview,evidenceId:'synthetic-superior-seam:ne-south'}},
+  {id:'south-shore-western',...coastalReview,evidenceId:'synthetic-superior-seam:south-west',from:{id:'south-west-seam',waterId:'superior-south-shore',point:[48.0260065,-88.7952772],...coastalReview,evidenceId:'synthetic-superior-seam:south-west'},to:{id:'west-south-seam',waterId:'superior-west',point:[48.0260065,-88.7952772],...coastalReview,evidenceId:'synthetic-superior-seam:south-west'}}
+ ]
 };
 const server=createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(url.pathname));if(!file.startsWith(root+path.sep))throw Error('Invalid path');const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json','.css':'text/css'};const bytes=await readFile(file);res.writeHead(200,{'Content-Type':types[path.extname(file)]??'application/octet-stream'});res.end(bytes);}catch{res.writeHead(404);res.end();}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -52,14 +70,13 @@ async function loadCoastalFixture(page){
  await page.waitForFunction(()=>/set your start/.test(document.querySelector('#status').textContent));
  assert.match(await page.locator('#status').innerText(),/set your start/);
 }
-async function clickOverlapCenter(page){
+async function clickNorthShoreOnly(page){
  const p=await page.evaluate(()=>{
   const paths=[...document.querySelectorAll('#map .leaflet-overlay-pane svg path')].slice(0,2);
-  if(paths.length!==2)throw Error('Expected two regional mask paths');
-  const bounds=paths.map(el=>{const b=el.getBBox(),m=el.getScreenCTM(),pts=[[b.x,b.y],[b.x+b.width,b.y],[b.x+b.width,b.y+b.height],[b.x,b.y+b.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(m));return {left:Math.min(...pts.map(p=>p.x)),right:Math.max(...pts.map(p=>p.x)),top:Math.min(...pts.map(p=>p.y)),bottom:Math.max(...pts.map(p=>p.y))};});
-  const left=Math.max(bounds[0].left,bounds[1].left),right=Math.min(bounds[0].right,bounds[1].right),top=Math.max(bounds[0].top,bounds[1].top),bottom=Math.min(bounds[0].bottom,bounds[1].bottom);
-  if(right<=left||bottom<=top)throw Error('Regional mask paths do not overlap on screen');
-  return {x:(left+right)/2,y:(top+bottom)/2};
+  if(paths.length!==2)throw Error('Expected western and north-shore mask paths');
+  const b=paths[1].getBBox(),m=paths[1].getScreenCTM();
+  const q=new DOMPoint(b.x+b.width*.75,b.y+b.height*.5).matrixTransform(m);
+  return {x:q.x,y:q.y};
  });
  await page.mouse.click(p.x,p.y);
 }
@@ -74,11 +91,15 @@ const desktop={width:1440,height:900},mobile={width:390,height:844};
 try{
  for(const viewport of [desktop,mobile]){
   await scenario('coastal-mixed-itinerary',viewport,async page=>{
-   await page.goto(url);await loadCoastalFixture(page);await choosePlace(page,'start-west');
+   await page.goto(url+'?rehearsal=1');await loadCoastalFixture(page);await choosePlace(page,'start-west');
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
-   await clickOverlapCenter(page);
+   assert.match(await page.locator('#rehearsal-warning').innerText(),/candidate/i);
+   assert.ok(await page.locator('#export-gpx').isDisabled());
+   assert.ok(await page.locator('#export-geojson').isDisabled());
+   await page.locator('#fit-island').click();
+   await clickNorthShoreOnly(page);
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
-   await page.locator('#fit-route').click();
+   await page.locator('#fit-island').click();
    const entry=page.locator('[data-portage-id="'+p6.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p6.id+'"][data-side="exit"]');
    await entry.waitFor({state:'visible'});await entry.click();
    assert.match(await page.locator('.leaflet-popup-content').innerText(),/Chippewa Harbor → Lake Richie/);
@@ -87,8 +108,21 @@ try{
    await page.getByRole('button',{name:'Connect selected portage ends'}).click();
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
    await choosePlace(page,'camp-richie');await waitExtended(page);
-   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:6/);
-   assert.match(await page.locator('#days').innerText(),/1\.20 mi portage/);
+   await page.locator('#fit-island').click();
+   const p7exit=page.locator('[data-portage-id="'+p7.id+'"][data-side="exit"]'),p7entry=page.locator('[data-portage-id="'+p7.id+'"][data-side="entry"]');
+   await p7exit.waitFor({state:'visible'});await p7exit.click();
+   await page.getByRole('button',{name:'Select this portage end'}).click();
+   await p7entry.waitFor({state:'visible'});await p7entry.click();
+   await page.getByRole('button',{name:'Connect selected portage ends'}).click();
+   await waitExtended(page);
+   await choosePlace(page,'coast-return-west');await waitExtended(page);
+   await choosePlace(page,'coast-return-ne');await waitExtended(page);
+   await choosePlace(page,'coast-return-south');await waitExtended(page);
+   const itinerary=await page.locator('#days').innerText();
+   assert.match(itinerary,/Evidence ID: synthetic-portage-fixture:6/);
+   assert.match(itinerary,/Evidence ID: synthetic-portage-fixture:7/);
+   assert.match(itinerary,/1\.20 mi portage/);
+   assert.match(itinerary,/2\.00 mi portage/);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   });
   await scenario('map-and-portage',viewport,async page=>{

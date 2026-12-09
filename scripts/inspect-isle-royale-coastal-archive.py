@@ -68,6 +68,8 @@ def main():
     root=pathlib.Path(a.archive);out=pathlib.Path(a.out);out.mkdir(parents=True,exist_ok=True)
     report={"status":"candidate-inspection-only","cusp":audit_cusp(root/"noaa-cusp-great-lakes.zip"),"enc":audit_enc(root/"noaa-enc-mi-catalog.xml",root/"noaa-enc-mi.zip"),"imagery":audit_imagery(root/"noaa-imagery-tile-index.zip",root/"usgs-3dhp-water-features.json")}
     (out/"coastal-geometry-source-audit.json").write_text(json.dumps(report,indent=2)+"\n")
+    selected=report["imagery"].get("selectedTiles",[])
+    (out/"selected-imagery-tiles.json").write_text(json.dumps(selected,indent=2)+"\n")
     print(json.dumps({"status":report["status"],"cusp":{"totalFeatures":report["cusp"]["totalFeatures"],"isleRoyaleSurveyFeatures":report["cusp"]["isleRoyaleSurveyFeatures"],"surveySources":report["cusp"]["surveySources"]},"enc":{"catalogLakeSuperiorCells":len(report["enc"]["catalogLakeSuperiorCells"]),"bulkCellMembers":report["enc"]["bulkCellMembers"]},"imagery":report["imagery"]},indent=2))
     if report["cusp"]["status"]!="candidate-vector-coverage-found" or report["enc"]["status"]!="candidate-catalog-coverage-found": raise SystemExit(1)
 if __name__=="__main__": main()
