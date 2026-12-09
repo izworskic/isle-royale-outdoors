@@ -9,7 +9,7 @@ function fixture(){
  const expectedHead='a'.repeat(40);
  const context={reportBytes,networkBytes,expectedHead,implementer:'synthetic author',authenticatedReviewer:'synthetic reviewer',authenticatedSession:'one separate corridor-review session'};
  const acceptedIds=['chickenbone-lake','intermediate-lake','siskiwit-lake-intermediate-lake','p2-a','p2-b','west-chickenbone'];
- const excludedIds=['p5-a','p5-b','chippewa-area','chippewa-harbor','lake-whittlesey-chippewa-harbor'];
+ const excludedIds=['p5-a','p5-b','p6-a','p6-b','chippewa-area','chippewa-harbor','lake-whittlesey-chippewa-harbor','chippewa-harbor-lake-richie'];
  const receipt={
   schemaVersion:2,scope:'planning-estimates-not-navigation',
   implementationHead:expectedHead,decision:'accept-planning-estimate',navigationGrade:false,
@@ -39,6 +39,7 @@ test('Chippewa Harbor and portage 5 must be explicitly excluded from the accepte
   r=>r.acceptedIds.push('chippewa-harbor'),
   r=>r.excludedIds=r.excludedIds.filter(id=>id!=='p5-b'),
   r=>r.excludedIds=r.excludedIds.filter(id=>id!=='lake-whittlesey-chippewa-harbor'),
+  r=>r.excludedIds=r.excludedIds.filter(id=>id!=='chippewa-harbor-lake-richie'),
   r=>r.acceptedIds.push('p5-a')
  ]){
   const {context,receipt}=fixture();mutate(receipt);
