@@ -22,7 +22,7 @@ const browser=await chromium.launch({headless:true});
 const results=[];
 try{
  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
-  const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());await routeReferenceData(page);
+  const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push({message:e.message,stack:e.stack}));page.on('dialog',d=>d.accept());await routeReferenceData(page);
   // Deterministic synthetic browser workflow; do not claim external tile delivery or real geographic acceptance.
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
   await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
@@ -149,7 +149,7 @@ try{
  }
  // Distinct layout concepts: render actual working UI at four target widths.
  for(const concept of ['atlas','daybook','gateway'])for(const width of [360,390,768,1440]){
-  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[];page.on('pageerror',e=>errors.push({message:e.message,stack:e.stack}));page.on('dialog',d=>d.accept());
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
   await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
   await page.goto(url+'?concept='+concept);
@@ -185,7 +185,7 @@ try{
  // external tile delivery is measured in the separate live cartography workflow.
  const actual=await readFile(root+'/isle-royale-map/expedition-preview/interactive-rehearsal-network.json').catch(e=>{if(e.code==='ENOENT')return null;throw e;});
  if(actual){
-  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push({message:e.message,stack:e.stack}));page.on('dialog',d=>d.accept());
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
   await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
   await page.goto(url+'?rehearsal=1&demo=1');
