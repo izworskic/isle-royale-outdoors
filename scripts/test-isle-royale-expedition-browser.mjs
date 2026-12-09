@@ -64,12 +64,17 @@ try{
   const entryMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="entry"]');
   const exitMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="exit"]');
   await entryMarker.waitFor({state:'visible'});await entryMarker.click({force:true});
+  const portagePopup=await page.locator('.leaflet-popup-content').innerText();
+  assert.match(portagePopup,/NPS-carry-candidate:10/);
+  assert.match(portagePopup,/entry \\d+\\.\\d m \\+ exit \\d+\\.\\d m/);
   await page.getByRole('button',{name:'Select this portage end'}).click();
   assert.match(await page.locator('#route-hint').innerText(),/opposite endpoint marker/);
   await exitMarker.waitFor({state:'visible'});await exitMarker.click({force:true});
   await page.getByRole('button',{name:'Connect selected portage ends'}).click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   assert.match(await page.locator('#days').innerText(),/0.20 mi portage/);
+  assert.match(await page.locator('#days').innerText(),/Evidence ID: NPS-carry-candidate:10/);
+  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \\d+\\.\\d m \\+ exit \\d+\\.\\d m/);
   await page.locator('#edit-mode').click();
   const routeLine=page.locator('path.route-editable').first();await routeLine.scrollIntoViewIfNeeded();
   const mid=await routeLine.evaluate(el=>{const p=el.getPointAtLength(el.getTotalLength()/2),q=new DOMPoint(p.x,p.y).matrixTransform(el.getScreenCTM());return {x:q.x,y:q.y};});
@@ -147,6 +152,7 @@ try{
   await page.locator('[data-place-id="start"]').click();await page.locator('[data-place-id="camp"]').click();
   await page.waitForFunction(()=>!document.querySelector('#end').disabled);
   if(concept==='atlas'&&width===390){await page.locator('[data-place-id="pickup"]').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));await page.locator('#end').click();assert.match(await page.locator('#days').innerText(),/Day endpoint only/);assert.ok(await page.locator('#rest-day').isDisabled());}
+  if(concept==='atlas'&&width===1440){await page.locator('#finish').click();assert.match(await page.locator('#days').innerText(),/Designated campground endpoint/);}
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-trip.png'});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   if(concept==='atlas'&&width<=800){
