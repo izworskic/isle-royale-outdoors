@@ -135,3 +135,24 @@ test('only a designated campground can be marked as an overnight stop',async()=>
  assert.throws(()=>t.endDay(added2.trip,{overnightVerified:true}),/Only a designated campground/);
  assert.equal(t.tripSummary(t.endDay(added2.trip,{finish:true}))[0].endIsDesignatedCampground,false);
 });
+
+test('multipolygon water masks preserve disconnected components and reject cross-component shortcuts',async()=>{
+ const s=await shore,rect=(x)=>[[x,0],[x+100,0],[x+100,100],[x,100],[x,0]];
+ const m=s.compileWaterMask({schemaVersion:1,units:'meters',revision:'multi',evidenceId:'fixture-only',polygons:[{rings:[rect(0)]},{rings:[rect(300)]}]});
+ assert.equal(m.polygonCount,2);assert.equal(m.inside([50,50]),true);assert.equal(m.inside([350,50]),true);assert.equal(m.inside([200,50]),false);
+ assert.equal(m.clear([50,50],[350,50]),false);assert.equal(s.shoreRoute(m,[50,50],[350,50],{shoreWeight:0,step:10}).status,'no-water-path-at-resolution');
+ assert.throws(()=>s.compileWaterMask({schemaVersion:1,units:'meters',revision:'multi',evidenceId:'fixture-only',polygons:[{rings:[rect(0)]},{rings:[rect(300)]}],rings:[rect(0)]}));
+});
+test('same physical waterbody portages require an explicit named-area transition',async()=>{
+ const n=await net,port=official.portages.find(p=>p.number===13),ring=(x)=>[[x,48],[x+.01,48],[x+.01,48.01],[x,48.01],[x,48]];
+ const review={review:'accepted',evidenceId:'synthetic-only',reviewReceipt:'synthetic-test'};
+ const make=(explicit=true,from='Lane Cove')=>({schemaVersion:1,revision:'superior-synthetic',...review,
+  water:[{id:'superior-west',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'western',rings:[ring(-88.81)],source:'synthetic',...review},{id:'superior-east',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'northeastern',rings:[ring(-88.78)],source:'synthetic',...review}],
+  portages:[{officialPortageId:port.id,...review,...(explicit?{sameWaterBodyTransition:true}:{}),entry:{id:'lane-entry',waterId:'superior-west',areaId:from,point:[48.005,-88.805],...review},exit:{id:'stockly-exit',waterId:'superior-east',areaId:'Stockly Bay',point:[48.005,-88.775],...review},geometry:[[48.005,-88.805],[48.005,-88.775]]}],places:[]});
+ const g=n.compilePaddleNetwork(make(),official),start=n.clickWaypoint(g,{id:'start',waterId:'superior-west',point:[48.005,-88.809]}),target=n.clickWaypoint(g,{id:'target',waterId:'superior-east',point:[48.005,-88.771]});
+ const r=n.expeditionRoute(g,start,target,{waterOptions:{shoreWeight:0}});
+ assert.equal(r.status,'ok');assert.deepEqual(r.legs.map(x=>x.mode),['paddle','portage','paddle']);assert.equal(r.legs[1].officialPortageId,port.id);
+ assert.throws(()=>n.compilePaddleNetwork(make(false),official),/Unaccepted landing transition/);
+ assert.throws(()=>n.compilePaddleNetwork(make(true,'wrong-area'),official),/identity mismatch/);
+ const sameRegion=make();sameRegion.portages[0].exit.waterId='superior-west';assert.throws(()=>n.compilePaddleNetwork(sameRegion,official),/Unaccepted landing transition/);
+});

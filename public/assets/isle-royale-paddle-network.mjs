@@ -26,16 +26,18 @@ export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=f
  function point(p){
   const w=waters.get(p?.waterId);
   if(!w||!label(p.id)||!coord(p.point)||!w.compiled.inside(w.projection.forward(lonlat(p.point))))throw Error('Point outside accepted water');
-  return {id:p.id,point:[...p.point],waterId:p.waterId,evidenceId:w.evidenceId,kind:'waypoint',overnight:false,...(rehearsal?{candidate:true}:planning?{planningEstimate:true}:{})};
+  return {id:p.id,point:[...p.point],waterId:p.waterId,waterBodyId:w.waterBodyId??w.id,regionId:w.regionId??w.id,areaId:p.areaId??null,evidenceId:w.evidenceId,kind:'waypoint',overnight:false,...(rehearsal?{candidate:true}:planning?{planningEstimate:true}:{})};
  }
  for(const p of bundle.portages){
   const fact=inventory.get(p.officialPortageId);
   if(!validEvidence(p)||!fact||ports.has(p.officialPortageId)||!Array.isArray(p.geometry)||p.geometry.length<2||p.geometry.length>10000||!p.geometry.every(coord))throw Error('Unaccepted portage geometry');
   const a=point(p.entry),z=point(p.exit);
-  if(a.waterId===z.waterId||!validEvidence(p.entry)||!validEvidence(p.exit)||a.id===z.id)throw Error('Unaccepted landing transition');
+  const samePhysicalWater=a.waterBodyId===z.waterBodyId;
+  if(a.waterId===z.waterId||!validEvidence(p.entry)||!validEvidence(p.exit)||a.id===z.id||samePhysicalWater!==(p.sameWaterBodyTransition===true))throw Error('Unaccepted landing transition');
+  if(samePhysicalWater&&(!label(a.areaId)||!label(z.areaId)||a.areaId===z.areaId))throw Error('Same-waterbody portage requires distinct named access areas');
   if(!logicalTransitions&&(!same(p.geometry[0],a.point)||!same(p.geometry.at(-1),z.point)))throw Error('Unaccepted landing transition');
   const names=w=>[w.name,...(logicalTransitions&&Array.isArray(w.candidateAliases)?w.candidateAliases:[])];
-  if(!names(waters.get(a.waterId)).includes(fact.from)||!names(waters.get(z.waterId)).includes(fact.to))throw Error('Portage waterbody identity mismatch');
+  if(!(samePhysicalWater?a.areaId===fact.from:names(waters.get(a.waterId)).includes(fact.from))||!(samePhysicalWater?z.areaId===fact.to:names(waters.get(z.waterId)).includes(fact.to)))throw Error('Portage waterbody identity mismatch');
   if(logicalTransitions){
    const gaps=[distanceMiles(lonlat(a.point),lonlat(p.geometry[0]))*1609.344,distanceMiles(lonlat(z.point),lonlat(p.geometry.at(-1)))*1609.344];
    if(gaps.some(g=>g>60))throw Error('Rehearsal access gap exceeds evidence limit');

@@ -1,35 +1,8 @@
 name: Isle Royale routing source evidence
+# Legacy fresh-source collection retained for explicit diagnostics only.
+# Owner-approved archive policy supersedes live NHD/Overpass collection as PR acceptance.
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'scripts/isle-royale-browser-flow.mjs'
-      - 'scripts/isle-royale-source-fetch.mjs'
-      - 'scripts/harvest-isle-royale-routing-candidates.mjs'
-      - 'scripts/validate-isle-royale-interior-corridor.mjs'
-      - 'scripts/match-isle-royale-portage-candidates.mjs'
-      - 'scripts/inspect-isle-royale-coastal-water.py'
-      - 'scripts/diagnose-chippewa-portage.py'
-      - 'scripts/compile-isle-royale-geographic-review-queue.py'
-      - 'scripts/harvest-isle-royale-island-coverage.mjs'
-      - 'scripts/harvest-isle-royale-national-pois.mjs'
-      - 'scripts/audit-isle-royale-pilot-geography.py'
-      - 'scripts/audit-isle-royale-margin-routes.py'
-      - 'scripts/compile-isle-royale-mesh-evidence.py'
-      - 'scripts/compile-isle-royale-pilot-review-map.py'
-      - 'scripts/rehearse-isle-royale-five-day.py'
-      - 'scripts/render-isle-royale-pilot-evidence.mjs'
-      - 'scripts/test-isle-royale-live-cartography.mjs'
-      - 'public/isle-royale-map/expedition-preview/**'
-      - 'scripts/validate-isle-royale-runtime-mesh.mjs'
-      - 'scripts/harvest-isle-royale-landing-imagery.mjs'
-      - 'public/assets/isle-royale-water-mesh.mjs'
-      - 'scripts/validate-isle-royale-candidate-chain.mjs'
-      - 'public/assets/isle-royale-water-source.mjs'
-      - '.github/workflows/isle-royale-routing-evidence.yml'
-      - '.github/workflows/isle-royale-live-cartography.yml'
-      - '.github/workflows/isle-royale-expedition-browser.yml'
 permissions:
   contents: read
 concurrency:
