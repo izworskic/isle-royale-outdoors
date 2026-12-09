@@ -67,6 +67,6 @@ test('camp search selects the intended campground when multiple candidates exist
 
 test('browser fixtures distinguish normal start-ready and planning rehearsal-ready states',async()=>{
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
- assert.ok(source.includes("textContent.includes('set your start')"));
+ assert.ok(source.includes("s.includes('set your start')"));
  assert.ok(source.includes("textContent.includes('Tap water or a place to extend the route')"));
 });
