@@ -9,7 +9,7 @@ const unique=x=>new Set(x).size===x.length;
 const evidence=x=>Array.isArray(x)&&x.length>0&&x.every(nonempty);
 const sourceSha256='7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a';
 const anchorIds=['p11-a','p11-b','p10-a','p10-b','p9-a','p9-b','p8-a','p8-b','p2-a','p2-b','p3-a','p3-b','p4-a','p4-b','p5-a','p5-b','west-chickenbone','richie-canoe','intermediate','wood','chippewa-area','arrival'];
-const requiredExcludedIds=new Set(['p5-a','p5-b','chippewa-area','chippewa-harbor','lake-whittlesey-chippewa-harbor']);
+const requiredExcludedIds=new Set(['p5-a','p5-b','p6-a','p6-b','chippewa-area','chippewa-harbor','lake-whittlesey-chippewa-harbor','chippewa-harbor-lake-richie']);
 const allowedFeatureIds=new Set([
  'chickenbone-lake','intermediate-lake','lake-lesage','lake-livermore','lake-richie','lake-whittlesey','mccargoe-cove','siskiwit-lake',
  'siskiwit-lake-intermediate-lake','intermediate-lake-lake-richie','wood-lake-lake-whittlesey',
