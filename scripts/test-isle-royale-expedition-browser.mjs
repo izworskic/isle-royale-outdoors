@@ -93,7 +93,7 @@ try{
   await scenario('coastal-mixed-itinerary',viewport,async page=>{
    await page.goto(url+'?rehearsal=1');await loadCoastalFixture(page);await choosePlace(page,'start-west');
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
-   assert.match(await page.locator('#rehearsal-warning').innerText(),/candidate/i);
+   assert.match(await page.locator('#rehearsal-warning').innerText(),/rehearsal/i);
    assert.ok(await page.locator('#export-gpx').isDisabled());
    assert.ok(await page.locator('#export-geojson').isDisabled());
    await page.locator('#fit-island').click();
