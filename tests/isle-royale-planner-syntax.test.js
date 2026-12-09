@@ -24,3 +24,9 @@ test('planning-tier browser checks wait for the planning-ready status',async()=>
  ]);
  for(const source of [live,preview,render])assert.match(source,/Tap water or a place to extend the route/);
 });
+
+
+test('browser workflow verifies evidence disclosure after its second portage selection',async()=>{
+ const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
+ assert.ok(source.includes("assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);"));
+});
