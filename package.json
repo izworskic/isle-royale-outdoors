@@ -4,7 +4,7 @@
   "private": false,
   "scripts": {
     "vercel-build": "node scripts/inject-ga4.mjs",
-    "test": "node --test tests/*.test.js",
+    "test": "node --check public/isle-royale-map/expedition-preview/planner.mjs && node --test tests/*.test.js",
     "benchmark": "node scripts/benchmark-isle-royale-map.mjs --check && node scripts/benchmark-grand-portage-ferry.cjs",
     "benchmark:ferry": "node scripts/benchmark-grand-portage-ferry.cjs"
   },
