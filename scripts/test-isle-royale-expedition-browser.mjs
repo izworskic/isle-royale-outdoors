@@ -108,7 +108,10 @@ try{
   await page.locator('#undo').click();
   await page.locator('details').filter({has:page.locator('#cross')}).locator('summary').click();
   await page.locator('#cross').click();
-  await page.waitForFunction(()=>document.querySelector('#days').textContent.includes('0.20 mi portage'));
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('opposite end of this same carry'));
+  await entryMarker.waitFor({state:'visible'});await entryMarker.click({force:true});
+  await page.getByRole('button',{name:'Connect selected portage ends'}).click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
   await page.locator('[data-place-id="camp"]').click();
   await page.waitForFunction(()=>!document.querySelector('#end').disabled);
