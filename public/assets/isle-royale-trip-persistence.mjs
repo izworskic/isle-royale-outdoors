@@ -55,7 +55,7 @@ export function restoreTrip(network,doc){
   return {mode:'paddle',from:l.from,to:l.to,geometry:structuredClone(l.geometry),evidenceId:l.evidenceId,miles};
  };
  for(const [i,d] of raw.days.entries()){
-  if(!Array.isArray(d.waypoints)||!d.waypoints.length||d.waypoints.length>1000||!Array.isArray(d.legs)||d.legs.length>1000||typeof d.ended!=='boolean')throw Error('Invalid saved day');
+  if(!Array.isArray(d.waypoints)||!d.waypoints.length||d.waypoints.length>1000||!Array.isArray(d.legs)||d.legs.length>1000||typeof d.ended!=='boolean'||(d.overnightVerified!==undefined&&typeof d.overnightVerified!=='boolean')||d.overnightCandidate===true)throw Error('Invalid saved day');
   const points=d.waypoints.map(findPoint),legs=d.legs.map(validateLeg);
   if(i===0)result=startTrip(result,points[0]);else{result=nextDay(result);const start=result.days.at(-1).waypoints[0];if(start.id!==points[0].id||!same(start.point,points[0].point))throw Error('Disconnected saved days');}
   let offset=0;
@@ -70,7 +70,7 @@ export function restoreTrip(network,doc){
   if(d.restDay===true){
    if(!d.ended||d.legs.length||d.waypoints.length!==1||(raw.finished&&i===raw.days.length-1))throw Error('Invalid saved rest day');
    result=restDay(result);
-  }else if(d.ended)result=endDay(result,{overnightVerified:true,finish:raw.finished&&i===raw.days.length-1});
+  }else if(d.ended){const legacyVerified=d.overnightVerified===undefined&&points.at(-1).kind==='campground'&&points.at(-1).overnight===true;result=endDay(result,{overnightVerified:d.overnightVerified===true||legacyVerified,finish:raw.finished&&i===raw.days.length-1});}
   else if(i!==raw.days.length-1||raw.finished)throw Error('Invalid saved day boundary');
  }
  if(result.finished!==raw.finished)throw Error('Invalid finish state');
