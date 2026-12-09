@@ -1,7 +1,7 @@
 import {interiorReleasePin} from './interior-release-pin.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
-const EXCLUDED_PORTAGE_ID='lake-whittlesey-chippewa-harbor';
+const EXCLUDED_PORTAGE_IDS=new Set(['lake-whittlesey-chippewa-harbor','chippewa-harbor-lake-richie']);
 const ALLOWED_WATER_IDS=new Set(['chickenbone-lake','intermediate-lake','lake-lesage','lake-livermore','lake-richie','lake-whittlesey','mccargoe-cove','siskiwit-lake']);
 const ALLOWED_PLACE_IDS=new Set(['arrival','west-chickenbone','richie-canoe','intermediate','wood']);
 const ALLOWED_PORTAGE_IDS=new Set([
@@ -13,8 +13,8 @@ const ALLOWED_PORTAGE_IDS=new Set([
  'lake-livermore-chickenbone-lake',
  'chickenbone-lake-mccargoe-cove'
 ]);
-const EXCLUDED_ANCHOR_IDS=new Set(['p5-a','p5-b']);
-const EXCLUDED_FEATURE_IDS=new Set(['p5-a','p5-b','chippewa-area','chippewa-harbor','lake-whittlesey-chippewa-harbor']);
+const EXCLUDED_ANCHOR_IDS=new Set(['p5-a','p5-b','p6-a','p6-b']);
+const EXCLUDED_FEATURE_IDS=new Set(['p5-a','p5-b','p6-a','p6-b','chippewa-area','chippewa-harbor','lake-whittlesey-chippewa-harbor','chippewa-harbor-lake-richie']);
 const sha40=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const nonempty=x=>typeof x==='string'&&x.trim().length>0;
 const SOURCE_SHA256='7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a';
@@ -27,7 +27,7 @@ export function interiorReceiptError(receipt,pin){
  if(!nonempty(reviewer?.name)||!nonempty(reviewer?.role)||!nonempty(reviewer?.session)||reviewer?.independence!=='INDEPENDENT'||!validReviewUrl)return 'Geographic receipt lacks an independently identified reviewer and review record';
  if(!Array.isArray(receipt?.evidence)||!receipt.evidence.length||!receipt.evidence.every(nonempty)||!nonempty(receipt?.summary)||!nonempty(receipt?.limitations))return 'Geographic receipt lacks source evidence or review limitations';
  if(!Array.isArray(receipt?.acceptedIds)||!receipt.acceptedIds.length||new Set(receipt.acceptedIds).size!==receipt.acceptedIds.length||!receipt.acceptedIds.every(nonempty))return 'Geographic receipt accepted feature list is invalid';
- if(!Array.isArray(receipt?.excludedIds)||new Set(receipt.excludedIds).size!==receipt.excludedIds.length||![...EXCLUDED_FEATURE_IDS].every(id=>receipt.excludedIds.includes(id)))return 'Geographic receipt must explicitly exclude Chippewa Harbor and portage 5';
+ if(!Array.isArray(receipt?.excludedIds)||new Set(receipt.excludedIds).size!==receipt.excludedIds.length||![...EXCLUDED_FEATURE_IDS].every(id=>receipt.excludedIds.includes(id)))return 'Geographic receipt must explicitly exclude Chippewa Harbor and portage 5/6';
  if(receipt.acceptedIds.some(id=>EXCLUDED_FEATURE_IDS.has(id)||receipt.excludedIds.includes(id)))return 'Geographic receipt accepts a feature that it also excludes or that is excluded from this release';
  return null;
 }
@@ -35,8 +35,8 @@ export function interiorReleaseScopeError(bundle){
  if(!bundle||!Array.isArray(bundle.water)||!Array.isArray(bundle.portages)||!Array.isArray(bundle.places))return 'Interior release feature inventory is incomplete';
  const waterExcluded=bundle.water.some(w=>w?.id==='chippewa-harbor'||/chippewa harbor/i.test(w?.name??''));
  const placeExcluded=bundle.places.some(p=>p?.id==='chippewa-area'||/chippewa harbor/i.test(p?.name??''));
- const portageExcluded=bundle.portages.some(p=>p?.officialPortageId===EXCLUDED_PORTAGE_ID||[p?.id,p?.entry?.id,p?.exit?.id].some(id=>EXCLUDED_ANCHOR_IDS.has(id)));
- if(waterExcluded||placeExcluded||portageExcluded)return 'Release includes excluded Chippewa Harbor or portage 5 geography';
+ const portageExcluded=bundle.portages.some(p=>EXCLUDED_PORTAGE_IDS.has(p?.officialPortageId)||[p?.id,p?.entry?.id,p?.exit?.id].some(id=>EXCLUDED_ANCHOR_IDS.has(id)));
+ if(waterExcluded||placeExcluded||portageExcluded)return 'Release includes excluded Chippewa Harbor or its portage 5/6 connections';
  if(bundle.water.length<2||bundle.portages.length<1)return 'Interior release must contain a connected water-and-portage corridor';
  const waterIds=new Set(bundle.water.map(w=>w?.id));
  if(waterIds.size!==bundle.water.length||[...waterIds].some(id=>!nonempty(id)))return 'Interior release has missing or duplicate waterbody identities';
