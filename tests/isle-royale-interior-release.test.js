@@ -4,9 +4,9 @@ const load=import('../public/isle-royale-map/expedition-preview/interior-release
 test('release scope permits the connected interior corridor without excluded features',async()=>{
  const {interiorReleaseScopeError}=await load;
  const bundle={
-  water:[{id:'chickenbone-lake',name:'Chickenbone Lake'},{id:'lake-richie',name:'Lake Richie'}],
-  portages:[{officialPortageId:'intermediate-lake-lake-richie',entry:{id:'p3-a'},exit:{id:'p3-b'}}],
-  places:[{id:'west-chickenbone',name:'West Chickenbone'}]
+  water:[{id:'intermediate-lake',name:'Intermediate Lake'},{id:'lake-richie',name:'Lake Richie'}],
+  portages:[{officialPortageId:'intermediate-lake-lake-richie',entry:{id:'p3-a',waterId:'intermediate-lake'},exit:{id:'p3-b',waterId:'lake-richie'}}],
+  places:[{id:'richie-canoe',name:'Lake Richie Canoe',waterId:'lake-richie'}]
  };
  assert.equal(interiorReleaseScopeError(bundle),null);
 });
@@ -28,6 +28,22 @@ test('release scope rejects excluded portage 5 anchors and Chippewa water or pic
   {water:[{id:'chippewa-coastal',name:'Chippewa Harbor'}],places:[],portages:[]},
   {water:[],places:[{id:'pickup-x',name:'Chippewa Harbor pickup'}],portages:[]}
  ]) assert.match(interiorReleaseScopeError(bundle),/Chippewa Harbor or portage 5/);
+});
+
+test('release scope rejects disconnected waterbodies and unsupported portages',async()=>{
+ const {interiorReleaseScopeError}=await load;
+ const disconnected={
+  water:[{id:'intermediate-lake'},{id:'lake-richie'},{id:'lake-whittlesey'}],
+  portages:[{officialPortageId:'intermediate-lake-lake-richie',entry:{waterId:'intermediate-lake'},exit:{waterId:'lake-richie'}}],
+  places:[]
+ };
+ assert.match(interiorReleaseScopeError(disconnected),/disconnected waterbody components/);
+ const unsupported={
+  water:[{id:'lake-richie'},{id:'chippewa-adjacent-alias'}],
+  portages:[{officialPortageId:'lake-richie-chippewa-harbor',entry:{waterId:'lake-richie'},exit:{waterId:'chippewa-adjacent-alias'}}],
+  places:[]
+ };
+ assert.match(interiorReleaseScopeError(unsupported),/unsupported portage connector/);
 });
 
 test('release scope fails closed when the feature inventory is missing',async()=>{
