@@ -37,3 +37,10 @@ test('browser test checks official carry mileage once and evidence for repeated 
  assert.equal((source.match(/0\\.20 mi portage/g)||[]).length,1);
  assert.ok(source.includes("assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);"));
 });
+
+
+test('browser test checks the single-carry official distance before testing a repeated crossing',async()=>{
+ const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
+ assert.ok(source.includes("assert.match(await page.locator('#days').innerText(),/0\\.20 mi portage/);"));
+ assert.ok(source.includes("assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);"));
+});
