@@ -192,7 +192,7 @@ try{
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
   await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
   await page.goto(url+'?rehearsal=1&demo=1');
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Tap water or a place to extend the route'),{},{timeout:60000});
   assert.equal(await page.locator('#place-choice option[value="chippewa-area"]').count(),0);
   assert.match(await page.locator('#rehearsal-warning').innerText(),/Chippewa connector and pickup excluded/);
   await page.locator('[data-place-id="arrival"]').click();
