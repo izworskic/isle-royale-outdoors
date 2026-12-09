@@ -46,7 +46,7 @@ The NPS 2026 guide is authoritative for published distances and descriptions, bu
 | 15 Duncan Bay–Tobin Harbor | 0.8 mi; 175 ft; extremely steep | NPS Portage OBJECTID 9345 is 0.740 mi; endpoints are 2.9 m and 2.2 m from the 2009 shoreline. | Candidate only; both named bay endpoints remain unverified. |
 | 16 Tobin Harbor–Rock Harbor | 0.2 mi; 40 ft; gradual up and down | NPS Tobin Harbor Cutoff Trail OBJECTID 7703 is 0.232 mi; endpoints are 11.6 m and 14.3 m from the 2009 shoreline. Related Tobin Harbor access/trail features exist. | Candidate only; carry endpoints not source-linked. |
 
-All distances above are source measurements or official NPS descriptions, not accepted route distances. NPS point-of-interest locations are marked as arbitrary points with unknown XY accuracy; distance to a campground or boat-launch POI does not establish a landing.
+All distances above are source measurements or official NPS descriptions, not accepted route distances. NPS point-of-interest locations are marked as arbitrary points with unknown XY accuracy; distance to a campground or boat-launch POI does not establish a landing. The NPS guide page 6 lists Portage 14 at 5 ft elevation change, while the repository's structured official-portage JSON currently records 8 ft; this source-data discrepancy remains unresolved.
 
 ## Remaining acceptance gates
 

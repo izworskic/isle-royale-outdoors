@@ -111,7 +111,7 @@ jobs:
           coverage=d["regionalMasks"].get("maskCoverage") or {}
           checks={
             "MN0904A/CUSP reconciliation": d["surveyReconciliation"].get("status")=="accepted-historical-source-reconciliation-only",
-            "ENC S-57 inspection": d["enc"].get("status")=="inspected-candidate-chart-data",
+            "ENC S-57 inspection": d["enc"].get("status")=="reviewed-source-layer-inventory-not-corridor-cleared",
             "132 original imagery tiles": d["imagery"].get("status")=="original-tiles-inspected" and d["imagery"].get("downloadedTiles")==132,
             "four regional masks": len(d["regionalMasks"].get("regions") or {})==4,
             "five physical region seams": len(d["regionalMasks"].get("seams") or [])==5,

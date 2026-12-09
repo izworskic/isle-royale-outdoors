@@ -6,6 +6,7 @@ access, exposure, or safety, and never promotes candidate geometry into a releas
 """
 from __future__ import annotations
 import argparse, collections, json, math, pathlib, tempfile, zipfile
+import numpy as np
 from pyproj import Geod, Transformer
 import pyogrio
 from shapely.geometry import box, shape
@@ -179,6 +180,7 @@ def audit_enc(archive,work,water_path):
                 if layer in {"OBSTRN","UWTROC","WRECKS","RESARE"}:details[layer].append(rec)
                 layer_counts[layer]=layer_counts.get(layer,0)+1
         cells[cell]={"status":"inspected","name":ds.get("DSID_DSNM"),"edition":ds.get("DSID_EDTN"),"update":ds.get("DSID_UPDN"),"updateDate":ds.get("DSID_UADT"),"issueDate":ds.get("DSID_ISDT"),"scale":ds.get("DSPM_CSCL") or ds.get("DSID_CSCL"),"coverage":{"cat1SqKm":round(coverage["cat1SqKm"],3),"cat2SqKm":round(coverage["cat2SqKm"],3),"features":coverage["features"]},"featureCounts":layer_counts}
+    details={layer:list(features.get(layer,{}).values()) for layer in ["OBSTRN","UWTROC","WRECKS","RESARE"]}
     counts={k:len(v) for k,v in features.items()}
     sounding_groups=list(features.get("SOUNDG",{}).values())
     sounding_points=[p for group in sounding_groups for p in group.get("soundingCoordinates",[])]
@@ -251,12 +253,12 @@ def audit_portages(archive,official_path):
     for n in PORTAGES:
         fact=bynum.get(n,{});candidate=candidates.get(n,{"ids":[],"reason":"No candidate source geometry identified."})
         mapped=[byid[x] for x in candidate["ids"] if x in byid]
-        item={"number":n,"id":fact.get("id"),"from":fact.get("from"),"to":fact.get("to"),"publishedMiles":fact.get("distance_miles"),"elevationChangeFeet":fact.get("elevation_change_feet"),"officialDifficulty":fact.get("difficulty"),"candidateTrailObjectIds":candidate["ids"],"candidateTrailFeatures":mapped,"status":"candidate-only-not-accepted","reason":candidate["reason"],"endpointBasis":fact.get("endpoint_basis"),"endpointNote":fact.get("endpoint_note")}
+        item={"number":n,"id":fact.get("id"),"from":fact.get("from"),"to":fact.get("to"),"publishedMiles":fact.get("distance_miles"),"elevationChangeFeet":fact.get("elevation_change_ft"),"officialTerrain":fact.get("terrain"),"candidateTrailObjectIds":candidate["ids"],"candidateTrailFeatures":mapped,"status":"candidate-only-not-accepted","reason":candidate["reason"],"endpointBasis":fact.get("endpoint_basis"),"endpointNote":fact.get("endpoint_note")}
         if n==6 and discrepancy:
             item["mappedMainlineMiles"]=discrepancy.get("mappedMainlineMiles")
             item["discrepancyMiles"]=round(float(discrepancy.get("mappedMainlineMiles",0))-float(fact.get("distance_miles",0)),3)
             item["discrepancyStatus"]="unresolved-published-vs-mapped-distance"
-            item["onePointTwoMileCheck"]={k:discrepancy.get(k) for k in ["expectedTrailEnd","nearestWaterbody","nearestWaterbodyMeters","nearestFlowline","nearestFlowlineMeters","nearestSuperiorPolygonMeters"]}
+            item["onePointTwoMileCheck"]={k:discrepancy.get(k) for k in ["expectedTrailEnd","startAccessOffsetMeters","endAccessOffsetMeters","nearbyHydrography","warning"]}
         requested.append(item)
     return {"status":"candidate-source-geometry-inventory-not-accepted","npsTrailFeatureCount":len(trails.get("features",[])),"relatedNpsTrailFeatures":lines,"requestedPortages":requested,"chippewaDiscrepancy":discrepancy,"limitations":["NPS 2026 portage distances/difficulty are official descriptions, but the NPS guide explicitly says its map is not for navigation.","The 2010 NPS trail dataset has unknown XY accuracy and generic trail labels; no trail line is promoted to a numbered portage without independent endpoint corroboration.","MN0904A is a 2009 historical shoreline source and cannot establish current landings.","No unreviewed access endpoint or route corridor is promoted into the runtime network."]}
 
