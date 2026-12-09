@@ -35,8 +35,8 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
    L.marker(p.point,{interactive:false,keyboard:false,zIndexOffset:900,icon:L.divIcon({className:'planning-place-label',html:esc(name),iconSize:[w,20],iconAnchor:[-offset[0],-offset[1]]})}).addTo(labelGroup);
   }
   for(const {p,m} of portMarkers){
-   let show=zoom>=12&&visible(p.point);
-   if(show){const xy=map.latLngToContainerPoint(p.point),r=[xy.x-13,xy.y-13,xy.x+13,xy.y+13];show=!collides(r)||zoom>=14;if(show)occupied.push(r);}
+   let show=zoom>=(network.rehearsal?9:12)&&visible(p.point);
+   if(show){const xy=map.latLngToContainerPoint(p.point),r=[xy.x-13,xy.y-13,xy.x+13,xy.y+13];show=!collides(r)||zoom>=(network.rehearsal?11:14);if(show)occupied.push(r);}
    if(show&&!portGroup.hasLayer(m))portGroup.addLayer(m);
    else if(!show&&portGroup.hasLayer(m))portGroup.removeLayer(m);
   }
