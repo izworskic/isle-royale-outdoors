@@ -75,7 +75,7 @@ async function clickNorthShoreOnly(page){
   const paths=[...document.querySelectorAll('#map .leaflet-overlay-pane svg path')].slice(0,2);
   if(paths.length!==2)throw Error('Expected western and north-shore mask paths');
   const b=paths[1].getBBox(),m=paths[1].getScreenCTM();
-  const q=new DOMPoint(b.x+b.width*.75,b.y+b.height*.5).matrixTransform(m);
+  const q=new DOMPoint(b.x+b.width*.25,b.y+b.height*.75).matrixTransform(m);
   return {x:q.x,y:q.y};
  });
  await page.mouse.click(p.x,p.y);
