@@ -83,9 +83,7 @@ export async function loadInteriorRelease(pin=interiorReleasePin,{fetcher=fetch}
  const [bundle,receipt]=await Promise.all([read('interior-release-network.json',pin.networkSha256,1500000),read('interior-geography-receipt.json',pin.receiptSha256,200000)]);
  const receiptError=interiorReceiptError(receipt,pin);if(receiptError)throw Error(receiptError);
  if(bundle.purpose!=='accepted-planning-not-navigation'||bundle.review!=='accepted-planning'||bundle.revision!==pin.revision||bundle.reviewReceipt!==pin.receiptSha256)throw Error('Interior release tier or provenance mismatch');
- const approved=new Set(receipt.acceptedIds);
- const records=[...bundle.water,...bundle.portages.flatMap(p=>[p,p.entry,p.exit]),...bundle.places];
- if(records.some(r=>!approved.has(r.id??r.officialPortageId)||r.review!=='accepted-planning'||r.reviewReceipt!==pin.receiptSha256))throw Error('Unapproved geographic feature');
+ const approvalError=interiorApprovalRecordsError(bundle,receipt,pin);if(approvalError)throw Error(approvalError);
  const scopeError=interiorReleaseScopeError(bundle);if(scopeError)throw Error(scopeError);
  return bundle;
 }
