@@ -17,7 +17,7 @@ const p6=official.portages.find(p=>p.number===6),p7=official.portages.find(p=>p.
 const coastalEntry={id:'chippewa-entry',waterId:'superior-northeastern',areaId:'Chippewa Harbor',point:[48.04,-88.75],...coastalReview};
 const coastalExit={id:'richie-exit-6',waterId:'lake-richie',areaId:'Lake Richie',point:[48.03,-88.71],...coastalReview};
 const moskeyEntry={id:'moskey-entry-7',waterId:'superior-south-shore',areaId:'Moskey Basin',point:[48.0184207,-88.7326522],...coastalReview};
-const richie7Exit={id:'richie-exit-7',waterId:'lake-richie',areaId:'Lake Richie',point:[48.0301,-88.7101],...coastalReview};
+const richie7Exit={id:'richie-exit-7',waterId:'lake-richie',areaId:'Lake Richie',point:[48.025,-88.71],...coastalReview};
 const coastalBundle={schemaVersion:1,revision:'synthetic-coastal-ui-rehearsal',purpose:'geographic-rehearsal-not-release',requirePortageAccessAreas:true,...coastalReview,
  water:[
   {schemaVersion:1,revision:'synthetic-coastal-ui-rehearsal',id:'superior-west',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'western',coordinateSystem:'EPSG:32616',units:'meters',polygons:[{rings:[utmRing(364900,5320500,366800,5321800)]}],artificialEdges:[[0,0,0]],source:'synthetic-coastal-source',...coastalReview},
@@ -72,10 +72,12 @@ async function loadCoastalFixture(page){
 }
 async function clickNorthShoreOnly(page){
  const p=await page.evaluate(()=>{
-  const paths=[...document.querySelectorAll('#map .leaflet-overlay-pane svg path')].slice(0,2);
-  if(paths.length!==2)throw Error('Expected western and north-shore mask paths');
-  const b=paths[1].getBBox(),m=paths[1].getScreenCTM();
+  const path=document.querySelector('#map .leaflet-overlay-pane svg path.candidate-water-region-north-shore');
+  if(!path)throw Error('North-shore candidate mask is not rendered');
+  const b=path.getBBox(),m=path.getScreenCTM();
   const q=new DOMPoint(b.x+b.width*.25,b.y+b.height*.75).matrixTransform(m);
+  const blockers=[...document.querySelectorAll('#map [data-place-id],#map [data-portage-id]')];
+  if(blockers.some(el=>{const r=el.getBoundingClientRect();return q.x>=r.left-8&&q.x<=r.right+8&&q.y>=r.top-8&&q.y<=r.bottom+8;}))throw Error('North-shore test point overlaps a marker');
   return {x:q.x,y:q.y};
  });
  await page.mouse.click(p.x,p.y);

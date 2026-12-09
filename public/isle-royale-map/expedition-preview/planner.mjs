@@ -183,7 +183,7 @@ function drawNetwork(){
   const polygons=Array.isArray(w.polygons)?w.polygons:[{rings:w.rings??[]}],projected=w.coordinateSystem==='EPSG:32616'&&typeof w.projection?.inverse==='function',hasArtificial=Array.isArray(w.artificialEdges)&&w.artificialEdges.length>0;
   for(const polygon of polygons){
    const rings=(polygon.rings??[]).map(r=>r.map(p=>{const ll=projected?w.projection.inverse(p):p;return [ll[1],ll[0]];}));
-   if(rings.length){const candidateMask=network.rehearsal&&w.waterBodyId==='lake-superior';L.polygon(rings,{color:candidateMask?'#537b8c':'#187083',weight:candidateMask?1.5:1,stroke:candidateMask||(!hasArtificial&&!w.artificialClip),dashArray:candidateMask?'5 4':undefined,fillColor:'#8bc5d3',fillOpacity:candidateMask?0.16:(w.artificialClip?0:.10),interactive:false}).addTo(base);}
+   if(rings.length){const candidateMask=network.rehearsal&&w.waterBodyId==='lake-superior';L.polygon(rings,{color:candidateMask?'#537b8c':'#187083',weight:candidateMask?1.5:1,stroke:candidateMask||(!hasArtificial&&!w.artificialClip),dashArray:candidateMask?'5 4':undefined,className:candidateMask?'candidate-water-region-'+w.regionId:undefined,fillColor:'#8bc5d3',fillOpacity:candidateMask?0.16:(w.artificialClip?0:.10),interactive:false}).addTo(base);}
   }
  }
  for(const p of network.ports.values())L.polyline(p.geometry,{color:'#a36b2f',weight:3,dashArray:'6 5',interactive:false}).addTo(base);
