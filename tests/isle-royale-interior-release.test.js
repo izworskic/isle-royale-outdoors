@@ -70,7 +70,7 @@ test('production receipt gate requires an independent reviewer, evidence and exa
   summary:'Reviewed the corridor and its material exclusions.',
   limitations:'Approximate planning geography, not surveyed or navigation-grade.',
   acceptedIds:['p11-a','p11-b'],
-  excludedIds:['p5-a','p5-b','chippewa-area','chippewa-harbor','lake-whittlesey-chippewa-harbor']
+  excludedIds:['p5-a','p5-b','p6-a','p6-b','chippewa-area','chippewa-harbor','lake-whittlesey-chippewa-harbor','chippewa-harbor-lake-richie']
  };
  assert.equal(interiorReceiptError(receipt,pin),null);
  for(const mutate of [
@@ -82,6 +82,7 @@ test('production receipt gate requires an independent reviewer, evidence and exa
   r=>{r.evidence=[]},
   r=>{r.acceptedIds=['p11-a','p11-a']},
   r=>{r.acceptedIds.push('p5-a')},
+  r=>{r.acceptedIds.push('chippewa-harbor-lake-richie')},
   r=>{r.excludedIds=r.excludedIds.filter(id=>id!=='p5-b')}
  ]){
   const invalid=structuredClone(receipt);mutate(invalid);
