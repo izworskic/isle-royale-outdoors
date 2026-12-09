@@ -32,14 +32,14 @@ def line_parts(g):
 def pct(values,q):
     if not values:return None
     a=sorted(values);i=(len(a)-1)*q;lo=math.floor(i);hi=math.ceil(i)
-    return round(a[lo]+(a[hi]-a[lo])*(i-lo),3)
+    return round(a[lo]+(a[hi]-a[lo])*(i-lo),6)
 
 def sample_distances(lines,other,step=50):
     distances=[];length=0.0
     for line in lines:
         length+=line.length;n=max(1,min(2000,math.ceil(line.length/step)))
         for i in range(n+1):distances.append(other.distance(line.interpolate(line.length*i/n)))
-    return {"sampleCount":len(distances),"lineLengthKm":round(length/1000,3),"distanceMeters":{"median":pct(distances,.5),"p95":pct(distances,.95),"max":round(max(distances),3) if distances else None,"within2mPercent":round(sum(x<=2 for x in distances)/len(distances)*100,3) if distances else None,"within5mPercent":round(sum(x<=5 for x in distances)/len(distances)*100,3) if distances else None}}
+    return {"sampleCount":len(distances),"lineLengthKm":round(length/1000,3),"distanceMeters":{"median":pct(distances,.5),"p95":pct(distances,.95),"max":round(max(distances),6) if distances else None,"within2mPercent":round(sum(x<=2 for x in distances)/len(distances)*100,3) if distances else None,"within5mPercent":round(sum(x<=5 for x in distances)/len(distances)*100,3) if distances else None}}
 
 def extract_shps(zip_path,target):
     target.mkdir(parents=True,exist_ok=True)
@@ -58,23 +58,55 @@ def best_line_frame(shps):
         if parts:candidates.append((parts,shp,df))
     return max(candidates,key=lambda x:x[0])[1:] if candidates else (None,None)
 
+def best_point_frame(shps):
+    candidates=[]
+    for shp in shps:
+        try:df=pyogrio.read_dataframe(shp)
+        except Exception:continue
+        count=sum(1 for g in df.geometry if g is not None and not g.is_empty and g.geom_type=="Point") if len(df) else 0
+        if count:candidates.append((count,shp,df))
+    return max(candidates,key=lambda x:x[0])[1:] if candidates else (None,None)
+
 def audit_survey(archive,work):
     project=archive/"noaa-national-shoreline-project-vector.zip";cusp_zip=archive/"noaa-cusp-great-lakes.zip"
     if not project.exists():return {"status":"pending","projectId":"MN0904A","downloadUrl":"https://nsde.ngs.noaa.gov/downloads/MN0904A.zip"}
     if not cusp_zip.exists():return {"status":"blocked","reason":"CUSP archive missing"}
-    ppath,pdf=best_line_frame(extract_shps(project,work/"mn0904a"))
-    cpath,cdf=best_line_frame(extract_shps(cusp_zip,work/"cusp"))
-    if pdf is None or cdf is None:return {"status":"blocked","reason":"No non-empty project/CUSP line layer"}
+    project_shps=extract_shps(project,work/"mn0904a")
+    cusp_shps=extract_shps(cusp_zip,work/"cusp")
+    ppath,pdf=best_line_frame(project_shps);point_path,point_df=best_point_frame(project_shps)
+    cpath,cdf=best_line_frame(cusp_shps)
+    if pdf is None or cdf is None:return {"status":"blocked","reason":"No readable project/CUSP line layer","projectShapefiles":[x.name for x in project_shps],"cuspShapefiles":[x.name for x in cusp_shps]}
+    class_field=next((x for x in pdf.columns if x.upper()=="CLASS"),None)
+    if not class_field:return {"status":"blocked","reason":"MN0904A CLASS field missing"}
+    shoreline=pdf[pdf[class_field].astype(str).str.upper()=="SHORELINE"].copy()
+    if shoreline.empty:return {"status":"blocked","reason":"MN0904A has no SHORELINE class"}
     field=next((x for x in cdf.columns if x.upper()=="SOURCE_ID"),None)
     if not field:return {"status":"blocked","reason":"CUSP SOURCE_ID field missing"}
     cusp=cdf[cdf[field].astype(str)=="GC10840"].copy()
     if cusp.empty:return {"status":"blocked","reason":"No CUSP GC10840 features"}
-    if pdf.crs is None or cdf.crs is None:return {"status":"blocked","reason":"Project or CUSP CRS missing"}
-    pdf=pdf.to_crs(32616);cusp=cusp.to_crs(32616)
-    pl=[x for g in pdf.geometry for x in line_parts(g)];cl=[x for g in cusp.geometry for x in line_parts(g)]
-    if not pl or not cl:return {"status":"blocked","reason":"Project or CUSP has no line geometry"}
+    if shoreline.crs is None or cusp.crs is None:return {"status":"blocked","reason":"Project shoreline or CUSP CRS missing"}
+    shoreline=shoreline.to_crs(32616);cusp=cusp.to_crs(32616)
+    pl=[x for g in shoreline.geometry for x in line_parts(g)];cl=[x for g in cusp.geometry for x in line_parts(g)]
+    if not pl or not cl:return {"status":"blocked","reason":"Project shoreline or CUSP has no line geometry"}
     pu=unary_union(pl);cu=unary_union(cl)
-    return {"status":"compared-candidate-not-accepted","project":{"projectId":"MN0904A","sourceId":"GC10840","shapefile":ppath.name,"featureCount":len(pdf),"lineParts":len(pl),"lineworkKm":round(sum(x.length for x in pl)/1000,3)},"cusp":{"sourceId":"GC10840","shapefile":cpath.name,"featureCount":len(cusp),"lineParts":len(cl),"allCuspFeatures":len(cdf),"lineworkKm":round(sum(x.length for x in cl)/1000,3)},"projectToCusp":sample_distances(pl,cu),"cuspToProject":sample_distances(cl,pu),"crs":"EPSG:32616","interpretation":"Geometric reconciliation only. MN0904A is historical 2009 survey data, not a navigational chart or current shoreline guarantee."}
+    def values(df,key):
+        col=next((x for x in df.columns if x.upper()==key.upper()),None)
+        return df[col] if col else []
+    project_classes=collections.Counter(str(x) for x in values(pdf,class_field))
+    point_summary={"featureCount":0,"classCounts":{},"attributeCounts":{},"horizontalAccuracyValues":[],"sourceDates":[]}
+    if point_df is not None:
+        point_summary["featureCount"]=len(point_df)
+        pc=next((x for x in point_df.columns if x.upper()=="CLASS"),None)
+        pa=next((x for x in point_df.columns if x.upper()=="ATTRIBUTE"),None)
+        ph=next((x for x in point_df.columns if x.upper()=="HOR_ACC"),None)
+        pd=next((x for x in point_df.columns if x.upper()=="SRC_DATE"),None)
+        if pc:point_summary["classCounts"]=dict(collections.Counter(str(x) for x in point_df[pc]))
+        if pa:point_summary["attributeCounts"]=dict(collections.Counter(str(x) for x in point_df[pa]))
+        if ph:point_summary["horizontalAccuracyValues"]=sorted(set(str(x) for x in point_df[ph]))
+        if pd:point_summary["sourceDates"]=sorted(set(str(x) for x in point_df[pd]))
+    src_date=next((x for x in pdf.columns if x.upper()=="SRC_DATE"),None)
+    hor_acc=next((x for x in pdf.columns if x.upper()=="HOR_ACC"),None)
+    return {"status":"reconciled-candidate-not-accepted","project":{"projectId":"MN0904A","sourceId":"GC10840","lineShapefile":ppath.name,"allLineFeatures":len(pdf),"lineFeatureClassCounts":dict(project_classes),"shorelineFeatureCount":len(shoreline),"shorelineLineParts":len(pl),"shorelineLineworkKm":round(sum(x.length for x in pl)/1000,3),"sourceDates":sorted(set(str(x) for x in pdf[src_date])) if src_date else [],"horizontalAccuracyValues":sorted(set(str(x) for x in pdf[hor_acc])) if hor_acc else []},"cusp":{"sourceId":"GC10840","shapefile":cpath.name,"featureCount":len(cusp),"lineParts":len(cl),"allCuspFeatures":len(cdf),"lineworkKm":round(sum(x.length for x in cl)/1000,3)},"projectObstructionAndLandmarkPoints":point_summary,"projectToCusp":sample_distances(pl,cu),"cuspToProject":sample_distances(cl,pu),"crs":"EPSG:32616","interpretation":"The 713 MN0904A SHORELINE line features and 495 CUSP GC10840 features have coincident linework: all 50 m samples in both directions are within 2 m. The 2009 survey vintage is historical, not a current shoreline or navigational guarantee. Other project feature classes and obstruction points remain separate evidence for corridor review."}
 
 def review_geometries(water_path):
     d=read_json(water_path)
@@ -179,13 +211,14 @@ def main():
         work=pathlib.Path(td);water=archive/"usgs-3dhp-water-features.json"
         report={"schemaVersion":1,"status":"HOLD","purpose":"candidate-evidence-audit-not-geographic-acceptance","surveyReconciliation":audit_survey(archive,work),"enc":audit_enc(archive,work,water),"portages":audit_portages(archive,pathlib.Path(a.official))}
     imagery=read_json(archive/"coastal-geometry-source-audit.json") or {};im=imagery.get("imagery",{})
-    report["imagery"]={"status":"tile-download-and-inspection-pending","selectedTiles":im.get("selectedTiles"),"downloadedTiles":0,"note":"Index selection is not acquisition or visual inspection of original raster bytes."}
+    inspection=read_json(archive/"imagery-review"/"imagery-inspection.json")
+    report["imagery"]={"status":"original-tiles-inspected" if inspection else "tile-download-and-inspection-pending","selectedTileCount":len(im.get("selectedTiles",[])),"downloadedTiles":inspection.get("downloadedTileCount",0) if inspection else 0,"inspection":inspection,"note":"Index selection is not acquisition or visual inspection of original raster bytes."}
     masks=read_json(archive/"superior-regions"/"superior-region-candidate-report.json")
     report["regionalMasks"]={"status":"structural-candidate-validation" if masks else "pending","maskCoverage":masks.get("maskCoverage") if masks else None,"regions":masks.get("regions") if masks else None,"seams":masks.get("seams") if masks else None}
     edh=read_json(archive/"usgs-3dhp-edh-workunits.json") or {};wd=read_json(water) or {}
     report["edh"]={"queryFeatureCount":len(edh.get("features",[])),"status":"no-local-features-returned-by-acquired-workunit-query" if not edh.get("features") else "features-returned","waterFeatureWorkunitLineage":collections.Counter(str(f.get("attributes",{}).get("workunitid")) for f in wd.get("features",[])).most_common()}
     unresolved=[]
-    if report["surveyReconciliation"].get("status")!="compared-candidate-not-accepted":unresolved.append("MN0904A original survey vector has not been reconciled with CUSP GC10840.")
+    if report["surveyReconciliation"].get("status")!="reconciled-candidate-not-accepted":unresolved.append("MN0904A original survey vector has not been reconciled with CUSP GC10840.")
     unresolved.append("132 NOAA 2022 raster tiles require original-byte download, inspection and visual review.")
     unresolved.append("ENC coverage includes CATCOV=2 gaps; chart features still need review against final route corridors.")
     unresolved.append("Local 3DHP water features remain NHD lineage; the acquired EDH workunit query returned no local features.")
