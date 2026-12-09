@@ -44,7 +44,8 @@ def audit_imagery(tileindex_path,water_path):
         r=shapefile.Reader(shp=io.BytesIO(z.read(shp)),shx=io.BytesIO(z.read(lookup[(base+".shx").lower()])),dbf=io.BytesIO(z.read(lookup[(base+".dbf").lower()])),encodingErrors="replace")
         prj=z.read(lookup[(base+".prj").lower()]).decode("utf-8","replace")
         crs=CRS.from_wkt(prj);epsg=crs.to_epsg()
-        if epsg!=6345: raise ValueError("Unexpected NOAA imagery tile index CRS: "+str(epsg))
+        if epsg!=4269: raise ValueError("Unexpected NOAA imagery tile index CRS: "+str(epsg))
+        to_metric=Transformer.from_crs(epsg,6345,always_xy=True).transform
         water=json.loads(pathlib.Path(water_path).read_text())
         fs=[f for f in water.get("features",[]) if f.get("attributes",{}).get("gnisidlabel")=="Lake Superior"]
         if len(fs)!=1: raise ValueError("Expected one Lake Superior polygon for imagery coverage intersection")
@@ -57,7 +58,8 @@ def audit_imagery(tileindex_path,water_path):
         fields=[x[0] for x in r.fields[1:]];selected=[]
         for sr in r.iterShapeRecords():
             g=geometry_shape(sr.shape.__geo_interface__)
-            if g.intersects(land_utm):
+            g_metric=transform(to_metric,g)
+            if g_metric.intersects(land_utm):
                 selected.append({"attributes":sr.record.as_dict(),"bounds":list(sr.shape.bbox)})
         return {"status":"candidate-imagery-coverage-found" if selected else "hold-no-imagery-tiles","tileIndexFeatures":len(r),"crs":"EPSG:"+str(epsg),"fieldNames":fields,"islandLandComponents":len(land),"tilesIntersectingIslandPlus500m":len(selected),"selectedTiles":selected}
 def main():
