@@ -14,7 +14,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  // marker on moveend can discard an in-flight pointer/focus interaction.
  for(const port of network.ports.values())for(const side of ['entry','exit']){
   const p=port[side],title='Portage '+port.number+' · '+network.waters.get(p.waterId).name+(network.rehearsal?' · candidate approach':' · entrance');
-  const m=L.marker(p.point,{keyboard:true,title,alt:title,bubblingMouseEvents:false,zIndexOffset:500,icon:L.divIcon({className:'planning-carry'+(network.rehearsal?' candidate':''),html:'P'+port.number,iconSize:[27,24],iconAnchor:[13,12]})});
+  const m=L.marker(p.point,{keyboard:true,title,alt:title,bubblingMouseEvents:false,zIndexOffset:coastalRehearsal?1200:500,icon:L.divIcon({className:'planning-carry'+(network.rehearsal?' candidate':''),html:'P'+port.number,iconSize:[27,24],iconAnchor:[13,12]})});
   m.on('add',()=>{const el=m.getElement();el.setAttribute('data-portage-id',port.officialPortageId);el.setAttribute('data-side',side);el.setAttribute('role','button');el.setAttribute('aria-label',title);});
   m.on('click',()=>onPortage(port,side,m));portMarkers.push({p,m});
  }
@@ -35,8 +35,10 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
    L.marker(p.point,{interactive:false,keyboard:false,zIndexOffset:900,icon:L.divIcon({className:'planning-place-label',html:esc(name),iconSize:[w,20],iconAnchor:[-offset[0],-offset[1]]})}).addTo(labelGroup);
   }
   for(const {p,m} of portMarkers){
-   let show=zoom>=(coastalRehearsal?9:12)&&visible(p.point);
-   if(show){const xy=map.latLngToContainerPoint(p.point),r=[xy.x-13,xy.y-13,xy.x+13,xy.y+13];show=!collides(r)||zoom>=(coastalRehearsal?11:14);if(show)occupied.push(r);}
+   // Rehearsal portages are the primary interaction: never suppress their
+   // candidate endpoints because nearby place labels happen to collide.
+   let show=zoom>=(coastalRehearsal?8:12)&&visible(p.point);
+   if(show&&!coastalRehearsal){const xy=map.latLngToContainerPoint(p.point),r=[xy.x-13,xy.y-13,xy.x+13,xy.y+13];show=!collides(r)||zoom>=14;if(show)occupied.push(r);}
    if(show&&!portGroup.hasLayer(m))portGroup.addLayer(m);
    else if(!show&&portGroup.hasLayer(m))portGroup.removeLayer(m);
   }

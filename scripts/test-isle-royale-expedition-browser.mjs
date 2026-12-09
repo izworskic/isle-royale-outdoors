@@ -104,6 +104,7 @@ try{
    await clickNorthShoreOnly(page);
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
    await page.locator('#fit-island').click();
+   await page.waitForFunction(()=>document.querySelectorAll('#map [data-portage-id]').length>=4);
    const entry=page.locator('[data-portage-id="'+p6.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p6.id+'"][data-side="exit"]');
    await entry.waitFor({state:'visible'});await entry.click();
    assert.match(await page.locator('.leaflet-popup-content').innerText(),/Chippewa Harbor → Lake Richie/);
