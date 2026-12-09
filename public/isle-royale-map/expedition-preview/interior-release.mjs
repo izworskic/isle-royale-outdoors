@@ -2,6 +2,8 @@ import {interiorReleasePin} from './interior-release-pin.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 const EXCLUDED_PORTAGE_ID='lake-whittlesey-chippewa-harbor';
+const ALLOWED_WATER_IDS=new Set(['chickenbone-lake','intermediate-lake','lake-lesage','lake-livermore','lake-richie','lake-whittlesey','mccargoe-cove','siskiwit-lake']);
+const ALLOWED_PLACE_IDS=new Set(['arrival','west-chickenbone','richie-canoe','intermediate','wood']);
 const ALLOWED_PORTAGE_IDS=new Set([
  'siskiwit-lake-intermediate-lake',
  'intermediate-lake-lake-richie',
@@ -36,6 +38,8 @@ export function interiorReleaseScopeError(bundle){
  if(bundle.water.length<2||bundle.portages.length<1)return 'Interior release must contain a connected water-and-portage corridor';
  const waterIds=new Set(bundle.water.map(w=>w?.id));
  if(waterIds.size!==bundle.water.length||[...waterIds].some(id=>!nonempty(id)))return 'Interior release has missing or duplicate waterbody identities';
+ if([...waterIds].some(id=>!ALLOWED_WATER_IDS.has(id)))return 'Interior release includes a waterbody outside the approved corridor allowlist';
+ if(bundle.places.some(place=>!ALLOWED_PLACE_IDS.has(place?.id)))return 'Interior release includes a place outside the approved stop allowlist';
  const graph=new Map([...waterIds].map(id=>[id,new Set()]));
  for(const portage of bundle.portages){
   if(!ALLOWED_PORTAGE_IDS.has(portage?.officialPortageId))return 'Release includes an unsupported portage connector';
