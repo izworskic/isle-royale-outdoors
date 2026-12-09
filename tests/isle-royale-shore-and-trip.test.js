@@ -167,3 +167,20 @@ test('artificial regional clip edges constrain masks but never masquerade as sho
  assert.equal(m.clear([50,1],[50,-1]),false,'tile edge still constrains the region mask');
  assert.throws(()=>s.compileWaterMask({schemaVersion:1,units:'meters',revision:'tile',evidenceId:'fixture-only',polygons:[{rings:[ring]}],artificialEdges:[[0,0,8]]}));
 });
+
+test('regional seam graph connects overlapping Superior masks without inventing a carry',async()=>{
+ const fs=require('node:fs'),path=require('node:path'),n=await import('../public/assets/isle-royale-paddle-network.mjs'),official=JSON.parse(fs.readFileSync(path.join(__dirname,'../public/isle-royale-map/data/official-portages-2026.json'),'utf8'));
+ const review={review:'accepted',evidenceId:'synthetic-seam',reviewReceipt:'synthetic-seam-review'},ring=(x)=>[[x,48],[x+.02,48],[x+.02,48.02],[x,48.02],[x,48]];
+ const water=(id,x)=>({id,name:'Lake Superior',waterBodyId:'lake-superior',regionId:id,rings:[ring(x)],source:'synthetic',...review});
+ const point=(id,waterId,lon)=>({id,waterId,point:[48.01,lon],...review});
+ const seam=(id,from,to)=>({id,fromWaterId:from.waterId,toWaterId:to.waterId,from,to,...review});
+ const bundle={schemaVersion:1,revision:'seam-fixture',...review,water:[water('west',-88.81),water('north',-88.805),water('east',-88.80)],portages:[],places:[],seams:[
+  seam('west-north',point('wn-west','west',-88.797),point('wn-north','north',-88.797)),
+  seam('north-east',point('ne-north','north',-88.791),point('ne-east','east',-88.791))
+ ]};
+ const g=n.compilePaddleNetwork(bundle,official),a=n.clickWaypoint(g,{id:'start',waterId:'west',point:[48.01,-88.809]}),z=n.clickWaypoint(g,{id:'finish',waterId:'east',point:[48.01,-88.781]});
+ const r=n.paddleBetween(g,a,z,{shoreWeight:0});assert.equal(r.status,'ok');assert.equal(r.coverage,'evaluated-region-seams');assert.equal(r.legs.length,3);assert.ok(r.legs.every(l=>l.mode==='paddle'));
+ const exp=n.expeditionRoute(g,a,z,{waterOptions:{shoreWeight:0}});assert.equal(exp.status,'ok');assert.equal(exp.legs.length,3);
+ const noSeams=n.compilePaddleNetwork({...bundle,seams:[]},official);assert.equal(n.paddleBetween(noSeams,a,z).status,'no-water-region-connection');
+ const bad=structuredClone(bundle);bad.seams[0].to.point[1]+=.001;assert.throws(()=>n.compilePaddleNetwork(bad,official),/coordinate mismatch/);
+});

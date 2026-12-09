@@ -127,7 +127,7 @@ export function expeditionRoute(network,from,to,{prefs={},waterOptions={},maxSea
   const cost=base.cost+costOf(legs);
   if(cost<(states.get(key)?.cost??Infinity))states.set(key,{point,cost,legs:[...base.legs,...legs]});
  };
- while(done.size<=network.ports.size*2+2){
+ while(done.size<=network.ports.size*2+network.seams.size*2+2){
   let key=null,best=Infinity;
   for(const [k,v] of states)if(!done.has(k)&&v.cost<best){key=k;best=v.cost;}
   if(key===null)break;
