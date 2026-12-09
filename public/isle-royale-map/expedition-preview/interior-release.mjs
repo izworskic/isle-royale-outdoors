@@ -51,6 +51,7 @@ export function interiorReleaseScopeError(bundle){
  while(pending.length){for(const next of graph.get(pending.pop())??[])if(!connected.has(next)){connected.add(next);pending.push(next);}}
  if(connected.size!==waterIds.size)return 'Interior release contains disconnected waterbody components';
  if(bundle.places.some(place=>!waterIds.has(place?.waterId)))return 'Interior place is not attached to the accepted water network';
+ if(!bundle.places.some(place=>place?.kind==='campground'&&place.overnight===true))return 'Interior release lacks an accepted overnight campground';
  return null;
 }
 export async function loadInteriorRelease(pin=interiorReleasePin,{fetcher=fetch}={}){
