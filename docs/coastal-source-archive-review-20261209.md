@@ -72,3 +72,48 @@ Retained interior archive artifact 16130263643, SHA-256 `45eaf50e8bcbb54102a1820
 - NPS trails: `9d37c7caea1e180d3b14a5a621efe78f0a13d8491303cb4fa706b8324b9c28a6`
 
 This is retained candidate evidence, not untouched original HTTP response bytes or independent geographic acceptance.
+
+
+## Acquisition update — 2026-12-09T20:12:58Z
+
+This later successful acquisition supersedes the earlier imagery-index HTTP 404 entry above. The provider's HTML index was not the tile-index archive; the subsequent acquisition workflow retrieved the actual shapefile tile index and VRT.
+
+- Acquisition head: `3a4c57299b47f89862467173fcc6ed67964f1a85`
+- Workflow: https://github.com/izworskic/isle-royale-outdoors/actions/runs/48394734959
+- Staging artifact: 16329529350
+- ZIP size: 113,767,923 bytes
+- ZIP SHA-256: `4cd01be6e828cd8b3023845c54af9dc9a5516cac5a468f9d65a341ac8c14b190`
+- Manifest status remains `HOLD`.
+
+### NOAA 2022 imagery tile-index result
+
+The acquired tile index contains 180 features in EPSG:4269. After transforming tile footprints into the imagery product CRS EPSG:6345 and comparing them with the island land rings plus a 500 m analysis buffer, 132 tile footprints intersect the requested island coverage. The VRT and tile URLs were acquired.
+
+**The 132 raster tiles themselves have not been downloaded or visually inspected.** This is tile-footprint coverage evidence, not inspected aerial imagery or accepted shoreline/access geometry.
+
+### NOAA ENC S-57 coverage result
+
+I extracted and inspected the catalog-listed Lake Superior cells using the S-57 driver, reading each cell's `DSID` and `M_COVR` layers. Ten cells have coverage polygons intersecting the island land geometry plus a 5 km review buffer:
+
+| ENC cell | Compilation scale | Edition | Update date | M_COVR CATCOV |
+|---|---:|---:|---|---|
+| US2GRLBB | 1:700,000 | 1 | 2026-05-07 | 1 |
+| US2GRLCB | 1:700,000 | 1 | 2026-05-07 | 1 |
+| US4MI2UE | 1:45,000 | 5 | 2025-03-21 | 1 |
+| US4MI2UF | 1:45,000 | 4 | 2025-05-30 | 1 |
+| US4MI2UG | 1:45,000 | 3 | 2025-05-30 | 1 |
+| US4MI2VE | 1:45,000 | 4 | 2024-04-17 | 1, 2 |
+| US4MI2VF | 1:45,000 | 3 | 2024-04-17 | 1, 2 |
+| US4MI2VG | 1:45,000 | 3 | 2024-04-17 | 1, 2 |
+| US4MI2VH | 1:45,000 | 3 | 2024-04-18 | 1, 2, 2 |
+| US4MI2WH | 1:90,000 | 2 | 2024-04-17 | 1, 2 |
+
+The 1:45,000 regional cells are the useful detailed coverage candidates. CATCOV=2 denotes a no-coverage area and must not be treated as chart coverage. This audit establishes relevant cell footprints and metadata, not a full chart-feature review. Soundings, depth areas, obstructions, rocks, restricted areas and other safety-relevant layers still require an independent spatial inspection against the actual coastal route corridors. US4MI2UH was in the catalog but its coverage polygon did not intersect the island-plus-5-km review area.
+
+### Corrected phase 1 disposition
+
+**Completed at candidate-acquisition level:** CUSP shoreline vector, imagery tile index/VRT and 132 intersecting imagery tile footprints, ENC bulk and ten locally relevant cell coverage polygons, 3DHP water/flowline candidate data, NPS/NWS references, and four bounded Superior masks.
+
+**Still on HOLD:** actual imagery raster downloads and visual inspection; MN0904A survey-vector reconciliation; full ENC feature-layer inspection; EDH coverage (zero local workunits returned, with current 3DHP records retaining NHD lineage); durable immutable evidence archive; independently reviewed coastal geometry, regional seams, access and exposure classification; and all 16 portage dispositions.
+
+The Actions artifact remains temporary staging, not the durable archive. No coastal route or safety conclusion is accepted by this update.
