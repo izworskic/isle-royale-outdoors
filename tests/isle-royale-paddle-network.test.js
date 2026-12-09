@@ -135,3 +135,19 @@ test('75-day plan restores explicit rest days without a duration cap',async()=>{
  assert.equal(restored.status,'ok');assert.deepEqual(restored.trip.days,s.days);
  const bad=p.snapshotTrip(s,g.revision);bad.trip.days[0].ended=false;assert.throws(()=>p.restoreTrip(g,bad));
 });
+
+test('custom day endpoint and designated overnight status survive snapshot restore distinctly',async()=>{
+ const n=await net,t=await trip,p=await import('../public/assets/isle-royale-trip-persistence.mjs'),g=n.compilePaddleNetwork(fixture(),official);
+ const a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),custom=n.clickWaypoint(g,{id:'custom-day-end',waterId:'b',point:[48.005,-88.777]}),camp=g.places.get('camp');
+ let s=t.startTrip(t.newTrip(),a),r=n.expeditionRoute(g,a,custom,{waterOptions:{shoreWeight:0}});
+ assert.equal(r.status,'ok');s=t.appendExtension(s,t.requestExtension(s,custom),r).trip;
+ s=t.endDay(s);assert.equal(s.days[0].overnightVerified,false);
+ s=t.nextDay(s);assert.equal(s.days[1].waypoints[0].id,'custom-day-end');
+ const next=n.expeditionRoute(g,custom,camp,{waterOptions:{shoreWeight:0}});
+ assert.equal(next.status,'ok');s=t.appendExtension(s,t.requestExtension(s,camp),next).trip;
+ s=t.endDay(s,{overnightVerified:true,finish:true});
+ const restored=p.restoreTrip(g,JSON.parse(JSON.stringify(p.snapshotTrip(s,g.revision))));
+ assert.equal(restored.status,'ok');assert.deepEqual(restored.trip.days,s.days);
+ assert.equal(restored.trip.days[0].overnightVerified,false);
+ assert.equal(restored.trip.days[1].overnightVerified,true);
+});
