@@ -2,7 +2,7 @@ import {readFile,writeFile,copyFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {interiorReleasePin} from '../public/isle-royale-map/expedition-preview/interior-release-pin.mjs';
-import {interiorReleaseScopeError} from '../public/isle-royale-map/expedition-preview/interior-release.mjs';
+import {interiorReleaseScopeError,interiorReceiptError} from '../public/isle-royale-map/expedition-preview/interior-release.mjs';
 import {compilePaddleNetwork} from '../public/assets/isle-royale-paddle-network.mjs';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export async function activateInteriorPlanner(root){
@@ -12,7 +12,8 @@ export async function activateInteriorPlanner(root){
  const [data,receipt]=await Promise.all(files.map(f=>readFile(path.join(preview,f))));
  if(hash(data)!==interiorReleasePin.networkSha256||hash(receipt)!==interiorReleasePin.receiptSha256)throw Error('Interior activation data or geography receipt pin mismatch');
  const approval=JSON.parse(receipt),bundle=JSON.parse(data);
- if(approval.decision!=='accept-planning-estimate'||approval.navigationGrade!==false||!approval.reviewer||!approval.reviewUrl||approval.sourceSha256!=='7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a'||bundle.revision!==interiorReleasePin.revision||bundle.reviewReceipt!==interiorReleasePin.receiptSha256)throw Error('Incomplete independent geographic decision');
+ const receiptError=interiorReceiptError(approval,interiorReleasePin);if(receiptError)throw Error(receiptError);
+ if(bundle.revision!==interiorReleasePin.revision||bundle.reviewReceipt!==interiorReleasePin.receiptSha256)throw Error('Interior release revision or receipt pin mismatch');
  const approved=new Set(approval.acceptedIds);
  if([...bundle.water,...bundle.portages.flatMap(p=>[p,p.entry,p.exit]),...bundle.places].some(r=>!approved.has(r.id??r.officialPortageId)||r.reviewReceipt!==interiorReleasePin.receiptSha256))throw Error('Release contains unapproved geography');
  const scopeError=interiorReleaseScopeError(bundle);if(scopeError)throw Error(scopeError);
