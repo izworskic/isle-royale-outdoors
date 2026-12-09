@@ -10,9 +10,11 @@ test('portage control selects the matching approach and requires its opposite en
 
 
 test('browser acceptance drives the second endpoint after using the Cross control',async()=>{
- const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
- assert.match(source,/opposite end of this same carry/);
+ const [source,flow]=await Promise.all(['scripts/test-isle-royale-expedition-browser.mjs','scripts/isle-royale-browser-flow.mjs'].map(file=>readFile(path.resolve(file),'utf8')));
  assert.match(source,/Connect selected portage ends/);
+ assert.match(flow,/opposite end of this same carry/);
+ assert.ok(flow.indexOf("await page.locator('#cross').click()")<flow.indexOf('await opposite.click()'));
+ assert.match(flow,/Select opposite end/);
 });
 
 
@@ -48,25 +50,30 @@ test('browser test checks the single-carry official distance before testing a re
 
 test('browser acceptance explicitly routes to a designated campground before creating a rest day',async()=>{
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
- assert.ok(source.includes("await page.locator('#route-mode').click();\n  await page.locator('[data-place-id=\"camp-a\"]').click();"));
+ assert.ok(source.includes("await start(page);await choosePlace(page,'camp-a');await waitExtended(page);\n  await page.locator('#map-end').click();await page.locator('#map-next').click();"));
  assert.ok(source.includes("assert.ok(!(await page.locator('#rest-day').isDisabled()));"));
 });
 
 
 test('final rest-day scenario uses a designated campground on the current waterbody',async()=>{
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
- assert.ok(source.includes("[data-place-id=\"camp-a\"]"));
+ assert.match(source,/id:'camp-a',name:'Start Lake Campground',kind:'campground',overnight:true,waterId:'a'/);
+ assert.match(source,/id:'start',name:'Fixture drop-off',kind:'dock',waterId:'a'/);
+ assert.match(source,/scenario\('rest-and-persistence'/);
 });
 
 
 test('camp search selects the intended campground when multiple candidates exist',async()=>{
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
- assert.ok(source.includes("#camp-results article').filter({hasText:'Fixture camp'}"));
+ assert.ok(source.includes('#camp-results article[data-camp-id="camp"]'));
+ assert.ok(source.includes("await camp.getAttribute('data-camp-status'),'within-budget'"));
+ assert.ok(source.includes("await camp.getByRole('button',{name:'Route to camp'}).click()"));
 });
 
 
 test('browser fixtures distinguish normal start-ready and planning rehearsal-ready states',async()=>{
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
- assert.ok(source.includes("s.includes('set your start')"));
+ assert.ok(source.includes('/set your start|Network not accepted:|Routing network did not load:|Official portage table unavailable/'));
  assert.ok(source.includes("textContent.includes('set your start')"));
+ assert.match(source,/scenario\('candidate-tamper'/);
 });

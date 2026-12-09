@@ -83,16 +83,17 @@ try{
   assert.match(await page.locator('#status').innerText(),/To cross to another lake/);
   assert.doesNotMatch(await page.locator('#days').innerText(),/0.20 mi portage/);
   // Explicit user-directed portage: choose the entry marker, then the opposite exit marker.
-  // The fixture's initial map fit contains both waterbodies and carry markers.
+  // Fit the active route before testing the actual visible marker interaction.
+  await page.locator('#fit-route').click();
   const entryMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="entry"]');
   const exitMarker=page.locator('[data-portage-id="'+p.id+'"][data-side="exit"]');
-  await entryMarker.waitFor({state:'visible'});await entryMarker.click({force:true});
+  await entryMarker.waitFor({state:'visible'});await entryMarker.click();
   const portagePopup=await page.locator('.leaflet-popup-content').innerText();
   assert.match(portagePopup,/synthetic-portage-fixture:10/);
   assert.match(portagePopup,/entry \d+\.\d m \+ exit \d+\.\d m/);
   await page.getByRole('button',{name:'Select this portage end'}).click();
   assert.match(await page.locator('#route-hint').innerText(),/opposite endpoint marker/);
-  await exitMarker.waitFor({state:'visible'});await exitMarker.click({force:true});
+  await exitMarker.waitFor({state:'visible'});await exitMarker.click();
   await page.getByRole('button',{name:'Connect selected portage ends'}).click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);

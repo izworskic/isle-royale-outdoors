@@ -160,7 +160,7 @@ function selectPortageEnd(port,point,other){
  if(!selectedPortage){
   if(last().waterId!==point.waterId){say('Paddle to this side of the portage before selecting its entrance.');return;}
   selectedPortage={id:port.officialPortageId,number:port.number,selectedEndId:point.id,otherEndId:other.id,selectedWaterId:point.waterId,otherWaterId:other.waterId};
-  say('Portage '+port.number+' entrance selected. Click the opposite end of this same carry to connect it.');map.fitBounds(L.latLngBounds([point.point,other.point]),{padding:[48,48],maxZoom:15,animate:false});render();return;
+  say('Portage '+port.number+' entrance selected. Click the opposite end of this same carry to connect it.');if(!map.getBounds().pad(-.04).contains(other.point))map.fitBounds(L.latLngBounds([point.point,other.point]),{padding:[48,48],maxZoom:15,animate:false});render();return;
  }
  if(selectedPortage.id===port.officialPortageId&&selectedPortage.otherEndId===point.id&&selectedPortage.otherWaterId===point.waterId){
   const id=selectedPortage.id;selectedPortage=null;const requestId=String(++seq);pending={id:requestId,kind:'route'};
