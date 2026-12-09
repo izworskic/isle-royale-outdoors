@@ -46,6 +46,7 @@ def audit_imagery(tileindex_path,water_path):
         crs=CRS.from_wkt(prj);epsg=crs.to_epsg()
         if epsg!=4269: raise ValueError("Unexpected NOAA imagery tile index CRS: "+str(epsg))
         to_metric=Transformer.from_crs(epsg,6345,always_xy=True).transform
+        to_product=Transformer.from_crs(4326,6345,always_xy=True).transform
         water=json.loads(pathlib.Path(water_path).read_text())
         fs=[f for f in water.get("features",[]) if f.get("attributes",{}).get("gnisidlabel")=="Lake Superior"]
         if len(fs)!=1: raise ValueError("Expected one Lake Superior polygon for imagery coverage intersection")
@@ -54,14 +55,14 @@ def audit_imagery(tileindex_path,water_path):
             p=Polygon(ring);b=p.bounds
             if p.is_valid and p.area>1e-7 and b[2]>=BBOX[0] and b[0]<=BBOX[2] and b[3]>=BBOX[1] and b[1]<=BBOX[3]:land.append(p)
         if not land: raise ValueError("No island/shoreline land rings in Lake Superior water polygon")
-        land_utm=transform(Transformer.from_crs(4326,epsg,always_xy=True).transform,unary_union(land)).buffer(500)
+        land_utm=transform(to_product,unary_union(land)).buffer(500)
         fields=[x[0] for x in r.fields[1:]];selected=[]
         for sr in r.iterShapeRecords():
             g=geometry_shape(sr.shape.__geo_interface__)
             g_metric=transform(to_metric,g)
             if g_metric.intersects(land_utm):
                 selected.append({"attributes":sr.record.as_dict(),"bounds":list(sr.shape.bbox)})
-        return {"status":"candidate-imagery-coverage-found" if selected else "hold-no-imagery-tiles","tileIndexFeatures":len(r),"crs":"EPSG:"+str(epsg),"fieldNames":fields,"islandLandComponents":len(land),"tilesIntersectingIslandPlus500m":len(selected),"selectedTiles":selected}
+        return {"status":"candidate-imagery-coverage-found" if selected else "hold-no-imagery-tiles","tileIndexFeatures":len(r),"tileIndexCrs":"EPSG:"+str(epsg),"analysisCrs":"EPSG:6345","fieldNames":fields,"islandLandComponents":len(land),"tilesIntersectingIslandPlus500m":len(selected),"selectedTiles":selected}
 def main():
     p=argparse.ArgumentParser();p.add_argument("--archive",required=True);p.add_argument("--out",required=True);a=p.parse_args()
     root=pathlib.Path(a.archive);out=pathlib.Path(a.out);out.mkdir(parents=True,exist_ok=True)
