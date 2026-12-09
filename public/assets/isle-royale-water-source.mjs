@@ -35,10 +35,30 @@ export function candidates(data,source=NHD){
  if(!out.length)throw Error('No usable named inland waterbody candidates');
  return out;
 }
+const UTM_A=6378137,UTM_E2=0.0066943799901413165,UTM_EP2=UTM_E2/(1-UTM_E2),UTM_K=.9996,UTM_LON0=-87*Math.PI/180;
+function utm16Forward(p){
+ const lon=p[0]*Math.PI/180,lat=p[1]*Math.PI/180;
+ if(!Number.isFinite(lon)||!Number.isFinite(lat)||Math.abs(p[1])>84||p[0]<-90||p[0]>-84)throw Error('Coordinate outside EPSG:32616 domain');
+ const sin=Math.sin(lat),cos=Math.cos(lat),tan=Math.tan(lat),n=UTM_A/Math.sqrt(1-UTM_E2*sin*sin),t=tan*tan,c=UTM_EP2*cos*cos,a=cos*(lon-UTM_LON0),e4=UTM_E2*UTM_E2,e6=e4*UTM_E2;
+ const m=UTM_A*((1-UTM_E2/4-3*e4/64-5*e6/256)*lat-(3*UTM_E2/8+3*e4/32+45*e6/1024)*Math.sin(2*lat)+(15*e4/256+45*e6/1024)*Math.sin(4*lat)-(35*e6/3072)*Math.sin(6*lat));
+ const x=500000+UTM_K*n*(a+(1-t+c)*a**3/6+(5-18*t+t*t+72*c-58*UTM_EP2)*a**5/120);
+ const y=UTM_K*(m+n*tan*(a*a/2+(5-t+9*c+4*c*c)*a**4/24+(61-58*t+t*t+600*c-330*UTM_EP2)*a**6/720));
+ return [x,y];
+}
+function utm16Inverse(p){
+ const x=p[0]-500000,y=p[1]/UTM_K,e4=UTM_E2*UTM_E2,e6=e4*UTM_E2;
+ const m=y,mu=m/(UTM_A*(1-UTM_E2/4-3*e4/64-5*e6/256)),root=Math.sqrt(1-UTM_E2),e1=(1-root)/(1+root);
+ const phi1=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1**2/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
+ const sin=Math.sin(phi1),cos=Math.cos(phi1),tan=Math.tan(phi1),n=UTM_A/Math.sqrt(1-UTM_E2*sin*sin),t=tan*tan,c=UTM_EP2*cos*cos,r=UTM_A*(1-UTM_E2)/Math.pow(1-UTM_E2*sin*sin,1.5),d=x/(n*UTM_K);
+ const lat=phi1-(n*tan/r)*(d*d/2-(5+3*t+10*c-4*c*c-9*UTM_EP2)*d**4/24+(61+90*t+298*c+45*t*t-252*UTM_EP2-3*c*c)*d**6/720);
+ const lon=UTM_LON0+(d-(1+2*t+c)*d**3/6+(5-2*c+28*t-3*c*c+8*UTM_EP2+24*t*t)*d**5/120)/cos;
+ return [lon*180/Math.PI,lat*180/Math.PI];
+}
 // Local equirectangular approximation, appropriate only for small inland-lake preview distances.
 // Final reporting uses spherical haversine over geographic vertices; offshore/whole-island route
 // compilation requires a reviewed metric CRS and topology.
 export function projection(candidate){
+ if(candidate?.coordinateSystem==='EPSG:32616')return {forward:utm16Forward,inverse:utm16Inverse};
  const ring=candidate.rings[0],lon=ring[0][0],lat=ring[0][1],k=Math.PI/180*6371008.8,x=k*Math.cos(lat*Math.PI/180);
  return {forward:p=>[(p[0]-lon)*x,(p[1]-lat)*k],inverse:p=>[p[0]/x+lon,p[1]/k+lat]};
 }
@@ -48,6 +68,9 @@ export function distanceMiles(a,b){
 }
 export function maskFor(candidate){
  const p=projection(candidate);
+ if(candidate?.coordinateSystem==='EPSG:32616'&&Array.isArray(candidate.polygons)){
+  return {projection:p,mask:{schemaVersion:1,units:'meters',revision:candidate.revision,evidenceId:candidate.evidenceId,polygons:candidate.polygons,artificialEdges:candidate.artificialEdges??[]}};
+ }
  return {projection:p,mask:{schemaVersion:1,units:'meters',revision:candidate.id,evidenceId:candidate.source+'#'+candidate.id,rings:candidate.rings.map(r=>r.map(p.forward))}};
 }
 

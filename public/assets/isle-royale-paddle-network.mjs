@@ -17,7 +17,7 @@ export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=f
  if(bundle?.schemaVersion!==1||!validEvidence(bundle)||!label(bundle.revision)||!Array.isArray(bundle.water)||!Array.isArray(bundle.portages)||!Array.isArray(bundle.places)||bundle.water.length>100||bundle.portages.length>16||bundle.places.length>300||(bundle.seams!==undefined&&(!Array.isArray(bundle.seams)||bundle.seams.length>500)))throw Error('Unaccepted paddle network');
  const waters=new Map(),ports=new Map(),places=new Map(),inventory=new Map(publishedPortages(official).map(p=>[p.id,p]));
  for(const w of bundle.water){
-  if(!validEvidence(w)||!label(w.id)||waters.has(w.id)||!label(w.source)||!Array.isArray(w.rings))throw Error('Unaccepted water geometry');
+  if(!validEvidence(w)||!label(w.id)||waters.has(w.id)||!label(w.source)||(!Array.isArray(w.rings)&&!Array.isArray(w.polygons)))throw Error('Unaccepted water geometry');
   const c=maskFor(w),compiled=compileWaterMask(c.mask);
   let mesh=null;
   if(w.mesh!==undefined){if(!validEvidence(w.mesh)||w.mesh.evidenceId!==w.evidenceId)throw Error('Unaccepted water mesh evidence');mesh=compileWaterMesh(compiled,w.mesh,c.projection.forward);}
