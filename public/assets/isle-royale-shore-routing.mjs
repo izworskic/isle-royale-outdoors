@@ -49,6 +49,7 @@ function nearest(tree,p,best,spend){
 }
 const noop=()=>{};
 export function compileWaterMask(input){
+ if(Array.isArray(input?.polygons)&&input.rings!==undefined)throw Error('Ambiguous water-mask geometry');
  const source=Array.isArray(input?.polygons)?input.polygons:[{rings:input?.rings}];
  if(input?.schemaVersion!==1||input.units!=='meters'||typeof input.revision!=='string'||!input.revision||typeof input.evidenceId!=='string'||!input.evidenceId||!source.length||source.length>100)throw Error('Invalid water-mask contract');
  let count=0;

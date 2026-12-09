@@ -144,7 +144,7 @@ test('multipolygon water masks preserve disconnected components and reject cross
  assert.throws(()=>s.compileWaterMask({schemaVersion:1,units:'meters',revision:'multi',evidenceId:'fixture-only',polygons:[{rings:[rect(0)]},{rings:[rect(300)]}],rings:[rect(0)]}));
 });
 test('same physical waterbody portages require an explicit named-area transition',async()=>{
- const n=await net,port=official.portages.find(p=>p.number===13),ring=(x)=>[[x,48],[x+.01,48],[x+.01,48.01],[x,48.01],[x,48]];
+ const fs=require('node:fs'),path=require('node:path'),n=await import('../public/assets/isle-royale-paddle-network.mjs'),official=JSON.parse(fs.readFileSync(path.join(__dirname,'../public/isle-royale-map/data/official-portages-2026.json'),'utf8')),port=official.portages.find(p=>p.number===13),ring=(x)=>[[x,48],[x+.01,48],[x+.01,48.01],[x,48.01],[x,48]];
  const review={review:'accepted',evidenceId:'synthetic-only',reviewReceipt:'synthetic-test'};
  const make=(explicit=true,from='Lane Cove')=>({schemaVersion:1,revision:'superior-synthetic',...review,
   water:[{id:'superior-west',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'western',rings:[ring(-88.81)],source:'synthetic',...review},{id:'superior-east',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'northeastern',rings:[ring(-88.78)],source:'synthetic',...review}],
