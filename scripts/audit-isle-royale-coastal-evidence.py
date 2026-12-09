@@ -21,8 +21,9 @@ def read_json(path):
 
 def line_parts(g):
     if g is None or g.is_empty:return []
-    if g.geom_type=="LineString":return [g]
-    if g.geom_type=="MultiLineString":return list(g.geoms)
+    kind=str(g.geom_type).lower()
+    if kind in {"linestring","linearring"}:return [g]
+    if kind=="multilinestring":return list(g.geoms)
     if hasattr(g,"geoms"):
         out=[]
         for x in g.geoms:out.extend(line_parts(x))
@@ -71,11 +72,11 @@ def audit_survey(archive,work):
     project=archive/"noaa-national-shoreline-project-vector.zip";cusp_zip=archive/"noaa-cusp-great-lakes.zip"
     if not project.exists():return {"status":"pending","projectId":"MN0904A","downloadUrl":"https://nsde.ngs.noaa.gov/downloads/MN0904A.zip"}
     if not cusp_zip.exists():return {"status":"blocked","reason":"CUSP archive missing"}
-    project_shps=extract_shps(project,work/"mn0904a")
-    cusp_shps=extract_shps(cusp_zip,work/"cusp")
-    ppath,pdf=best_line_frame(project_shps);point_path,point_df=best_point_frame(project_shps)
-    cpath,cdf=best_line_frame(cusp_shps)
-    if pdf is None or cdf is None:return {"status":"blocked","reason":"No readable project/CUSP line layer","projectShapefiles":[x.name for x in project_shps],"cuspShapefiles":[x.name for x in cusp_shps]}
+    project_dir=work/"mn0904a";cusp_dir=work/"cusp"
+    project_shps=extract_shps(project,project_dir);cusp_shps=extract_shps(cusp_zip,cusp_dir)
+    ppath=project_dir/"softcopyl1.shp";point_path=project_dir/"softcopyp1.shp";cpath=cusp_dir/"Great_Lakes.shp"
+    if not ppath.exists() or not cpath.exists():return {"status":"blocked","reason":"Expected source vector layers missing","projectShapefiles":[x.name for x in project_shps],"cuspShapefiles":[x.name for x in cusp_shps]}
+    pdf=pyogrio.read_dataframe(ppath);cdf=pyogrio.read_dataframe(cpath);point_df=pyogrio.read_dataframe(point_path) if point_path.exists() else None
     class_field=next((x for x in pdf.columns if x.upper()=="CLASS"),None)
     if not class_field:return {"status":"blocked","reason":"MN0904A CLASS field missing"}
     shoreline=pdf[pdf[class_field].astype(str).str.upper()=="SHORELINE"].copy()
@@ -212,14 +213,15 @@ def main():
         report={"schemaVersion":1,"status":"HOLD","purpose":"candidate-evidence-audit-not-geographic-acceptance","surveyReconciliation":audit_survey(archive,work),"enc":audit_enc(archive,work,water),"portages":audit_portages(archive,pathlib.Path(a.official))}
     imagery=read_json(archive/"coastal-geometry-source-audit.json") or {};im=imagery.get("imagery",{})
     inspection=read_json(archive/"imagery-review"/"imagery-inspection.json")
-    report["imagery"]={"status":"original-tiles-inspected" if inspection else "tile-download-and-inspection-pending","selectedTileCount":len(im.get("selectedTiles",[])),"downloadedTiles":inspection.get("downloadedTileCount",0) if inspection else 0,"inspection":inspection,"note":"Index selection is not acquisition or visual inspection of original raster bytes."}
+    selected_count=len(im.get("selectedTiles",[]));complete=bool(inspection and inspection.get("status")=="complete" and inspection.get("downloadedTileCount")==selected_count and not inspection.get("failedTileCount"))
+    report["imagery"]={"status":"original-tiles-inspected" if complete else ("partial" if inspection else "tile-download-and-inspection-pending"),"selectedTileCount":selected_count,"downloadedTiles":inspection.get("downloadedTileCount",0) if inspection else 0,"inspection":inspection,"note":"Index selection is not acquisition or visual inspection of original raster bytes."}
     masks=read_json(archive/"superior-regions"/"superior-region-candidate-report.json")
     report["regionalMasks"]={"status":"structural-candidate-validation" if masks else "pending","maskCoverage":masks.get("maskCoverage") if masks else None,"regions":masks.get("regions") if masks else None,"seams":masks.get("seams") if masks else None}
     edh=read_json(archive/"usgs-3dhp-edh-workunits.json") or {};wd=read_json(water) or {}
     report["edh"]={"queryFeatureCount":len(edh.get("features",[])),"status":"no-local-features-returned-by-acquired-workunit-query" if not edh.get("features") else "features-returned","waterFeatureWorkunitLineage":collections.Counter(str(f.get("attributes",{}).get("workunitid")) for f in wd.get("features",[])).most_common()}
     unresolved=[]
     if report["surveyReconciliation"].get("status")!="reconciled-candidate-not-accepted":unresolved.append("MN0904A original survey vector has not been reconciled with CUSP GC10840.")
-    unresolved.append("132 NOAA 2022 raster tiles require original-byte download, inspection and visual review.")
+    if not complete:unresolved.append("132 NOAA 2022 raster tiles require original-byte download, inspection and visual review.")
     unresolved.append("ENC coverage includes CATCOV=2 gaps; chart features still need review against final route corridors.")
     unresolved.append("Local 3DHP water features remain NHD lineage; the acquired EDH workunit query returned no local features.")
     unresolved.append("Portages 1, 5, 6, 7 and 12-16 still need corridor review; Portage 6's 1.2 mi versus 2.163 mi discrepancy remains open.")

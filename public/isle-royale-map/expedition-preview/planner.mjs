@@ -84,7 +84,7 @@ function pointAt(latlng){
  if(!matches.length)throw Error('Choose a point inside a supported waterbody.');
  const bodies=new Set(matches.map(w=>w.waterBodyId??w.id));
  if(bodies.size!==1)throw Error('This map point overlaps different physical waterbodies; choose a clearer point.');
- const selected=matches.sort((a,b)=>String(a.regionId??a.id).localeCompare(String(b.regionId??b.id))||String(a.id).localeCompare(String(b.id)))[0];
+ const selected=matches.find(w=>w.id===last()?.waterId)??matches.sort((a,b)=>String(a.regionId??a.id).localeCompare(String(b.regionId??b.id))||String(a.id).localeCompare(String(b.id)))[0];
  return clickWaypoint(network,{id:'waypoint-'+crypto.randomUUID(),waterId:selected.id,point});
 }
 function sendVia(dayIndex,index,kind,point=null){
