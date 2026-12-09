@@ -51,7 +51,7 @@ function startWorker(){
  worker.onmessage=({data:r})=>{
   if(!pending||r.id!==pending.id)return;
   const p=pending;pending=null;
-  if(p.kind==='load'){loaded=r.status==='loaded-network'&&r.revision===network.revision;if(loaded)$('network-panel').open=false;say(loaded?'Click water or a place marker to set your start.':'Routing network did not load.');render();return;}
+  if(p.kind==='load'){loaded=r.status==='loaded-network'&&r.revision===network.revision;if(loaded)$('network-panel').open=false;say(loaded?'Click water or a place marker to set your start.':'Routing network did not load: '+(r.message??r.status??'unknown worker response'));render();return;}
   if(p.kind==='compare'){
    comparing=false;
    if(r.status!=='ok'||r.revision!==network.revision||p.request.revision!==trip.revision){say('Comparison unavailable; current route retained.');render();return;}
