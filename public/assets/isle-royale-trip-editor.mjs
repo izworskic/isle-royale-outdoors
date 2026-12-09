@@ -29,8 +29,10 @@ export function appendExtension(s,request,result){
 }
 export function endDay(s,{overnightVerified=false,overnightCandidate=false,finish=false}={}){
  if(!current(s)||current(s).ended||s.finished)throw Error('No open day');
- if(!finish&&(last(s).kind!=='campground'||(s.rehearsal?(!overnightCandidate||last(s).overnightCandidate!==true):(!overnightVerified||last(s).overnight!==true))))throw Error(s.rehearsal?'Choose a candidate campground for the rehearsal':'End an overnight day at a verified campground');
- const v=next(s);current(v).ended=true;v.finished=finish;return v;
+ if(overnightVerified&&overnightCandidate)throw Error('Choose one overnight status');
+ if(overnightVerified&&(last(s).kind!=='campground'||last(s).overnight!==true))throw Error('Only a designated campground can be marked as a verified overnight stop');
+ if(overnightCandidate&&(last(s).kind!=='campground'||last(s).overnightCandidate!==true))throw Error('Only a candidate campground can be marked as a rehearsal overnight stop');
+ const v=next(s),day=current(v);day.ended=true;day.overnightVerified=overnightVerified===true;day.overnightCandidate=overnightCandidate===true;v.finished=finish;return v;
 }
 export function nextDay(s){
  if(!current(s)?.ended||s.finished)throw Error('Cannot start another day');
@@ -47,7 +49,7 @@ export function returnStart(s){
  return requestExtension(s,s.days[0].waypoints[0]);
 }
 export function updatePace(s,prefs){const v=next(s);v.prefs=settings({...s.prefs,...prefs});return v;}
-export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,restDay:d.restDay===true,...metrics(d.legs,s.prefs)}));}
+export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,restDay:d.restDay===true,overnightVerified:d.overnightVerified===true,overnightCandidate:d.overnightCandidate===true,...metrics(d.legs,s.prefs)}));}
 
 // Explicit edit transaction: split existing day into original user extensions using
 // ordered waypoint identities and exact geometry endpoints. Only the two adjacent
