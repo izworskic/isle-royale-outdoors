@@ -39,8 +39,8 @@ test('release scope rejects disconnected waterbodies and unsupported portages',a
  };
  assert.match(interiorReleaseScopeError(disconnected),/disconnected waterbody components/);
  const unsupported={
-  water:[{id:'lake-richie'},{id:'chippewa-adjacent-alias'}],
-  portages:[{officialPortageId:'lake-richie-chippewa-harbor',entry:{waterId:'lake-richie'},exit:{waterId:'chippewa-adjacent-alias'}}],
+  water:[{id:'lake-richie'},{id:'lake-lesage'}],
+  portages:[{officialPortageId:'lake-richie-chippewa-harbor',entry:{waterId:'lake-richie'},exit:{waterId:'lake-lesage'}}],
   places:[]
  };
  assert.match(interiorReleaseScopeError(unsupported),/unsupported portage connector/);
