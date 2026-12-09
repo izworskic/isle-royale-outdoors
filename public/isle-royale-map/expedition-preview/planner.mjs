@@ -239,7 +239,7 @@ $('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','
  for(const [shortcut,target] of [['map-end','end'],['map-next','next'],['map-undo','undo'],['map-loop','return-start']])$(shortcut).disabled=$(target).disabled;
 
  $('check-transport').disabled=!active||!d||network?.rehearsal===true||!!selectedPortage;$('restore').disabled=!active||!readSaved()||network?.rehearsal===true||!!selectedPortage;$('import-trip').disabled=!active||network?.rehearsal===true||!!selectedPortage;
- for(const id of ['export-trip','export-gpx','export-geojson','export-field'])$(id).disabled=!active||!d||network?.rehearsal===true||(network?.planning===true&&['export-gpx','export-geojson'].includes(id));
+ for(const id of ['export-trip','export-gpx','export-geojson','export-field'])$(id).disabled=!active||!d||network?.rehearsal===true||((network?.planning===true||publicMode)&&['export-gpx','export-geojson'].includes(id));
  for(const k of ['paddle','walk','carries','handling'])$(k).disabled=!!pending||!!editing||comparing;
  const selected=lines?renderDayRoutes(L,lines,trip,colors,dayFocus,editMap&&active?{onLine:routeLineEdit,onMove:moveOnMap,canMove:canMoveVia}:{}):-1;
  $('route-focus').textContent=selected<0?'Full expedition':selected===trip.days.length-1&&!trip.finished?'Active day · '+(selected+1):'Viewing day '+(selected+1);
