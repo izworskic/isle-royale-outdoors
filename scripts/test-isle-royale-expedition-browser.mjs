@@ -105,7 +105,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#camp-results').textContent.includes('Fixture camp'));
   await page.getByRole('button',{name:'Route to camp'}).click();
   await page.waitForFunction(()=>!document.querySelector('#end').disabled);
-  assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
+  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
   await page.locator('#undo').click();
   await page.locator('details').filter({has:page.locator('#cross')}).locator('summary').click();
   await page.locator('#cross').click();
