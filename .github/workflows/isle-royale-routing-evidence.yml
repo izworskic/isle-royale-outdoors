@@ -26,11 +26,13 @@ on:
       - 'scripts/validate-isle-royale-candidate-chain.mjs'
       - 'public/assets/isle-royale-water-source.mjs'
       - '.github/workflows/isle-royale-routing-evidence.yml'
+      - '.github/workflows/isle-royale-live-cartography.yml'
+      - '.github/workflows/isle-royale-expedition-browser.yml'
 permissions:
   contents: read
 concurrency:
   group: isle-royale-routing-evidence-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   collect:
     runs-on: ubuntu-latest
