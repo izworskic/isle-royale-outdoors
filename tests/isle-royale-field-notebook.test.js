@@ -1,5 +1,4 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {fieldNotebook}=await import('../public/assets/isle-royale-field-notebook.mjs');
 
 const trip=(leg)=>({
  planning:true,finished:false,
@@ -22,7 +21,8 @@ const portage={
  accessGapsMeters:[14.2,30.23]
 };
 
-test('planning field notebook preserves each omitted carry gap and source evidence ID',()=>{
+test('planning field notebook preserves each omitted carry gap and source evidence ID',async()=>{
+ const {fieldNotebook}=await import('../public/assets/isle-royale-field-notebook.mjs');
  const html=fieldNotebook(trip(portage),'planning-revision-1');
  assert.match(html,/Approximate planning geography/);
  assert.match(html,/Omitted approach gaps/);
@@ -32,7 +32,8 @@ test('planning field notebook preserves each omitted carry gap and source eviden
  assert.match(html,/intermediate-lake-lake-richie/);
 });
 
-test('planning field notebook fails closed when carry gap or source evidence is missing',()=>{
+test('planning field notebook fails closed when carry gap or source evidence is missing',async()=>{
+ const {fieldNotebook}=await import('../public/assets/isle-royale-field-notebook.mjs');
  const incomplete={...portage,accessGapsMeters:undefined,evidenceId:undefined};
  const html=fieldNotebook(trip(incomplete),'planning-revision-1');
  assert.match(html,/APPROACH GAP DATA UNAVAILABLE/);
