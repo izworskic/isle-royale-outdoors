@@ -42,8 +42,8 @@ try{
    assert.equal(await page.evaluate(()=>document.activeElement.id),'network');
   }else assert.ok(await shortcut.isHidden());
   await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
-  await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return s.includes('Tap water or a place to extend the route')||s.includes('Routing network did not load:')||s.includes('Network not accepted:')||s.includes('Official portage table unavailable');});
-  const networkStatus=await page.locator('#status').innerText();assert.match(networkStatus,/Tap water or a place to extend the route/,'Preview network failed to load: '+networkStatus+'; page errors: '+errors.join(' | '));
+  await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return s.includes('set your start')||s.includes('Routing network did not load:')||s.includes('Network not accepted:')||s.includes('Official portage table unavailable');});
+  const networkStatus=await page.locator('#status').innerText();assert.match(networkStatus,/set your start/,'Preview network failed to load: '+networkStatus+'; page errors: '+errors.join(' | '));
   if(small){
    await initialFold('Choose starting place');
    await shortcut.press('Enter');
@@ -162,8 +162,8 @@ try{
   await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
   await page.goto(url+'?concept='+concept);
   await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
-  await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return s.includes('Tap water or a place to extend the route')||s.includes('Network not accepted:')||s.includes('Routing network did not load:');});
-  const loadedStatus=await page.locator('#status').innerText();assert.match(loadedStatus,/Tap water or a place to extend the route/i,'Concept fixture failed to load: '+loadedStatus);
+  await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return s.includes('set your start')||s.includes('Network not accepted:')||s.includes('Routing network did not load:');});
+  const loadedStatus=await page.locator('#status').innerText();assert.match(loadedStatus,/set your start/i,'Concept fixture failed to load: '+loadedStatus);
   assert.equal(await page.locator('body').getAttribute('data-concept'),concept);
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-start.png'});
   await page.locator('[data-place-id="start"]').click();
