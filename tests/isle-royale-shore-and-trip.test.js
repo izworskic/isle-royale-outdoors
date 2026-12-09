@@ -98,3 +98,13 @@ test('loop closure uses original exact waypoint and rest days reject noncamp sto
  const q=t.returnStart(s);assert.deepEqual(q.to,a);assert.deepEqual(q.from,b);
  s=t.appendExtension(s,q,result(b,a)).trip;assert.equal(s.days[0].waypoints.at(-1).id,a.id);
 });
+
+test('planning trips reject portages without explicit estimate and omitted-gap metadata',async()=>{
+ const t=await trip,a={...w('planning-start',-89),planningEstimate:true},b={...w('planning-end',-88.9),planningEstimate:true};
+ const s=t.startTrip(t.newTrip({}, {planning:true}),a),q=t.requestExtension(s,b);
+ const forged=result(a,b,'portage');
+ assert.equal(t.appendExtension(s,q,forged).status,'invalid-route');
+ const disclosed=result(a,b,'portage');
+ disclosed.legs[0]={...disclosed.legs[0],planningEstimate:true,fromPoint:[...a.point],toPoint:[...b.point],accessGapsMeters:[14,30]};
+ assert.equal(t.appendExtension(s,q,disclosed).status,'ok');
+});
