@@ -32,6 +32,10 @@ jobs:
           gh api repos/izworskic/isle-royale-outdoors/actions/artifacts/16130263643/zip > coastal-source-archive/interior-baseline.zip.part && mv coastal-source-archive/interior-baseline.zip.part coastal-source-archive/interior-baseline.zip || rm -f coastal-source-archive/interior-baseline.zip.part
       - name: Acquire candidate authoritative downloads
         run: python scripts/acquire-isle-royale-coastal-archive.py --out coastal-source-archive --head "$(git rev-parse HEAD)"
+      - name: Inspect original NOAA shoreline and ENC candidate coverage
+        run: |
+          python -m pip install --disable-pip-version-check pyshp==2.3.1
+          python scripts/inspect-isle-royale-coastal-archive.py --archive coastal-source-archive --out coastal-source-archive
       - uses: actions/upload-artifact@v4
         if: always()
         with:
