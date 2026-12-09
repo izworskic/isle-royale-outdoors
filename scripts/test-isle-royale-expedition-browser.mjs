@@ -69,7 +69,7 @@ try{
   await entryMarker.waitFor({state:'visible'});await entryMarker.click({force:true});
   const portagePopup=await page.locator('.leaflet-popup-content').innerText();
   assert.match(portagePopup,/synthetic-portage-fixture:10/);
-  assert.match(portagePopup,/entry \\d+\\.\\d m \\+ exit \\d+\\.\\d m/);
+  assert.match(portagePopup,/entry \d+\.\d m \+ exit \d+\.\d m/);
   await page.getByRole('button',{name:'Select this portage end'}).click();
   assert.match(await page.locator('#route-hint').innerText(),/opposite endpoint marker/);
   await exitMarker.waitFor({state:'visible'});await exitMarker.click({force:true});
@@ -77,7 +77,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   assert.match(await page.locator('#days').innerText(),/0.20 mi portage/);
   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
-  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \\d+\\.\\d m \\+ exit \\d+\\.\\d m/);
+  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
   await page.locator('#edit-mode').click();
   const routeLine=page.locator('path.route-editable').first();await routeLine.scrollIntoViewIfNeeded();
   const mid=await routeLine.evaluate(el=>{const p=el.getPointAtLength(el.getTotalLength()/2),q=new DOMPoint(p.x,p.y).matrixTransform(el.getScreenCTM());return {x:q.x,y:q.y};});
@@ -132,7 +132,7 @@ try{
   await page.locator('#check-transport').click();assert.match(await page.locator('#transport-result').innerText(),/Fixture pickup/);
   await page.locator('details').filter({has:page.locator('#export-field')}).locator('summary').click();
   const fieldPromise=page.waitForEvent('download');await page.locator('#export-field').click();const field=await fieldPromise;assert.equal(field.suggestedFilename(),'isle-royale-field-notebook.html');
-  const dlPromise=page.waitForEvent('download');await page.locator('#export-gpx').click();const dl=await dlPromise;assert.equal(dl.suggestedFilename(),'isle-royale-trip.gpx');
+  assert.equal(await page.locator('#export-gpx').isDisabled(),true);assert.equal(await page.locator('#export-geojson').isDisabled(),true);
   await page.reload();await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
   await page.waitForFunction(()=>!document.querySelector('#restore').disabled);
   await page.locator('details').filter({has:page.locator('#restore')}).locator('summary').click();
@@ -197,7 +197,7 @@ try{
   }
   assert.equal(await page.locator('#days .day').count(),7);
   assert.match(await page.locator('#status').innerText(),/Trip finished/);
-  assert.ok(await page.locator('#export-gpx').isDisabled());
+  assert.ok(await page.locator('#export-gpx').isDisabled());assert.ok(await page.locator('#export-geojson').isDisabled());
   assert.equal(await page.evaluate(()=>localStorage.getItem('isle-royale-expedition-v1')),null);
   assert.deepEqual(errors,[]);
   await page.screenshot({path:out+'/owner-demo-seven-day-candidate.png',fullPage:true});
