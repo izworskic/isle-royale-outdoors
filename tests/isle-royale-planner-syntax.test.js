@@ -13,5 +13,5 @@ test('interior planner browser module parses before browser acceptance',()=>{
 
 test('portage control selects the matching approach and requires its opposite endpoint',async()=>{
  const source=await readFile(path.resolve('public/isle-royale-map/expedition-preview/planner.mjs'),'utf8');
- assert.match(source,/selectPortageEnd\\(port,port\\[side\\],port\\[side==='entry'\\?'exit':'entry'\\]\\)/);
+ assert.match(source,/selectPortageEnd\(port,port\[side\],port\[side==='entry'\?'exit':'entry'\]\)/);
 });
