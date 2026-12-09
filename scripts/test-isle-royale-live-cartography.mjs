@@ -64,7 +64,7 @@ async function inspect(page,style,label,width,responses){
 try{
  for(const width of [360,390,768,1440]){
   const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[],responses=[];
-  page.on('pageerror',e=>errors.push(e.message));
+  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   page.on('response',r=>{if(r.url().startsWith('https://basemap.nationalmap.gov/'))responses.push({url:r.url(),status:r.status(),image:(r.headers()['content-type']??'').startsWith('image/')});});
   // Only the Leaflet library is supplied locally for deterministic JS version.
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
