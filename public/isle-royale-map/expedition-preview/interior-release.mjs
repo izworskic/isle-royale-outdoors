@@ -29,11 +29,11 @@ export function interiorReceiptError(receipt,pin){
 }
 export function interiorReleaseScopeError(bundle){
  if(!bundle||!Array.isArray(bundle.water)||!Array.isArray(bundle.portages)||!Array.isArray(bundle.places))return 'Interior release feature inventory is incomplete';
- if(bundle.water.length<2||bundle.portages.length<1)return 'Interior release must contain a connected water-and-portage corridor';
  const waterExcluded=bundle.water.some(w=>w?.id==='chippewa-harbor'||/chippewa harbor/i.test(w?.name??''));
  const placeExcluded=bundle.places.some(p=>p?.id==='chippewa-area'||/chippewa harbor/i.test(p?.name??''));
  const portageExcluded=bundle.portages.some(p=>p?.officialPortageId===EXCLUDED_PORTAGE_ID||[p?.id,p?.entry?.id,p?.exit?.id].some(id=>EXCLUDED_ANCHOR_IDS.has(id)));
  if(waterExcluded||placeExcluded||portageExcluded)return 'Release includes excluded Chippewa Harbor or portage 5 geography';
+ if(bundle.water.length<2||bundle.portages.length<1)return 'Interior release must contain a connected water-and-portage corridor';
  const waterIds=new Set(bundle.water.map(w=>w?.id));
  if(waterIds.size!==bundle.water.length||[...waterIds].some(id=>!nonempty(id)))return 'Interior release has missing or duplicate waterbody identities';
  const graph=new Map([...waterIds].map(id=>[id,new Set()]));
