@@ -34,7 +34,7 @@ Proposed named stops:
 - intermediate
 - wood
 
-Exclude Chippewa Harbor, its pickup approach and portage 5, plus any other unsupported connector. The earlier 4.6-mile carry summary includes portage 5 and must not be reused as the released corridor total.
+Exclude Chippewa Harbor, its pickup approach and portages 5 and 6, plus any other unsupported connector. The earlier 4.6-mile carry summary includes portage 5 and must not be reused as the released corridor total.
 
 ## Geographic acceptance: one corridor-level review
 
