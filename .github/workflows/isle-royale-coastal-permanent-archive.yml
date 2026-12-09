@@ -44,7 +44,7 @@ jobs:
 
       - name: Install pinned geospatial and raster inspection dependencies
         run: |
-          python -m pip install --disable-pip-version-check pyshp==2.3.1 shapely==2.1.2 pyproj==3.7.2 pyogrio==0.12.1 geopandas==1.1.1 numpy==2.3.5 rasterio==1.5.0 Pillow==12.3.0 numpy==2.3.5 rasterio==1.5.0 Pillow==12.3.0
+          python -m pip install --disable-pip-version-check pyshp==2.3.1 shapely==2.1.2 pyproj==3.7.2 pyogrio==0.12.1 geopandas==1.1.1 numpy==2.3.5 rasterio==1.5.0 Pillow==12.3.0
 
       - name: Acquire original source bytes and retained interior baseline
         run: python scripts/acquire-isle-royale-coastal-archive.py --out coastal-source-archive --head "${GITHUB_SHA}"
@@ -110,7 +110,7 @@ jobs:
           d=json.loads(p.read_text())
           coverage=d["regionalMasks"].get("maskCoverage") or {}
           checks={
-            "MN0904A/CUSP reconciliation": d["surveyReconciliation"].get("status")=="reconciled-candidate-not-accepted",
+            "MN0904A/CUSP reconciliation": d["surveyReconciliation"].get("status")=="accepted-historical-source-reconciliation-only",
             "ENC S-57 inspection": d["enc"].get("status")=="inspected-candidate-chart-data",
             "132 original imagery tiles": d["imagery"].get("status")=="original-tiles-inspected" and d["imagery"].get("downloadedTiles")==132,
             "four regional masks": len(d["regionalMasks"].get("regions") or {})==4,
@@ -162,7 +162,28 @@ jobs:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
           gh release edit "$RELEASE_TAG" --draft=false
-          gh release view "$RELEASE_TAG" --json url,name,tagName,isDraft
+          gh release view "$RELEASE_TAG" --json url,name,tagName,isDraft,assets > release-verification.json
+          python - <<'PY'
+          import json,pathlib,sys
+          release=json.loads(pathlib.Path("release-verification.json").read_text())
+          selected=json.loads(pathlib.Path("coastal-source-archive/selected-imagery-tiles.json").read_text())
+          expected={pathlib.Path((x.get("attributes") or {}).get("url","")).name for x in selected}
+          assets=release.get("assets",[])
+          actual={x.get("name") for x in assets}
+          tiffs={x for x in actual if x and x.lower().endswith(".tif")}
+          required={"coastal-source-evidence.zip","coastal-evidence-release-index.json","imagery-inspection.json","contact-sheet.jpg","tile-thumbnails.zip","coastal-evidence-audit.json","manifest.json"}
+          missing=sorted((expected|required)-actual)
+          checks={
+            "release is published":release.get("isDraft") is False,
+            "132 original TIFF assets":len(tiffs)==132 and expected<=actual,
+            "archive and inspection assets":not missing,
+            "all assets nonzero":all(x.get("size",0)>0 for x in assets)
+          }
+          for name,ok in checks.items():print(("PASS" if ok else "FAIL")+": "+name)
+          if not all(checks.values()):
+            print("Missing assets:",missing);sys.exit(1)
+          print("Verified permanent release:",release.get("url"))
+          PY
 
       - name: Retain temporary CI evidence copy
         uses: actions/upload-artifact@v4

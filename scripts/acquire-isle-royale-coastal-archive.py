@@ -24,6 +24,7 @@ SOURCES=[
  source("noaa-enc-mi-catalog","https://www.charts.noaa.gov/ENCs/MI_ENCProdCat_19115.xml","NOAA OCS","catalog at acquisition","xml",30*MB,"metadata-only"),
  source("usgs-3dhp-metadata",THREE+"?f=pjson","USGS","service version at acquisition","json",5*MB,"metadata-only"),
  source("usgs-3dhp-edh-workunits",query(THREE+"/90",returnGeometry="true",outFields="*",outSR=4326),"USGS","service version at acquisition","features",20*MB,"coverage-check"),
+ source("usgs-3dhp-edh-workunit-count",query(THREE+"/90",returnCountOnly="true"),"USGS","service version at acquisition","count",1*MB,"coverage-check"),
  source("usgs-3dhp-water-count",query(THREE+"/60",returnCountOnly="true"),"USGS","service version at acquisition","count",1*MB,"coverage-check"),
  source("usgs-3dhp-water-features",query(THREE+"/60",returnGeometry="true",outFields="*",outSR=4326,resultRecordCount=2500),"USGS","service version at acquisition","features",100*MB,"candidate-waterbody-vector"),
  source("usgs-3dhp-flow-count",query(THREE+"/50",returnCountOnly="true"),"USGS","service version at acquisition","count",1*MB,"coverage-check"),

@@ -107,7 +107,7 @@ def audit_survey(archive,work):
         if pd:point_summary["sourceDates"]=sorted(set(str(x) for x in point_df[pd]))
     src_date=next((x for x in pdf.columns if x.upper()=="SRC_DATE"),None)
     hor_acc=next((x for x in pdf.columns if x.upper()=="HOR_ACC"),None)
-    return {"status":"reconciled-candidate-not-accepted","project":{"projectId":"MN0904A","sourceId":"GC10840","lineShapefile":ppath.name,"allLineFeatures":len(pdf),"lineFeatureClassCounts":dict(project_classes),"shorelineFeatureCount":len(shoreline),"shorelineLineParts":len(pl),"shorelineLineworkKm":round(sum(x.length for x in pl)/1000,3),"sourceDates":sorted(set(str(x) for x in pdf[src_date])) if src_date else [],"horizontalAccuracyValues":sorted(set(str(x) for x in pdf[hor_acc])) if hor_acc else []},"cusp":{"sourceId":"GC10840","shapefile":cpath.name,"featureCount":len(cusp),"lineParts":len(cl),"allCuspFeatures":len(cdf),"lineworkKm":round(sum(x.length for x in cl)/1000,3)},"projectObstructionAndLandmarkPoints":point_summary,"projectToCusp":sample_distances(pl,cu),"cuspToProject":sample_distances(cl,pu),"crs":"EPSG:32616","interpretation":"The 713 MN0904A SHORELINE line features and 495 CUSP GC10840 features have coincident linework: all 50 m samples in both directions are within 2 m. The 2009 survey vintage is historical, not a current shoreline or navigational guarantee. Other project feature classes and obstruction points remain separate evidence for corridor review."}
+    return {"status":"accepted-historical-source-reconciliation-only","acceptanceScope":"historical-source-lineage-and-2009-geometry-comparison-only","currentShorelineAccepted":false,"navigationUseAccepted":false,"fieldVerificationOnIsleRoyale":"none; NOAA report states no field operations were performed on the island","standardHorizontalAccuracy":"not calculated; NOAA report states no standard FGDC accuracy was calculated","estimatedHorizontalAccuracy":"2.0 m at 95% confidence for compiled cartographic features, estimated from ABGPS/IMU EO and comparison with two third-order stations","limitations":["The project imagery and compiled shoreline are from 2009, not current shoreline evidence.","The 2.0 m at 95% figure is an estimate, not a standard FGDC accuracy result.","No Isle Royale field operations or island ground-control survey were performed.","The reconciliation does not certify current shoreline, landing locations, bathymetric safety, or navigation."],"project":{"projectId":"MN0904A","sourceId":"GC10840","lineShapefile":ppath.name,"allLineFeatures":len(pdf),"lineFeatureClassCounts":dict(project_classes),"shorelineFeatureCount":len(shoreline),"shorelineLineParts":len(pl),"shorelineLineworkKm":round(sum(x.length for x in pl)/1000,3),"sourceDates":sorted(set(str(x) for x in pdf[src_date])) if src_date else [],"horizontalAccuracyValues":sorted(set(str(x) for x in pdf[hor_acc])) if hor_acc else []},"cusp":{"sourceId":"GC10840","shapefile":cpath.name,"featureCount":len(cusp),"lineParts":len(cl),"allCuspFeatures":len(cdf),"lineworkKm":round(sum(x.length for x in cl)/1000,3)},"projectObstructionAndLandmarkPoints":point_summary,"projectToCusp":sample_distances(pl,cu),"cuspToProject":sample_distances(cl,pu),"crs":"EPSG:32616","interpretation":"The 713 MN0904A SHORELINE line features and 495 CUSP GC10840 features have coincident linework: all 50 m samples in both directions are within 2 m. The 2009 survey vintage is historical, not a current shoreline or navigational guarantee. Other project feature classes and obstruction points remain separate evidence for corridor review."}
 
 def review_geometries(water_path):
     d=read_json(water_path)
@@ -135,6 +135,7 @@ def audit_enc(archive,work,water_path):
                 if n.startswith(f"ENC_ROOT/{cell}/") and not n.endswith("/"):
                     (target/pathlib.Path(n).name).write_bytes(z.read(n))
     cells={};features=collections.defaultdict(dict);details=collections.defaultdict(list)
+    passage_layers={"RECTRC","NAVLNE","FAIRWY","RIVERS","CTNARE","ACHARE","TSSBND","TSSLPT","TSSRON","TSSCRS","DWRTPT"}
     for base in sorted(target.glob("*.000")):
         cell=base.stem
         try:
@@ -161,49 +162,104 @@ def audit_enc(archive,work,water_path):
                 attrs={k:r.get(k) for k in df.columns if k!="geometry"}
                 lnam=str(attrs.get("LNAM") or f"{cell}:{layer}:{attrs.get('RCID')}")
                 rp=g.representative_point()
-                rec={"cell":cell,"LNAM":lnam,"pointUtm":[round(rp.x,2),round(rp.y,2)],"distanceToLandMeters":round(g.distance(review["land"].boundary),2),"geometryType":g.geom_type}
-                for k in ["OBJNAM","INFORM","CATOBS","CATREA","RESTRN","CATWRK","VALSOU","WATLEV","DRVAL1","DRVAL2","SORDAT","SORIND","QUASOU"]:
+                rec={"cell":cell,"layer":layer,"LNAM":lnam,"pointUtm":[round(rp.x,2),round(rp.y,2)],"distanceToLandMeters":round(g.distance(review["land"].boundary),2),"geometryType":g.geom_type}
+                if g.geom_type in {"LineString","MultiLineString"}:rec["geometryLengthMeters"]=round(g.length,2)
+                if g.geom_type in {"Polygon","MultiPolygon"}:rec["geometryAreaSqM"]=round(g.area,2)
+                for k in ["OBJNAM","INFORM","CATOBS","CATREA","RESTRN","CATWRK","VALSOU","WATLEV","DRVAL1","DRVAL2","SORDAT","SORIND","QUASOU","CATTRK","TRAFIC","ORIENT","SCAMIN"]:
                     v=attrs.get(k)
                     if v is not None and not (isinstance(v,float) and math.isnan(v)):rec[k]=v.tolist() if hasattr(v,"tolist") else v
                 if layer=="SOUNDG":
-                    pts=list(g.geoms) if hasattr(g,"geoms") else [g];z=[p.z for p in pts if getattr(p,"has_z",False)]
-                    rec.update(soundingPoints=len(pts),minDepthM=min(z) if z else None,maxDepthM=max(z) if z else None)
+                    pts=list(g.geoms) if hasattr(g,"geoms") else [g]
+                    point_records=[{"xUtm":round(p.x,2),"yUtm":round(p.y,2),"depthM":round(float(p.z),2),"distanceToLandMeters":round(p.distance(review["land"].boundary),2)} for p in pts if getattr(p,"has_z",False)]
+                    rec.update(soundingPoints=len(point_records),minDepthM=min([p["depthM"] for p in point_records] or [None]),maxDepthM=max([p["depthM"] for p in point_records] or [None]),soundingCoordinates=point_records)
+                if layer=="RESARE" and str(rec.get("RESTRN")) in {"16","[16]"}:
+                    rec["restrictionInterpretation"]="discharging prohibited"
+                    rec["restrictionCodeSource"]="NOAA S-57 Appendix B Product Specification, Edition 2.0, section 3.5.7"
                 features[layer][lnam]=rec
-                if layer in {"OBSTRN","UWTROC","WRECKS","RESARE"} and len(details[layer])<300:details[layer].append(rec)
+                if layer in {"OBSTRN","UWTROC","WRECKS","RESARE"}:details[layer].append(rec)
                 layer_counts[layer]=layer_counts.get(layer,0)+1
         cells[cell]={"status":"inspected","name":ds.get("DSID_DSNM"),"edition":ds.get("DSID_EDTN"),"update":ds.get("DSID_UPDN"),"updateDate":ds.get("DSID_UADT"),"issueDate":ds.get("DSID_ISDT"),"scale":ds.get("DSPM_CSCL") or ds.get("DSID_CSCL"),"coverage":{"cat1SqKm":round(coverage["cat1SqKm"],3),"cat2SqKm":round(coverage["cat2SqKm"],3),"features":coverage["features"]},"featureCounts":layer_counts}
-    counts={k:len(v) for k,v in features.items()};soundings=sum(x.get("soundingPoints",0) for x in features.get("SOUNDG",{}).values())
-    dep=[x for x in features.get("DEPARE",{}).values() if x.get("DRVAL1") is not None and x.get("DRVAL2") is not None]
-    restrictions=collections.Counter(str(x.get("RESTRN")) for x in features.get("RESARE",{}).values())
-    return {"status":"inspected-candidate-chart-data","cells":cells,"reviewArea":{"bufferMeters":5000,"landComponents":review["landComponents"],"waterAreaSqKm":round(review["review5000"].area/1e6,3),"sourceWaterLineage":review["workunit"]},"uniqueFeatureCountsByLayer":counts,"soundingGroups":len(features.get("SOUNDG",{})),"soundingPoints":soundings,"depthAreaRangeMeters":{"min":min([x["DRVAL1"] for x in dep] or [None]),"max":max([x["DRVAL2"] for x in dep] or [None])},"restrictedAreaAttributes":restrictions.most_common(),"details":dict(details),"limitations":["Counts are deduplicated by ENC LNAM within a 5 km review buffer; they are not route-specific obstacle clearance.","CATCOV=2 marks chart no-coverage areas; detailed chart coverage cannot be assumed there.","RESTRN values are source codes; interpret them with S-57 code lists and INFORM before assigning route effects.","The 5 km buffer is a review envelope, not an approved navigation corridor."]}
+    counts={k:len(v) for k,v in features.items()}
+    sounding_groups=list(features.get("SOUNDG",{}).values())
+    sounding_points=[p for group in sounding_groups for p in group.get("soundingCoordinates",[])]
+    def depth_summary(points):
+        vals=[p["depthM"] for p in points if isinstance(p.get("depthM"),(int,float))]
+        if not vals:return {"count":0,"min":None,"p05":None,"median":None,"p95":None,"max":None,"bands":{}}
+        arr=np.asarray(vals,dtype=float)
+        bands={"0-2m":int(np.sum(arr<2)),"2-5m":int(np.sum((arr>=2)&(arr<5))),"5-10m":int(np.sum((arr>=5)&(arr<10))),"10-20m":int(np.sum((arr>=10)&(arr<20))),"20m+":int(np.sum(arr>=20))}
+        return {"count":len(vals),"min":round(float(np.min(arr)),2),"p05":round(float(np.percentile(arr,5)),2),"median":round(float(np.median(arr)),2),"p95":round(float(np.percentile(arr,95)),2),"max":round(float(np.max(arr)),2),"bands":bands}
+    near500=[p for p in sounding_points if p["distanceToLandMeters"]<=500]
+    near1000=[p for p in sounding_points if p["distanceToLandMeters"]<=1000]
+    obstacle_review={}
+    for layer in ["OBSTRN","UWTROC","WRECKS"]:
+        rows=list(features.get(layer,{}).values())
+        obstacle_review[layer]={"featureCount":len(rows),"within100m":sum(x["distanceToLandMeters"]<=100 for x in rows),"within250m":sum(x["distanceToLandMeters"]<=250 for x in rows),"within500m":sum(x["distanceToLandMeters"]<=500 for x in rows),"within1000m":sum(x["distanceToLandMeters"]<=1000 for x in rows),"nearest20":sorted(rows,key=lambda x:x["distanceToLandMeters"])[:20]}
+    restriction_rows=list(features.get("RESARE",{}).values())
+    restrictions=collections.Counter(str(x.get("RESTRN")) for x in restriction_rows)
+    passage_review={layer:sorted(features.get(layer,{}).values(),key=lambda x:x.get("distanceToLandMeters",float("inf"))) for layer in passage_layers if features.get(layer)}
+    cat2=sum(x["coverage"]["cat2SqKm"] for x in cells.values() if x.get("status")=="inspected")
+    cat2_cells=[k for k,x in cells.items() if x.get("status")=="inspected" and x["coverage"]["cat2SqKm"]>0]
+    return {
+      "status":"reviewed-source-layer-inventory-not-corridor-cleared",
+      "cells":cells,
+      "reviewArea":{"bufferMeters":5000,"landComponents":review["landComponents"],"waterAreaSqKm":round(review["review5000"].area/1e6,3),"sourceWaterLineage":review["workunit"]},
+      "uniqueFeatureCountsByLayer":counts,
+      "obstacleReview":obstacle_review,
+      "soundingReview":{"groups":len(sounding_groups),"points":len(sounding_points),"all":depth_summary(sounding_points),"within500mOfLand":depth_summary(near500),"within1000mOfLand":depth_summary(near1000),"shallowestWithin500m":sorted(near500,key=lambda x:x["depthM"])[:50],"depthsAsEncoded":"S-57 SOUNDG Z values; not tide-adjusted"},
+      "restrictionReview":{"featureCount":len(restriction_rows),"attributes":restrictions.most_common(),"features":sorted(restriction_rows,key=lambda x:x.get("distanceToLandMeters",float("inf"))),"RESTRN16":"discharging prohibited"},
+      "narrowPassageReview":{"status":"chart-route-and-caution-layer-inventory-reviewed; no corridor clearance","candidateLayers":passage_review,"limitations":["No dedicated narrow-passage clearance can be inferred from a 5 km island buffer.","RECTRC/NAVLNE/FAIRWY/RIVERS and caution-area features are catalogued as chart evidence, not a route recommendation.","The 1:700,000 overview tracks are not suitable for local passage geometry.","No corridor-level clearance is possible until source-backed route and landing geometry exists."]},
+      "coverageReview":{"cat2NoCoverageCellCount":len(cat2_cells),"cat2NoCoverageCells":cat2_cells,"cat2IntersectionSqKmSummedAcrossCells":round(cat2,3),"overlapMayDoubleCount":True},
+      "details":dict(details),
+      "limitations":["Counts are deduplicated by ENC LNAM within a 5 km review buffer; they are not route-specific obstacle clearance.","CATCOV=2 marks chart no-coverage areas; detailed chart coverage cannot be assumed there.","RESTRN values are source codes; RESTRN=16 is interpreted as discharging prohibited, not a navigation exclusion.","The 5 km buffer is a review envelope, not an approved navigation corridor."]
+    }
+
 
 def audit_portages(archive,official_path):
     trails=read_json(archive/"nps-national-trails.json")
     if not trails:return {"status":"pending","reason":"NPS trail source missing"}
     official=read_json(official_path) or {};items=official.get("portages",[]) if isinstance(official,dict) else official
     bynum={int(x["number"]):x for x in items if isinstance(x,dict) and x.get("number") is not None}
-    lines=[]
+    related={"portage","indian portage trail","lake richie trail","moskey basin access trail","lane cove trail","tobin harbor cutoff trail","tobin harbor access trail","rock harbor trail","ishpeming trail","lake richie access trail"}
+    lines=[];byid={}
     for f in trails.get("features",[]):
         a=f.get("attributes",{});name=a.get("MAPLABEL") or a.get("TRLNAME") or ""
-        if name.lower() not in {"portage","indian portage trail","lake richie trail"}:continue
+        if name.lower() not in related:continue
         for path in f.get("geometry",{}).get("paths",[]):
             if len(path)<2:continue
             miles=sum(GEOD.inv(*path[i-1],*path[i])[2] for i in range(1,len(path)))/1609.344
-            lines.append({"OBJECTID":a.get("OBJECTID"),"MAPLABEL":name,"lengthMiles":round(miles,3),"startLonLat":path[0],"endLonLat":path[-1],"vertices":len(path),"portageNumberAssignment":"unverified"})
+            notes={}
+            try:notes=json.loads(a.get("NOTES") or "{}")
+            except Exception:pass
+            rec={"OBJECTID":a.get("OBJECTID"),"MAPLABEL":name,"lengthMiles":round(miles,3),"startLonLat":path[0],"endLonLat":path[-1],"vertices":len(path),"sourceSystem":notes.get("nps:source_system"),"xyAccuracy":a.get("XYACCURACY") or "Unknown","portageNumberAssignment":"unverified"}
+            lines.append(rec);byid[int(a.get("OBJECTID"))]=rec
+    candidates={
+      1:{"ids":[9010,7552,6484],"reason":"No single source line joins the named access areas: OBJECTID 9010 (Ishpeming Trail) is near the Malone Bay POI; OBJECTID 7552 is near the Siskiwit Lake polygon and 2009 shoreline; the endpoints do not establish a Malone Bay–Siskiwit landing pair."},
+      5:{"ids":[10198],"reason":"OBJECTID 10198 is a 0.557 mi generic Portage line with one endpoint near Lake Whittlesey and one near the 2009 shoreline, but the shore endpoint is not proven to be Chippewa Harbor."},
+      6:{"ids":[8061,10391,10343],"reason":"OBJECTID 8061 is the NPS Indian Portage Trail; the retained candidate segment maps about 2.163 mi versus the 2026 NPS guide's 1.2 mi. Landing identity and the discrepancy remain unresolved."},
+      7:{"ids":[10148,8795],"reason":"OBJECTID 10148 Lake Richie Trail is 1.928 mi and links a Lake Richie-side endpoint to a shoreline endpoint near Moskey Basin; OBJECTID 8795 is a separate Moskey Basin Access Trail. Neither source establishes the actual carry landing endpoints."},
+      12:{"ids":[],"reason":"No NPS trail feature was identified as a defensible Pickerel Cove portage geometry; nearest trail geometry is several kilometres from the NPS Pickerel Cove POI, whose own XY accuracy is unknown."},
+      13:{"ids":[8900,7780],"reason":"OBJECTID 8900 is a 0.048 mi generic Portage line with endpoints 7.2 m and 1.9 m from the 2009 NOAA shoreline; Lane Cove Trail OBJECTID 7780 is nearby, but no Stockly Bay endpoint is identified."},
+      14:{"ids":[9897],"reason":"OBJECTID 9897 is a 0.104 mi generic Portage line with endpoints 4.1 m and 1.6 m from the 2009 NOAA shoreline; Five Finger Bay/Duncan Bay endpoint identity is not established."},
+      15:{"ids":[9345],"reason":"OBJECTID 9345 is a 0.740 mi generic Portage line with endpoints 2.9 m and 2.2 m from the 2009 NOAA shoreline; its two named bay endpoints are not established."},
+      16:{"ids":[7703,9052,9865],"reason":"OBJECTID 7703 Tobin Harbor Cutoff Trail is 0.232 mi with endpoints 11.6 m and 14.3 m from the 2009 NOAA shoreline; related Tobin Harbor access/trail features exist, but the Tobin Harbor–Rock Harbor carry is not source-linked."}
+    }
     discrepancy={};baseline=archive/"interior-baseline.zip"
     if baseline.exists():
         with zipfile.ZipFile(baseline) as z:
             if "chippewa-discrepancy.json" in z.namelist():discrepancy=json.loads(z.read("chippewa-discrepancy.json"))
     requested=[]
     for n in PORTAGES:
-        fact=bynum.get(n,{})
-        item={"number":n,"id":fact.get("id"),"from":fact.get("from"),"to":fact.get("to"),"publishedMiles":fact.get("distance_miles"),"endpointBasis":fact.get("endpoint_basis"),"endpointNote":fact.get("endpoint_note"),"status":"not-verified","reason":"Both named access areas and connecting geometry still require corridor-level review."}
+        fact=bynum.get(n,{});candidate=candidates.get(n,{"ids":[],"reason":"No candidate source geometry identified."})
+        mapped=[byid[x] for x in candidate["ids"] if x in byid]
+        item={"number":n,"id":fact.get("id"),"from":fact.get("from"),"to":fact.get("to"),"publishedMiles":fact.get("distance_miles"),"elevationChangeFeet":fact.get("elevation_change_feet"),"officialDifficulty":fact.get("difficulty"),"candidateTrailObjectIds":candidate["ids"],"candidateTrailFeatures":mapped,"status":"candidate-only-not-accepted","reason":candidate["reason"],"endpointBasis":fact.get("endpoint_basis"),"endpointNote":fact.get("endpoint_note")}
         if n==6 and discrepancy:
             item["mappedMainlineMiles"]=discrepancy.get("mappedMainlineMiles")
+            item["discrepancyMiles"]=round(float(discrepancy.get("mappedMainlineMiles",0))-float(fact.get("distance_miles",0)),3)
             item["discrepancyStatus"]="unresolved-published-vs-mapped-distance"
             item["onePointTwoMileCheck"]={k:discrepancy.get(k) for k in ["expectedTrailEnd","nearestWaterbody","nearestWaterbodyMeters","nearestFlowline","nearestFlowlineMeters","nearestSuperiorPolygonMeters"]}
         requested.append(item)
-    return {"status":"candidate-geometry-inventory-not-accepted","npsTrailFeatureCount":len(trails.get("features",[])),"genericPortageAndRelatedLines":lines,"requestedPortages":requested,"chippewaDiscrepancy":discrepancy,"limitations":["Generic NPS trail labels and lengths cannot be assigned to Portage numbers without endpoint corroboration.","Portage 6 remains unresolved: published and mapped mainline distances disagree, and the 1.2-mile check point does not establish a verified landing.","No unreviewed access endpoint or route corridor is promoted into the runtime network."]}
+    return {"status":"candidate-source-geometry-inventory-not-accepted","npsTrailFeatureCount":len(trails.get("features",[])),"relatedNpsTrailFeatures":lines,"requestedPortages":requested,"chippewaDiscrepancy":discrepancy,"limitations":["NPS 2026 portage distances/difficulty are official descriptions, but the NPS guide explicitly says its map is not for navigation.","The 2010 NPS trail dataset has unknown XY accuracy and generic trail labels; no trail line is promoted to a numbered portage without independent endpoint corroboration.","MN0904A is a 2009 historical shoreline source and cannot establish current landings.","No unreviewed access endpoint or route corridor is promoted into the runtime network."]}
+
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--archive",required=True);ap.add_argument("--out",required=True);ap.add_argument("--official",required=True);a=ap.parse_args()
@@ -217,13 +273,15 @@ def main():
     report["imagery"]={"status":"original-tiles-inspected" if complete else ("partial" if inspection else "tile-download-and-inspection-pending"),"selectedTileCount":selected_count,"downloadedTiles":inspection.get("downloadedTileCount",0) if inspection else 0,"inspection":inspection,"note":"Index selection is not acquisition or visual inspection of original raster bytes."}
     masks=read_json(archive/"superior-regions"/"superior-region-candidate-report.json")
     report["regionalMasks"]={"status":"structural-candidate-validation" if masks else "pending","maskCoverage":masks.get("maskCoverage") if masks else None,"regions":masks.get("regions") if masks else None,"seams":masks.get("seams") if masks else None}
-    edh=read_json(archive/"usgs-3dhp-edh-workunits.json") or {};wd=read_json(water) or {}
-    report["edh"]={"queryFeatureCount":len(edh.get("features",[])),"status":"no-local-features-returned-by-acquired-workunit-query" if not edh.get("features") else "features-returned","waterFeatureWorkunitLineage":collections.Counter(str(f.get("attributes",{}).get("workunitid")) for f in wd.get("features",[])).most_common()}
+    edh=read_json(archive/"usgs-3dhp-edh-workunits.json") or {};edh_count=read_json(archive/"usgs-3dhp-edh-workunit-count.json") or {};wd=read_json(water) or {}
+    edh_n=len(edh.get("features",[]));edh_c=edh_count.get("count")
+    report["edh"]={"queryFeatureCount":edh_n,"queryCount":edh_c,"layerId":90,"layerName":"Spatial Metadata - EDH Workunit Area","status":"confirmed-no-local-edh-workunits-in-query-envelope" if edh_n==0 and edh_c==0 else ("features-returned" if edh_n or edh_c else "coverage-query-incomplete"),"coverageConclusion":"No EDH workunit area intersects the Isle Royale query envelope; acquired waterbody/flowline features retain NHD lineage and are not EDH coverage.","waterFeatureWorkunitLineage":collections.Counter(str(f.get("attributes",{}).get("workunitid")) for f in wd.get("features",[])).most_common()}
     unresolved=[]
-    if report["surveyReconciliation"].get("status")!="reconciled-candidate-not-accepted":unresolved.append("MN0904A original survey vector has not been reconciled with CUSP GC10840.")
+    if report["surveyReconciliation"].get("status")!="accepted-historical-source-reconciliation-only":unresolved.append("MN0904A/CUSP historical source reconciliation is incomplete.")
+    else:unresolved.append("MN0904A/CUSP is accepted only as a 2009 historical source reconciliation; it is not current shoreline or landing certification.")
     if not complete:unresolved.append("132 NOAA 2022 raster tiles require original-byte download, inspection and visual review.")
-    unresolved.append("ENC coverage includes CATCOV=2 gaps; chart features still need review against final route corridors.")
-    unresolved.append("Local 3DHP water features remain NHD lineage; the acquired EDH workunit query returned no local features.")
+    unresolved.append("ENC obstacle, sounding, restriction and charted-route layers are inventoried across the 5 km review envelope; route-specific narrow-passage and obstacle clearance remains blocked until source-backed corridor geometry exists and CATCOV=2 gaps are resolved.")
+    if report["edh"]["status"]!="confirmed-no-local-edh-workunits-in-query-envelope":unresolved.append("USGS EDH workunit coverage query is not conclusively resolved; do not relabel NHD lineage as EDH.")
     unresolved.append("Portages 1, 5, 6, 7 and 12-16 still need corridor review; Portage 6's 1.2 mi versus 2.163 mi discrepancy remains open.")
     unresolved.append("The unified corridor-level geographic receipt is deferred; no exposure classification or navigation export is authorized.")
     report["unresolved"]=unresolved
