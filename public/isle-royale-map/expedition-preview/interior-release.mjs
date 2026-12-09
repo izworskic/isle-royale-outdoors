@@ -14,6 +14,7 @@ const ALLOWED_PORTAGE_IDS=new Set([
  'chickenbone-lake-mccargoe-cove'
 ]);
 const EXCLUDED_ANCHOR_IDS=new Set(['p5-a','p5-b']);
+const EXCLUDED_FEATURE_IDS=new Set(['p5-a','p5-b','chippewa-area','chippewa-harbor','lake-whittlesey-chippewa-harbor']);
 const sha40=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const nonempty=x=>typeof x==='string'&&x.trim().length>0;
 const SOURCE_SHA256='7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a';
@@ -24,9 +25,10 @@ export function interiorReceiptError(receipt,pin){
  if(!sha40(pin?.implementationHead)||receipt?.implementationHead!==pin.implementationHead)return 'Geographic receipt does not match the pinned implementation head';
  if(receipt?.decision!=='accept-planning-estimate'||receipt.navigationGrade!==false||receipt.sourceSha256!==SOURCE_SHA256)return 'Geographic receipt decision or source provenance is invalid';
  if(!nonempty(reviewer?.name)||!nonempty(reviewer?.role)||!nonempty(reviewer?.session)||reviewer?.independence!=='INDEPENDENT'||!validReviewUrl)return 'Geographic receipt lacks an independently identified reviewer and review record';
- if(!Array.isArray(receipt?.evidence)||!receipt.evidence.length||!receipt.evidence.every(nonempty))return 'Geographic receipt lacks source evidence';
+ if(!Array.isArray(receipt?.evidence)||!receipt.evidence.length||!receipt.evidence.every(nonempty)||!nonempty(receipt?.summary)||!nonempty(receipt?.limitations))return 'Geographic receipt lacks source evidence or review limitations';
  if(!Array.isArray(receipt?.acceptedIds)||!receipt.acceptedIds.length||new Set(receipt.acceptedIds).size!==receipt.acceptedIds.length||!receipt.acceptedIds.every(nonempty))return 'Geographic receipt accepted feature list is invalid';
- if(receipt.acceptedIds.some(id=>EXCLUDED_ANCHOR_IDS.has(id)||id==='chippewa-area'))return 'Geographic receipt accepts Chippewa Harbor or portage 5 features that are excluded from this release';
+ if(!Array.isArray(receipt?.excludedIds)||new Set(receipt.excludedIds).size!==receipt.excludedIds.length||![...EXCLUDED_FEATURE_IDS].every(id=>receipt.excludedIds.includes(id)))return 'Geographic receipt must explicitly exclude Chippewa Harbor and portage 5';
+ if(receipt.acceptedIds.some(id=>EXCLUDED_FEATURE_IDS.has(id)||receipt.excludedIds.includes(id)))return 'Geographic receipt accepts a feature that it also excludes or that is excluded from this release';
  return null;
 }
 export function interiorReleaseScopeError(bundle){
