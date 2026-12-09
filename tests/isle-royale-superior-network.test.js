@@ -1,0 +1,28 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const net=import('../public/assets/isle-royale-paddle-network.mjs');
+const official=JSON.parse(fs.readFileSync(path.join(__dirname,'../public/isle-royale-map/data/official-portages-2026.json'),'utf8'));
+const review={review:'accepted',evidenceId:'synthetic-superior-review',reviewReceipt:'synthetic-test-receipt'};
+const ring=(west,east)=>[[west,48.14],[east,48.14],[east,48.16],[west,48.16],[west,48.14]];
+const superiorWater=(id,west,east)=>({id,name:'Lake Superior',waterBodyId:'lake-superior',regionId:'northeastern',rings:[ring(west,east)],source:'synthetic-source',...review});
+const point=(id,waterId,areaId,lat,lon)=>({id,waterId,areaId,point:[lat,lon],...review});
+const fixture=()=>{const p=official.portages.find(x=>x.number===15);const entry=point('duncan-entry','superior-east','Duncan Bay',48.15,-88.53),exit=point('tobin-exit','superior-east-2','Tobin Harbor',48.15,-88.50);return {schemaVersion:1,revision:'superior-same-waterbody-fixture',...review,water:[superiorWater('superior-east',-88.54,-88.52),superiorWater('superior-east-2',-88.51,-88.49)],portages:[{officialPortageId:p.id,sameWaterBodyTransition:true,entry,exit,geometry:[entry.point,exit.point],...review}],places:[],seams:[]};};
+
+test('published Superior portages between bays on the same physical waterbody require explicit named-area transitions',async()=>{
+ const n=await net,f=fixture(),g=n.compilePaddleNetwork(f,official),p=official.portages.find(x=>x.number===15),a=g.ports.get(p.id).entry,z=g.ports.get(p.id).exit;
+ assert.equal(a.waterBodyId,'lake-superior');assert.equal(z.waterBodyId,'lake-superior');assert.notEqual(a.waterId,z.waterId);
+ const crossed=n.crossPortage(g,a,p.id);assert.equal(crossed.status,'ok');assert.equal(crossed.destination.id,z.id);assert.deepEqual(crossed.legs.map(x=>x.mode),['portage']);assert.equal(crossed.legs[0].officialPortageId,p.id);assert.equal(crossed.legs[0].miles,.8);
+ const route=n.expeditionRoute(g,a,z);assert.equal(route.status,'ok');assert.deepEqual(route.legs.map(x=>x.mode),['portage']);assert.equal(route.legs[0].officialPortageId,p.id);
+});
+
+test('same-waterbody transition fails closed without the explicit flag or distinct official access areas',async()=>{
+ const n=await net,f=fixture();f.portages[0].sameWaterBodyTransition=false;assert.throws(()=>n.compilePaddleNetwork(f,official));
+ const g=fixture();g.portages[0].exit.areaId='Duncan Bay';assert.throws(()=>n.compilePaddleNetwork(g,official));
+ const h=fixture();h.portages[0].officialPortageId=official.portages.find(x=>x.number===14).id;assert.throws(()=>n.compilePaddleNetwork(h,official));
+});
+
+test('same-waterbody named bays do not become a direct paddle route across an intervening land carry',async()=>{
+ const n=await net,g=n.compilePaddleNetwork(fixture(),official),p=g.ports.values().next().value;
+ const direct=n.paddleBetween(g,p.entry,p.exit,{shoreWeight:0});
+ assert.notEqual(direct.status,'ok');
+ assert.equal(n.expeditionRoute(g,p.entry,p.exit,{waterOptions:{shoreWeight:0}}).status,'ok');
+});
