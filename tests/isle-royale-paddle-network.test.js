@@ -49,6 +49,7 @@ test('seven-day trip survives snapshot restore without rerouting and exports per
  for(let i=1;i<7;i++)s=t.nextDay(t.endDay(s,{overnightVerified:true}));
  s=t.endDay(s,{finish:true});const doc=p.snapshotTrip(s,g.revision),restored=p.restoreTrip(g,JSON.parse(JSON.stringify(doc)));
  assert.equal(restored.status,'ok');assert.deepEqual(restored.trip.days,s.days);assert.equal(restored.trip.finished,true);
+ const legacy=structuredClone(doc);for(const day of legacy.trip.days)delete day.overnightVerified;const legacyRestored=p.restoreTrip(g,legacy);assert.equal(legacyRestored.status,'ok');assert.ok(legacyRestored.trip.days.slice(0,-1).every(day=>day.overnightVerified));assert.equal(legacyRestored.trip.days.at(-1).overnightVerified,false);
  const geo=p.tripGeoJSON(s,g.revision);assert.equal(geo.features.length,3);assert.deepEqual(geo.features[0].geometry.coordinates[0],[a.point[1],a.point[0]]);
  assert.match(p.tripGPX(s,g.revision),/<trkpt lat="48.005" lon="-88.798">/);
  assert.equal(p.restoreTrip(g,{...doc,networkRevision:'changed'}).status,'network-changed');
