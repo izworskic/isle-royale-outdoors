@@ -34,3 +34,30 @@ test('release scope fails closed when the feature inventory is missing',async()=
  const {interiorReleaseScopeError}=await load;
  assert.match(interiorReleaseScopeError({water:[],places:[]}),/inventory is incomplete/);
 });
+
+test('production receipt gate requires an independent reviewer, evidence and exact implementation pin',async()=>{
+ const {interiorReceiptError}=await load;
+ const pin={implementationHead:'a'.repeat(40)};
+ const receipt={
+  implementationHead:pin.implementationHead,
+  decision:'accept-planning-estimate',navigationGrade:false,
+  sourceSha256:'7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a',
+  reviewer:{name:'Independent reviewer',role:'GIS reviewer',session:'separate-review-session',independence:'INDEPENDENT'},
+  reviewUrl:'https://example.org/geographic-review',
+  evidence:['https://www.nps.gov/isro/'],
+  acceptedIds:['p11-a','p11-b']
+ };
+ assert.equal(interiorReceiptError(receipt,pin),null);
+ for(const mutate of [
+  r=>{r.implementationHead='b'.repeat(40)},
+  r=>{r.reviewer.independence='SAME_AGENT'},
+  r=>{r.reviewer.session=''},
+  r=>{r.reviewUrl='http://example.org/review'},
+  r=>{r.sourceSha256='0'.repeat(64)},
+  r=>{r.evidence=[]},
+  r=>{r.acceptedIds=['p11-a','p11-a']}
+ ]){
+  const invalid=structuredClone(receipt);mutate(invalid);
+  assert.ok(interiorReceiptError(invalid,pin));
+ }
+});
