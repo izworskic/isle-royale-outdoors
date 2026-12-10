@@ -77,7 +77,7 @@ def tr(i):return byid[i][0][1]
 def dist(a,b):return round(a.distance(b),3)
 def ll(p):return list(reversed(inv(p.x,p.y)))
 def line(coords):return transform(fw,LineString([list(reversed(p)) for p in coords]))
-def partlist(g):return [g] if g.geom_type=="Polygon" else [p for p in getattr(g,"geoms",[]) if p.geom_type=="Polygon"]
+def partlist(g):return [] if g.is_empty else ([g] if g.geom_type=="Polygon" else [p for p in getattr(g,"geoms",[]) if p.geom_type=="Polygon" and not p.is_empty])
 with tempfile.TemporaryDirectory() as td:
     temp=pathlib.Path(td)
     with zipfile.ZipFile(root/"noaa-cusp-great-lakes.zip") as z:
@@ -199,11 +199,31 @@ if mode=="prepare":
     b=bundle;b["revision"]="phase7-four-region-candidate";b["precomputed"]["networkRevision"]=b["revision"]
     by_region={};scaffold={};mesh_stats={}
     oldnorth=next(w for w in b["water"] if w["id"]=="superior-north-shore")
+    source_partition_changes=[]
     b["water"]=[w for w in b["water"] if w["id"]!="superior-north-shore"]
     for region in regions:
         w=read(root/"superior-regions"/(region+".json"))
         w.update(id="superior-"+region,name="Lake Superior",source="archived USGS NHD-lineage water geometry",review="candidate-only",revision="phase7-"+region,evidenceId=w["evidenceId"]+":"+region)
         g=unary_union([Polygon(p["rings"][0],p["rings"][1:]) for p in w["polygons"]])
+        if region=="north-shore":
+            # Original western/north mask overlap is 9.65 km from historical
+            # CUSP, so it cannot meet the 2 km coastal test. Derive a revised
+            # candidate clip from the same complete archived source, extending
+            # the southern artificial search edge by 10 km; archive unchanged.
+            original=g; x,y,X,Y=g.bounds; bounds=(x,y-10000,X,Y)
+            g=superior.intersection(box(*bounds))
+            assert g.is_valid and g.covers(original)
+            payload=[]; artificial=[]
+            for pi,p in enumerate(sorted(partlist(g),key=lambda q:(-q.area,q.bounds))):
+                rings=[list(map(list,p.exterior.coords))]+[list(map(list,r.coords)) for r in p.interiors]
+                payload.append({"rings":rings})
+                for ri,ring in enumerate(rings):
+                    for ei,(u,v) in enumerate(zip(ring[:-1],ring[1:])):
+                        if any(abs(u[0]-bounds[k])<.01 and abs(v[0]-bounds[k])<.01 for k in (0,2)) or any(abs(u[1]-bounds[k])<.01 and abs(v[1]-bounds[k])<.01 for k in (1,3)):
+                            artificial.append([pi,ri,ei])
+            assert sum(len(r) for p in payload for r in p["rings"])<=50000
+            w["polygons"]=payload;w["artificialEdges"]=artificial
+            source_partition_changes.append({"region":region,"originalBounds":list(original.bounds),"candidateBounds":list(bounds),"addedAreaSqKm":round(g.difference(original).area/1e6,6),"reason":"Original nearshore west/north overlap absent; same-source artificial clip extension only; candidate, not geographic clearance"})
         assert g.is_valid and local_source_tolerance(g).covers(g)
         # Inset/simplified triangles are never substituted for the original mask.
         inner=g.buffer(-30,quad_segs=1).simplify(12,preserve_topology=True)
@@ -232,9 +252,13 @@ if mode=="prepare":
     def seam(x,y,p):
         return {"id":x+"-"+y,**ev,"from":{"id":x+"-to-"+y,**ev,"waterId":"superior-"+x,"point":ll(p)},"to":{"id":y+"-to-"+x,**ev,"waterId":"superior-"+y,"point":ll(p)}}
     seams=[]
+    def nearshore(g):
+        if g.is_empty:return g
+        x,y,X,Y=g.bounds
+        return g.intersection(coast.intersection(box(x-2100,y-2100,X+2100,Y+2100)).buffer(2000))
     for x,y in zip(regions,regions[1:]+regions[:1]):
         overlap=by_region[x].buffer(-80).intersection(by_region[y].buffer(-80)).intersection(scaffold[x]).intersection(scaffold[y])
-        near=overlap.intersection(coast.buffer(2000))
+        near=nearshore(overlap)
         parts=partlist(near)
         if not parts:raise RuntimeError("No nearshore physical overlap "+x+"/"+y)
         p=max(parts,key=lambda q:q.area).representative_point()
@@ -244,12 +268,14 @@ if mode=="prepare":
     stops=[]
     for region in regions[1:]:
         others=unary_union([g.buffer(120) for k,g in by_region.items() if k!=region])
-        eligible=by_region[region].buffer(-120).intersection(scaffold[region]).intersection(coast.buffer(2000)).difference(others)
+        eligible=nearshore(by_region[region].buffer(-120).intersection(scaffold[region])).difference(others)
         parts=partlist(eligible);assert parts,region
         p=max(parts,key=lambda q:q.area).representative_point()
         stops.append({"region":region,"point":ll(p)})
     stops.append({"region":"north-shore","point":old_plan["coastPoint"]})
     assert len(b["seams"])==5
+    write(out/"source-partition-changes.json",source_partition_changes)
+    print("PARTITION_CHANGES "+json.dumps(source_partition_changes),flush=True)
     write(out/"four-region-candidate.json",b)
     assert (out/"four-region-candidate.json").stat().st_size<15000000
     write(out/"four-region-plan.json",{"start":old_plan["coastPoint"],"stops":stops,"mesh":mesh_stats,"scope":"source-water four-region diagnostic cycle, no claim of safe passage or coastal acceptance"})
