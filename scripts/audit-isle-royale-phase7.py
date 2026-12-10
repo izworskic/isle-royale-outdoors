@@ -86,8 +86,10 @@ p16=tr(7703);p16ends=[Point(p16.coords[0]),Point(p16.coords[-1])]
 # Exact returned trace geometries, unique by mode/evidence and unoriented coordinates.
 def collect(folder,pattern,ids):
     found={};counts={}
-    for f in sorted(folder.glob(pattern)):
-        data=read(f);counts[str(data["width"])]=len(data["legs"])
+    for width in [360,390,768,1440]:
+        f=folder/pattern.replace("*",str(width))
+        data=read(f);assert data["width"]==width and isinstance(data["legs"],list),f
+        counts[str(width)]=len(data["legs"])
         for l in data["legs"]:
             if l["mode"]!="paddle" or l.get("evidenceId") not in ids:continue
             co=tuple(tuple(p) for p in l["geometry"])
