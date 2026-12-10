@@ -62,6 +62,13 @@ for f in trails["features"]:
     oid=f["attributes"]["OBJECTID"]
     for i,coords in enumerate(f["geometry"].get("paths",[])):
         if len(coords)>1: byid.setdefault(oid,[]).append((i,transform(fw,LineString(coords))))
+# Restrict only the expensive tolerance-buffer operation to a padded local
+# envelope. The target is >=100 m from artificial clip edges, much farther
+# than the unchanged 0.05 m tolerance. All source geometry inside the relevant
+# neighborhood is preserved; no mask simplification or tolerance expansion.
+def local_source_tolerance(target):
+    x,y,X,Y=target.bounds
+    return superior.intersection(box(x-100,y-100,X+100,Y+100)).buffer(.05)
 mode=sys.argv[3]
 assert mode in {"prepare","audit"}
 review={"review":"candidate-only","evidenceId":"phase6-archive-diagnostic:00581b664b05"}
@@ -182,7 +189,8 @@ else:
             groups["mixed-portage-traces"].append(g);groups["mixed-landing-areas"].extend(endpoints(g))
         elif evidence in coastal_ids:
             groups["mixed-coastal-water"].append(g)
-            if not superior.buffer(.05).covers(g):source_disagreement.append({"evidenceId":evidence,"outsideSourceMeters":round(g.difference(superior.buffer(.05)).length,3)})
+            tolerance=local_source_tolerance(g)
+            if not tolerance.covers(g):source_disagreement.append({"evidenceId":evidence,"outsideSourceMeters":round(g.difference(tolerance).length,3)})
         else:groups["mixed-interior-water"].append(g)
     targets={k:unary_union(v).buffer(50) for k,v in groups.items() if v}
     coastlegs={f"coastal-leg-{i+1}":g.buffer(50) for i,g in enumerate(groups["mixed-coastal-water"])}

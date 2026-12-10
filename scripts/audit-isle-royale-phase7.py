@@ -62,6 +62,13 @@ for f in trails["features"]:
     oid=f["attributes"]["OBJECTID"]
     for i,coords in enumerate(f["geometry"].get("paths",[])):
         if len(coords)>1: byid.setdefault(oid,[]).append((i,transform(fw,LineString(coords))))
+# Restrict only the expensive tolerance-buffer operation to a padded local
+# envelope. The target is >=100 m from artificial clip edges, much farther
+# than the unchanged 0.05 m tolerance. All source geometry inside the relevant
+# neighborhood is preserved; no mask simplification or tolerance expansion.
+def local_source_tolerance(target):
+    x,y,X,Y=target.bounds
+    return superior.intersection(box(x-100,y-100,X+100,Y+100)).buffer(.05)
 mode=sys.argv[3]
 prior=pathlib.Path(sys.argv[4])
 assert mode in {"prepare","audit"}
@@ -174,7 +181,7 @@ for l,features in enc.items():
             entries.append(record)
         rows[k][l]={"intersectingRecords":len(entries),"agreement":True,"records":entries}
 for k,t in chart_targets.items():
-    rows[k]["coverage"]={"waterSqM":round(t.area,3),"allChartSqM":round(t.intersection(allcov).area,3),"detailedChartSqM":round(t.intersection(detailed).area,3),"centerlineM":round(lines[k].length,2),"outsideFullSourceWaterM":round(lines[k].difference(superior.buffer(.05)).length,3)}
+    rows[k]["coverage"]={"waterSqM":round(t.area,3),"allChartSqM":round(t.intersection(allcov).area,3),"detailedChartSqM":round(t.intersection(detailed).area,3),"centerlineM":round(lines[k].length,2),"outsideFullSourceWaterM":round(lines[k].difference(local_source_tolerance(lines[k])).length,3)}
 summary={"mode":mode,"status":"HOLD-not-clearance","targets":len(chart_targets),"comparisons":len(chart_targets)*len(layers),"viewports":counts,"hazards":hazards,"coverage":{k:v["coverage"] for k,v in rows.items()}}
 write(out/("enc-full-"+mode+".json"),{"summary":summary,"cells":cell_report,"targets":rows})
 print("ENC_SUMMARY "+json.dumps(summary,default=str),flush=True)
@@ -197,7 +204,7 @@ if mode=="prepare":
         w=read(root/"superior-regions"/(region+".json"))
         w.update(id="superior-"+region,name="Lake Superior",source="archived USGS NHD-lineage water geometry",review="candidate-only",revision="phase7-"+region,evidenceId=w["evidenceId"]+":"+region)
         g=unary_union([Polygon(p["rings"][0],p["rings"][1:]) for p in w["polygons"]])
-        assert g.is_valid and superior.buffer(.05).covers(g)
+        assert g.is_valid and local_source_tolerance(g).covers(g)
         # Inset/simplified triangles are never substituted for the original mask.
         inner=g.buffer(-30,quad_segs=1).simplify(12,preserve_topology=True)
         tris=[t for p in partlist(inner) for t in constrained_delaunay_triangles(p).geoms]
