@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Phase 5: archive-pinned diagnostic geography, not landing or navigation approval."""
 import concurrent.futures as cf
-import json, math, pathlib, sys, tempfile, zipfile
+import hashlib, json, math, pathlib, sys, tempfile, zipfile
 import numpy as np
 import pyogrio
 import rasterio
@@ -41,6 +41,13 @@ for f in source["features"]:
 named={k:unary_union(v) for k,v in named.items()}
 assert "Lake Richie" in named or "Richie Lake" in named, list(named)
 named["Lake Superior"]=superior
+# NPS official regulatory zone geometry is a named-area corroborator, not a landing survey.
+# This retained normalized web layer has a pinned source manifest, including per-zone IRMA files.
+zone_path=pathlib.Path("public/isle-royale-map/data/quiet-no-wake-zones.geojson")
+zone_manifest=read(zone_path.with_name("context-layer-manifest.json"))["layers"]["quiet_no_wake"]
+assert hashlib.sha256(zone_path.read_bytes()).hexdigest()==zone_manifest["sha256"]
+zones={f["properties"]["name"]:transform(fw,valid(shape(f["geometry"]))) for f in read(zone_path)["features"]}
+assert len(zones)==22 and "Chippewa Harbor" in zones
 trails=read(root/"nps-national-trails.json")
 byid={}
 for f in trails["features"]:
@@ -57,7 +64,8 @@ for port in audit["portages"]["requestedPortages"]:
             for side,c in [("start",line.coords[0]),("end",line.coords[-1])]:
                 p=Point(c); key=f"portage-{n}-trail-{oid}-{part}-{side}"
                 near=sorted((g.distance(p),name) for name,g in named.items())[:4]
-                rec["endpoints"].append({"id":key,"lonLat":list(inv(*c)),"nearestNamedWater":[{"name":name,"distanceM":round(d,2)} for d,name in near]})
+                zone_near=sorted((g.distance(p),name) for name,g in zones.items())[:3]
+                rec["endpoints"].append({"id":key,"lonLat":list(inv(*c)),"nearestNamedWater":[{"name":name,"distanceM":round(d,2)} for d,name in near],"nearestNpsRegulatoryZones":[{"name":name,"distanceM":round(d,2)} for d,name in zone_near]})
                 targets[key]=p.buffer(50)
             if n==6:
                 lake=named.get("Lake Richie",named.get("Richie Lake"))
@@ -68,6 +76,38 @@ for port in audit["portages"]["requestedPortages"]:
                 for side,p in [("richie-nearest",a),("superior-nearest",c)]: targets[f"portage-6-{oid}-{part}-{side}"]=p.buffer(50)
             rows_for_port.append(rec)
     rows.append({"number":n,"from":port["from"],"to":port["to"],"officialMiles":port["publishedMiles"],"status":"unverified-landing-pair","sourceTrailParts":rows_for_port})
+# Explicit test of the 1.2-mile vs hiking-mainline hypothesis using the southern
+# Richie access branch, not the first arbitrary nearest point anywhere on the lake.
+main=byid[8061][0][1]; access=byid[10391][0][1]; richie=named.get("Lake Richie",named.get("Richie Lake"))
+access_water,water_point=nearest_points(access,richie)
+access_join,main_join=nearest_points(access,main)
+join_offset=main.project(main_join)
+access_m=abs(access.project(access_join)-access.project(access_water))
+zone=zones["Chippewa Harbor"]
+zone_on_main,zone_point=nearest_points(main,zone)
+def chain_offsets(g):
+    if g.is_empty:return []
+    if g.geom_type=="Point":return [main.project(g)]
+    if g.geom_type in {"LineString","LinearRing"}:return [main.project(Point(g.coords[0])),main.project(Point(g.coords[-1]))]
+    return [n for q in getattr(g,"geoms",[]) for n in chain_offsets(q)]
+intersections=chain_offsets(main.intersection(zone))
+zone_offsets=intersections or [main.project(zone_on_main)]
+zone_offset=min(zone_offsets,key=lambda n:abs(n-join_offset))
+candidate=main.interpolate(zone_offset)
+direction=1 if zone_offset>=join_offset else -1
+expected=main.interpolate(max(0,min(main.length,join_offset+direction*max(0,1.2*1609.344-access_m))))
+flowlines=read(root/"usgs-3dhp-flow-features.json")
+flow=[]
+for f in flowlines["features"]:
+    for path in f["geometry"].get("paths",[]):
+        if len(path)<2:continue
+        g=transform(fw,LineString(path));dist=g.distance(expected)
+        if dist<=300:
+            attrs=f["attributes"]
+            flow.append({"id":attrs.get("id3dhp"),"name":attrs.get("gnisidlabel"),"distanceM":round(dist,2),"workunit":attrs.get("workunitid")})
+hypothesis={"status":"diagnostic-only","mainlineObjectId":8061,"southernAccessObjectId":10391,"richieAccessWaterGapM":round(access_water.distance(water_point),2),"accessMainlineGapM":round(access_join.distance(main_join),2),"accessTrailM":round(access_m,2),"mainlineToNamedZoneMiles":round(abs(zone_offset-join_offset)/1609.344,4),"accessPlusMainlineMiles":round((access_m+abs(zone_offset-join_offset))/1609.344,4),"mainlinePointToZoneM":round(candidate.distance(zone),2),"mainlinePointToSuperiorM":round(candidate.distance(superior),2),"expectedPublishedMilePointToZoneM":round(expected.distance(zone),2),"expectedPublishedMilePointToSuperiorM":round(expected.distance(superior),2),"expectedPublishedMilePointNearbyFlowlines":sorted(flow,key=lambda x:x["distanceM"])[:12],"zoneIntersectionsAlongTrail":len(intersections),"zoneProvenance":zone_manifest["geometry_source"],"limitations":["Regulatory zone geometry is normalized for web display and is not a landing survey.","Neither nearest point nor flowline proves boat access or navigability.","Use actual source trail offsets; never force published mileage."]}
+for key,p in [("portage-6-southern-access-water",access_water),("portage-6-named-zone-candidate",candidate),("portage-6-published-mile-hypothesis",expected)]:
+    targets[key]=p.buffer(50)
 with tempfile.TemporaryDirectory() as td:
     tmp=pathlib.Path(td)
     with zipfile.ZipFile(root/"noaa-cusp-great-lakes.zip") as z:
@@ -182,6 +222,6 @@ for k,g in targets.items():
     # Portage endpoint buffers include land; use only water for coverage denominator.
     water=g.intersection(superior)
     enc_rows[k]["superiorWaterCoverage"]={"waterSqM":round(water.area,2),"allChartSqM":round(water.intersection(all_cov).area,2),"detailedChartSqM":round(water.intersection(detail_cov).area,2)}
-report={"status":"HOLD","purpose":"diagnostic-only-not-geographic-clearance","portages":rows,"routeProbes":probes,"targetImagery":imagery,"imageryReadErrors":fail,"encCells":cell_report,"targetEnc":enc_rows,"limitations":["No actual landing pair accepted; closest-point diagnostics do not establish named access.","Target buffers and short source-water chords are diagnostic, not proposed visitor corridors.","Full ENC indexed versus exhaustive geometric intersection agreement is computational reproducibility, not independent reviewer acceptance.","Image alpha samples do not certify current shoreline, unobserved pixels, or safe access."]}
+report={"status":"HOLD","purpose":"diagnostic-only-not-geographic-clearance","portages":rows,"portage6Hypothesis":hypothesis,"npsRegulatoryZoneManifestSha256":zone_manifest["sha256"],"routeProbes":probes,"targetImagery":imagery,"imageryReadErrors":fail,"encCells":cell_report,"targetEnc":enc_rows,"limitations":["No actual landing pair accepted; closest-point diagnostics do not establish named access.","Target buffers and short source-water chords are diagnostic, not proposed visitor corridors.","Full ENC indexed versus exhaustive geometric intersection agreement is computational reproducibility, not independent reviewer acceptance.","Image alpha samples do not certify current shoreline, unobserved pixels, or safe access."]}
 write(out/"phase5-diagnostic.json",report)
 print(json.dumps(report,default=str))
