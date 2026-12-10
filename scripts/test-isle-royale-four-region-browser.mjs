@@ -15,7 +15,7 @@ try {
   const page=await browser.newPage({viewport:{width,height:width===1440?900:844}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   try {
-   await page.addInitScript(()=>{window.__mixedLegs=[];window.__routeEvents=[];const NativeWorker=window.Worker;window.Worker=class extends NativeWorker{constructor(...args){super(...args);this.addEventListener('message',e=>{const d=e.data;if(d?.type||d?.diagnostics||d?.status==='budget-exceeded')window.__routeEvents.push({id:d.id,status:d.status,diagnostics:d.diagnostics,legs:Array.isArray(d.legs)?d.legs.map(l=>({from:l.from,to:l.to,mode:l.mode,miles:l.miles,vertices:l.geometry?.length,evidenceId:l.evidenceId})):[]});if(d?.status==='ok'&&Array.isArray(d.legs))window.__mixedLegs.push(...structuredClone(d.legs).map(l=>({mode:l.mode,from:l.from,to:l.to,miles:l.miles,evidenceId:l.evidenceId,geometry:[]})));});}postMessage(data,...args){if(data?.type==='paddle-between')data={...data,options:{...data.options,diagnostics:true}};return super.postMessage(data,...args);}};});
+   await page.addInitScript(()=>{window.__mixedLegs=[];window.__routeEvents=[];const NativeWorker=window.Worker;window.Worker=class extends NativeWorker{constructor(...args){super(...args);this.addEventListener('message',e=>{const d=e.data;if(d?.type||d?.diagnostics||d?.status==='budget-exceeded')window.__routeEvents.push({id:d.id,status:d.status,diagnostics:d.diagnostics,legs:Array.isArray(d.legs)?d.legs.map(l=>({from:l.from,to:l.to,mode:l.mode,miles:l.miles,vertices:l.geometry?.length,evidenceId:l.evidenceId})):[]});if(d?.status==='ok'&&Array.isArray(d.legs))window.__mixedLegs.push(...structuredClone(d.legs));});}postMessage(data,...args){if(data?.type==='paddle-between')data={...data,options:{...data.options,diagnostics:true}};return super.postMessage(data,...args);}};});
    await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{
     const name=route.request().url().split('/').at(-1);
     if(name==='leaflet.js'){const js=await readFile('node_modules/leaflet/dist/leaflet.js','utf8');await route.fulfill({body:js+String.fromCharCode(10)+'L.Map.addInitHook(function(){window.__diagnosticMap=this;});'+String.fromCharCode(10),contentType:'text/javascript'});}
@@ -50,9 +50,11 @@ try {
    assert.ok(legs.length>=8);
    assert.ok(legs.every(l=>l.mode==='paddle'));
    await writeFile(out+'/four-region-trace-'+width+'.json',JSON.stringify({width,legs}));
+   const diagnostics=await page.evaluate(()=>({events:window.__routeEvents??[],summary:document.querySelector('#summary')?.textContent??null,status:document.querySelector('#status')?.innerText??null}));
+   await writeFile(out+'/four-region-diagnostics-'+width+'.json',JSON.stringify(diagnostics,null,2));
    assert.deepEqual(errors,[]);
    await page.screenshot({path:out+'/four-region-'+width+'.png',fullPage:true});
-   results.push({width,status:'pass',scope:'four-region source-water cycle; rehearsal only, no geographic clearance'});
+   results.push({width,status:'pass',scope:'four-region source-water cycle; rehearsal only, no geographic clearance',routeLegCount:legs.length,paddleMiles:Number(legs.reduce((n,l)=>n+(l.miles??0),0).toFixed(3)),regionEvidenceIds:[...new Set(legs.map(l=>l.evidenceId))]});
   }catch(e){const partial=await page.evaluate(()=>({events:window.__routeEvents??[],legs:window.__mixedLegs??[],summary:document.querySelector('#summary')?.textContent??null,days:document.querySelector('#days')?.innerText??null,status:document.querySelector('#status')?.innerText??null})).catch(()=>null);if(partial)await writeFile(out+'/four-region-trace-partial-'+width+'.json',JSON.stringify(partial,null,2));results.push({width,status:'fail',error:String(e.stack??e),pageErrors:errors,plannerStatus:await page.locator('#status').innerText().catch(()=>null),mapHook:await page.evaluate(()=>!!window.__diagnosticMap).catch(()=>false)});await page.screenshot({path:out+'/four-region-'+width+'-failure.png',fullPage:true}).catch(()=>{});}
   finally{await page.close();console.log(JSON.stringify(results.at(-1)));}
  }
