@@ -174,3 +174,20 @@ test('cross-region routing rejects disconnected source components and finds an a
  assert.ok(route.legs.length>=2);assert.ok(route.legs.every(l=>l.mode==='paddle'));
  assert.equal(route.legs[0].from,'start');assert.equal(route.legs.at(-1).to,'finish');
 });
+
+
+test('live coastal overlap does not force a long out-and-back through a distant seam',async()=>{
+ const n=await net,source=await import('../public/assets/isle-royale-water-source.mjs'),project=source.projection({coordinateSystem:'EPSG:32616'});
+ const polygon=(west,east)=>[[west,48],[east,48],[east,48.1],[west,48.1],[west,48]].map(p=>project.forward(p));
+ const review={review:'candidate-only',evidenceId:'synthetic-overlap'};
+ const water=(id,west,east)=>({id,name:'Lake Superior',waterBodyId:'lake-superior',regionId:id,coordinateSystem:'EPSG:32616',revision:'overlap-'+id,source:'synthetic',polygons:[{rings:[polygon(west,east)]}],...review});
+ const seamPoint=[48.09,-88.95];
+ const g=n.compilePaddleNetwork({schemaVersion:1,revision:'overlap-detour',purpose:'geographic-rehearsal-not-release',...review,water:[water('A',-89,-88.94),water('B',-88.96,-88.9)],portages:[],places:[],seams:[{id:'distant-seam',...review,from:{id:'A-end',waterId:'A',point:seamPoint,...review},to:{id:'B-end',waterId:'B',point:seamPoint,...review}}]},official,{sketch:true});
+ const a={id:'fixed-a',waterId:'A',point:[48.01,-88.95]},b={id:'fixed-b',waterId:'B',point:[48.01,-88.93]};
+ const forced=n.paddleBetween(g,a,b,{shoreWeight:0}),corrected=n.paddleBetween(g,{...a,id:'waypoint-a'},{...b,id:'waypoint-b'},{shoreWeight:0});
+ assert.equal(forced.status,'ok');assert.equal(corrected.status,'ok');
+ assert.ok(forced.legs.reduce((s,l)=>s+l.miles,0)>10);
+ assert.ok(corrected.legs.reduce((s,l)=>s+l.miles,0)<1);
+ assert.equal(corrected.legs[0].from,'waypoint-a');assert.equal(corrected.legs.at(-1).to,'waypoint-b');
+ assert.deepEqual(corrected.legs[0].geometry[0],a.point);assert.deepEqual(corrected.legs.at(-1).geometry.at(-1),b.point);
+});

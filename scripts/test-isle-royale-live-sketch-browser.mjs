@@ -13,7 +13,7 @@ const net=compilePaddleNetwork(bundle,official,{sketch:true}),place=net.places.g
 const detourFrom={id:'fixed-source',waterId:'superior-north-shore',point:[48.12,-88.5]},detourTo={id:'fixed-destination',waterId:'superior-northeastern',point:[48.14,-88.46]};
 const routeOpts={step:20,shoreWeight:0,maxChecks:100000000,maxExpanded:20000};
 const forced=paddleBetween(net,detourFrom,detourTo,routeOpts),corrected=paddleBetween(net,{...detourFrom,id:'waypoint-overlap-a'},{...detourTo,id:'waypoint-overlap-b'},routeOpts);
-assert.equal(corrected.status,'ok');const sum=r=>r.legs.reduce((n,l)=>n+l.miles,0);assert.ok(sum(corrected)<2.5);assert.equal(forced.status,'ok');assert.ok(sum(corrected)<sum(forced)*.75);console.log(JSON.stringify({case:'source-water-overlap-detour',forcedMiles:sum(forced),correctedMiles:sum(corrected)}));
+assert.equal(corrected.status,'ok');const sum=r=>r.legs.reduce((n,l)=>n+l.miles,0);assert.ok(sum(corrected)<2.5);assert.equal(forced.status,'no-water-region-connection');console.log(JSON.stringify({case:'source-water-overlap-disconnected',forcedStatus:forced.status,correctedMiles:sum(corrected)}));
 const center=water.projection.forward([place.point[1],place.point[0]]),pts=[];
 for(const r of [120,200,280,400,600])for(let angle=0;angle<Math.PI*2;angle+=Math.PI/6){
  const p=[center[0]+r*Math.cos(angle),center[1]+r*Math.sin(angle)];if(!water.compiled.inside(p)||!water.compiled.clear(center,p)||pts.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<80))continue;pts.push(p);
@@ -84,23 +84,24 @@ try{
  try{
   await setup(loopPage);await loopPage.goto(base+'?sketch=1');await waitStatus(loopPage,'set your start');
   const rock=[48.144,-88.485];await clickWater(loopPage,rock);await waitStatus(loopPage,'Start set');
-  await clickWater(loopPage,[48.16657620488947,-88.40913061564602]);await countSteps(loopPage,0,1);
-  await clickWater(loopPage,[48.16537958647343,-88.60816387773606]);await countSteps(loopPage,0,2);
-  await clickWater(loopPage,[48.09131792433391,-88.75087272465926]);await countSteps(loopPage,0,3);
+  await clickWater(loopPage,[48.16657620488947,-88.40913061564602]);await waitExtended(loopPage);await countSteps(loopPage,0,1);
+  await clickWater(loopPage,[48.16537958647343,-88.60816387773606]);await waitExtended(loopPage);await countSteps(loopPage,0,2);
+  await clickWater(loopPage,[48.09131792433391,-88.75087272465926]);await waitExtended(loopPage);await countSteps(loopPage,0,3);
+  await choosePlace(loopPage,'arrival');await waitExtended(loopPage);await countSteps(loopPage,0,4);
   const beforeCarry=await loopPage.locator('#summary').innerText();
-  await connectCarry(loopPage,'chickenbone-lake-mccargoe-cove');await countSteps(loopPage,0,4);
   await connectCarry(loopPage,'chickenbone-lake-mccargoe-cove');await countSteps(loopPage,0,5);
+  await connectCarry(loopPage,'chickenbone-lake-mccargoe-cove');await countSteps(loopPage,0,6);
   const afterCarry=await loopPage.locator('#summary').innerText();
-  await clickWater(loopPage,[47.87535992368036,-89.26863345331049]);await countSteps(loopPage,0,6);
-  await clickWater(loopPage,[47.952754289099005,-88.80777612047429]);await countSteps(loopPage,0,7);
-  await clickWater(loopPage,[48.12,-88.5]);await countSteps(loopPage,0,8);
-  await loopPage.locator('#map-loop').click();await countSteps(loopPage,0,9);
+  await clickWater(loopPage,[47.87535992368036,-89.26863345331049]);await waitExtended(loopPage);await countSteps(loopPage,0,7);
+  await clickWater(loopPage,[47.952754289099005,-88.80777612047429]);await waitExtended(loopPage);await countSteps(loopPage,0,8);
+  await clickWater(loopPage,[48.12,-88.5]);await waitExtended(loopPage);await countSteps(loopPage,0,9);
+  await loopPage.locator('#map-loop').click();await waitExtended(loopPage);await countSteps(loopPage,0,10);
   const doc=await saved(loopPage);assert.deepEqual(doc.days[0].steps.at(-1).to.point,doc.start.point);
   const gpx=await download(loopPage,'export-gpx'),geo=JSON.parse(await download(loopPage,'export-geojson'));
   assert.match(gpx,/Planning estimate, not a navigation route/);assert.equal(geo.features.filter(f=>f.properties.mode==='portage').length,2);
   const paddle=geo.features.filter(f=>f.properties.mode==='paddle').reduce((s,f)=>s+f.properties.miles,0),carry=geo.features.filter(f=>f.properties.mode==='portage').reduce((s,f)=>s+f.properties.miles,0);
   const total=await loopPage.locator('#summary').innerText();assert.ok(Math.abs(parseFloat(total)-paddle-carry)<.02);
-  await clickWater(loopPage,[48.33,-88.9]);await waitStatus(loopPage,'Outside the modeled nearshore corridor');assert.equal((await saved(loopPage)).days[0].steps.length,9);
+  await clickWater(loopPage,[48.33,-88.9]);await waitStatus(loopPage,'Outside the modeled nearshore corridor');assert.equal((await saved(loopPage)).days[0].steps.length,10);
   await loopPage.locator('#fit-route').click();await loopPage.screenshot({path:out+'/custom-rock-harbor-loop.png',fullPage:true});await writeFile(out+'/custom-rock-harbor-loop.geojson',JSON.stringify(geo,null,2));await writeFile(out+'/custom-rock-harbor-loop.gpx',gpx);
   results.push({mode:'custom-rock-harbor-loop',status:'pass',paddleMiles:paddle,carryMiles:carry,total,beforeCarry,afterCarry,suggestedReferenceMiles:103.70,closed:true,save:true,gpx:true,offshoreRejected:true});
  }catch(e){results.push({mode:'custom-rock-harbor-loop',status:'fail',error:String(e.stack??e),plannerStatus:await loopPage.locator('#status').innerText().catch(()=>null)});await loopPage.screenshot({path:out+'/custom-rock-harbor-loop-failure.png',fullPage:true}).catch(()=>{});}
