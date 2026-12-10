@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Phase 7 source-bound hazard and four-region diagnostic audit; never acceptance."""
+import concurrent.futures as cf
+from contextlib import ExitStack
+from rasterio.features import rasterize
+from rasterio.windows import Window
+from rasterio.transform import from_origin
+from shapely.geometry import box
+from shapely.ops import substring
+import urllib.request, urllib.parse
+import hashlib, json, math, pathlib, sys, tempfile, zipfile
+import numpy as np
+import pyogrio
+import rasterio
+from rasterio.enums import Resampling
+from pyproj import Transformer
+from shapely.geometry import Point, LineString, Polygon, shape
+from shapely.ops import transform, unary_union, nearest_points
+from shapely.strtree import STRtree
+from shapely import make_valid, constrained_delaunay_triangles
+from shapely.prepared import prep
+
+root=pathlib.Path(sys.argv[1]); out=pathlib.Path(sys.argv[2]); out.mkdir(parents=True,exist_ok=True)
+def read(p): return json.loads(p.read_text())
+def write(p,v): p.write_text(json.dumps(v,indent=2,default=str)+"\n")
+fw=Transformer.from_crs(4326,32616,always_xy=True).transform
+inv=Transformer.from_crs(32616,4326,always_xy=True).transform
+image_transform=Transformer.from_crs(32616,6345,always_xy=True).transform
+def latlon(p): return list(reversed(inv(p.x,p.y)))
+def valid(g): return g if g.is_valid else make_valid(g)
+def point(v): return Point(*fw(*v[:2]))
+source=read(root/"usgs-3dhp-water-features.json")
+named={}
+for f in source["features"]:
+    name=f["attributes"].get("gnisidlabel")
+    rings=f["geometry"].get("rings",[])
+    if not rings or not name: continue
+    # Esri outer rings clockwise; inland feature may have multiple exterior rings.
+    if name=="Lake Superior":
+        superior=transform(fw,shape({"type":"Polygon","coordinates":rings}))
+        assert superior.is_valid
+        continue
+    outer=[Polygon(r) for r in rings if not Polygon(r).exterior.is_ccw]
+    holes=[Polygon(r) for r in rings if Polygon(r).exterior.is_ccw]
+    if not outer: outer=[Polygon(rings[0])]; holes=[Polygon(r) for r in rings[1:]]
+    g=unary_union([valid(p) for p in outer])
+    if holes: g=g.difference(unary_union([valid(p) for p in holes]))
+    if not g.is_empty: named.setdefault(name,[]).append(transform(fw,g))
+named={k:unary_union(v) for k,v in named.items()}
+assert "Lake Richie" in named or "Richie Lake" in named, list(named)
+named["Lake Superior"]=superior
+# NPS official regulatory zone geometry is a named-area corroborator, not a landing survey.
+# This retained normalized web layer has a pinned source manifest, including per-zone IRMA files.
+zone_path=pathlib.Path("public/isle-royale-map/data/quiet-no-wake-zones.geojson")
+zone_manifest=read(zone_path.with_name("context-layer-manifest.json"))["layers"]["quiet_no_wake"]
+assert hashlib.sha256(zone_path.read_bytes()).hexdigest()==zone_manifest["sha256"]
+zones={f["properties"]["name"]:transform(fw,valid(shape(f["geometry"]))) for f in read(zone_path)["features"]}
+assert len(zones)==22 and "Chippewa Harbor" in zones
+trails=read(root/"nps-national-trails.json")
+byid={}
+for f in trails["features"]:
+    oid=f["attributes"]["OBJECTID"]
+    for i,coords in enumerate(f["geometry"].get("paths",[])):
+        if len(coords)>1: byid.setdefault(oid,[]).append((i,transform(fw,LineString(coords))))
+mode=sys.argv[3]
+prior=pathlib.Path(sys.argv[4])
+assert mode in {"prepare","audit"}
+regions=["north-shore","western","south-shore","northeastern"]
+def tr(i):return byid[i][0][1]
+def dist(a,b):return round(a.distance(b),3)
+def ll(p):return list(reversed(inv(p.x,p.y)))
+def line(coords):return transform(fw,LineString([list(reversed(p)) for p in coords]))
+def partlist(g):return [g] if g.geom_type=="Polygon" else [p for p in getattr(g,"geoms",[]) if p.geom_type=="Polygon"]
+with tempfile.TemporaryDirectory() as td:
+    temp=pathlib.Path(td)
+    with zipfile.ZipFile(root/"noaa-cusp-great-lakes.zip") as z:
+        for n in z.namelist():
+            if pathlib.Path(n).suffix.lower() in {".shp",".shx",".dbf",".prj"}:(temp/pathlib.Path(n).name).write_bytes(z.read(n))
+    df=pyogrio.read_dataframe(temp/"Great_Lakes.shp",where="SOURCE_ID = 'GC10840'").to_crs(32616);assert len(df)==495
+    coast=unary_union(list(df.geometry))
+bundle=read(prior/"mixed-candidate-network.json")
+assert bundle["purpose"]=="geographic-rehearsal-not-release" and len(bundle["portages"])==7
+old_plan=read(prior/"mixed-itinerary.json")
+coastal_ids={w["evidenceId"] for w in bundle["water"] if w["id"] in {"mccargoe-cove","superior-north-shore"}}
+p16=tr(7703);p16ends=[Point(p16.coords[0]),Point(p16.coords[-1])]
+# Exact returned trace geometries, unique by mode/evidence and unoriented coordinates.
+def collect(folder,pattern,ids):
+    found={};counts={}
+    for f in sorted(folder.glob(pattern)):
+        data=read(f);counts[str(data["width"])]=len(data["legs"])
+        for l in data["legs"]:
+            if l["mode"]!="paddle" or l.get("evidenceId") not in ids:continue
+            co=tuple(tuple(p) for p in l["geometry"])
+            g=line(co)
+            if g.length<=0:continue
+            k=(l["evidenceId"],min(co,tuple(reversed(co))))
+            if k not in found:found[k]=g
+    assert set(counts)=={"360","390","768","1440"},counts
+    return list(found.values()),counts
+priorlegs,priorcounts=collect(prior,"mixed-trace-*.json",coastal_ids)
+assert len(priorlegs)==8,len(priorlegs)
+# Continuous candidate trail linework and water buffers. Preserve source segments,
+# not imaginary straight joins; missing named landing evidence remains HOLD.
+p6a=tr(10391);p6m=tr(8061);a,b=nearest_points(p6a,p6m);c,d=nearest_points(p6a,named.get("Lake Richie",named.get("Richie Lake")));e,f=nearest_points(p6m,zones["Chippewa Harbor"])
+p6=unary_union([substring(p6a,p6a.project(c),p6a.project(a)),substring(p6m,p6m.project(b),p6m.project(e))])
+rt=tr(10148);a,b=nearest_points(rt,p6m);off=p6m.project(b);local=substring(p6m,max(0,off-400),min(p6m.length,off+400));c,d=nearest_points(local,named.get("Lake Richie",named.get("Richie Lake")))
+p7=unary_union([rt,tr(8795),substring(p6m,off,p6m.project(c))])
+lines={"P1":tr(9010),"P5":tr(10198),"P6-excluded":p6,"P7":p7,"P13":tr(8900),"P14":tr(9897),"P15":tr(9345),"P16":p16}
+lines.update({f"phase6-coastal-leg-{i+1}":g for i,g in enumerate(priorlegs)})
+if mode=="audit":
+    bundle=read(out/"four-region-candidate.json")
+    ids={w["evidenceId"] for w in bundle["water"] if w.get("waterBodyId")=="lake-superior"}
+    newlegs,counts=collect(out,"four-region-trace-*.json",ids)
+    assert newlegs
+    lines.update({f"phase7-coastal-leg-{i+1}":g for i,g in enumerate(newlegs)})
+else:counts={}
+# Full 50 m continuous water-side buffer; retain centerline and endpoint distances
+# separately because a buffer intersection does not prove direct collision.
+chart_targets={k:g.buffer(50).intersection(superior) for k,g in lines.items()}
+chart_targets={k:g for k,g in chart_targets.items() if not g.is_empty}
+cells=["US2GRLBB","US2GRLCB","US4MI2UE","US4MI2UF","US4MI2UG","US4MI2VE","US4MI2VF","US4MI2VG","US4MI2VH","US4MI2WH"]
+layers=["OBSTRN","UWTROC","WRECKS","SOUNDG","DEPARE","DEPCNT","RESARE","RECTRC","NAVLNE","FAIRWY","CTNARE"]
+coverage=[];detail=[];enc={l:[] for l in layers};cell_report=[]
+attrs=["LNAM","RCID","CATOBS","CATWRK","WATLEV","VALSOU","QUASOU","SOUACC","EXPSOU","TECSOU","STATUS","OBJNAM","INFORM","SORDAT","SORIND","SCAMIN","DRVAL1","DRVAL2","VALDCO","RESTRN","CATREA","QUAPOS","POSACC"]
+def clean(v):
+    if isinstance(v,np.generic):v=v.item()
+    if v is None or isinstance(v,float) and not math.isfinite(v):return None
+    if isinstance(v,(list,tuple,np.ndarray)):return [clean(x) for x in v]
+    if isinstance(v,(int,float,str,bool)):return v
+    return str(v)
+with tempfile.TemporaryDirectory() as td:
+    temp=pathlib.Path(td)
+    with zipfile.ZipFile(root/"noaa-enc-mi.zip") as z:
+        for n in z.namelist():
+            if any(n.startswith("ENC_ROOT/"+c+"/") for c in cells) and not n.endswith("/"):(temp/pathlib.Path(n).name).write_bytes(z.read(n))
+    for cell in cells:
+        base=temp/(cell+".000");assert base.exists()
+        ds=pyogrio.read_dataframe(base,layer="DSID",UPDATES="APPLY").iloc[0]
+        scale=int(ds.get("DSPM_CSCL") or ds.get("DSID_CSCL"))
+        meta={"cell":cell,"scale":scale,"edition":clean(ds.get("DSID_EDTN")),"update":clean(ds.get("DSID_UPDN")),"updateDate":clean(ds.get("DSID_UADT")),"issueDate":clean(ds.get("DSID_ISDT"))}
+        cell_report.append(meta)
+        cov=pyogrio.read_dataframe(base,layer="M_COVR",UPDATES="APPLY").to_crs(32616)
+        g=unary_union([valid(x) for x in cov.loc[cov.CATCOV==1,"geometry"]]).difference(unary_union([valid(x) for x in cov.loc[cov.CATCOV==2,"geometry"]]))
+        coverage.append(g)
+        if scale<=90000:detail.append(g)
+        available={l for l,_ in pyogrio.list_layers(base)}
+        for l in layers:
+            if l not in available:continue
+            frame=pyogrio.read_dataframe(base,layer=l,UPDATES="APPLY").to_crs(32616)
+            for i,row in frame.iterrows():
+                if row.geometry is None or row.geometry.is_empty:continue
+                values={k:clean(row.get(k)) for k in attrs if clean(row.get(k)) is not None}
+                enc[l].append((valid(row.geometry),{**meta,"layer":l,"row":int(i),"attributes":values}))
+allcov=unary_union(coverage);detailed=unary_union(detail);rows={k:{} for k in chart_targets};hazards=[]
+for l,features in enc.items():
+    geoms=[g for g,_ in features];tree=STRtree(geoms)
+    for k,target in chart_targets.items():
+        ix=set(map(int,tree.query(target,predicate="intersects")))
+        brute={i for i,g in enumerate(geoms) if g.intersects(target)}
+        assert ix==brute,(k,l,ix^brute)
+        entries=[]
+        for i in sorted(brute):
+            g,meta=features[i];record={**meta,"geometryType":g.geom_type,"centerlineDistanceM":dist(g,lines[k]),"intersectsCenterline":g.intersects(lines[k]),"waterBufferIntersectionSqM":round(g.intersection(target).area,3)}
+            if l in {"OBSTRN","UWTROC","WRECKS"}:
+                record["nearestFeaturePointLonLat"]=list(inv(*nearest_points(g,lines[k])[0].coords[0]))
+                record["sourceGeometryWktEPSG32616"]=g.wkt
+                if k=="P16":
+                    record["endpointDistancesM"]=[dist(g,p) for p in p16ends]
+                    record["endpointWaterBoundaryDistancesM"]=[dist(g,nearest_points(p,superior.boundary)[1]) for p in p16ends]
+                    record["endpoint50mWaterBufferIntersections"]=[g.intersects(p.buffer(50).intersection(superior)) for p in p16ends]
+                hazards.append({"target":k,**record})
+            entries.append(record)
+        rows[k][l]={"intersectingRecords":len(entries),"agreement":True,"records":entries}
+for k,t in chart_targets.items():
+    rows[k]["coverage"]={"waterSqM":round(t.area,3),"allChartSqM":round(t.intersection(allcov).area,3),"detailedChartSqM":round(t.intersection(detailed).area,3),"centerlineM":round(lines[k].length,2),"outsideFullSourceWaterM":round(lines[k].difference(superior.buffer(.05)).length,3)}
+summary={"mode":mode,"status":"HOLD-not-clearance","targets":len(chart_targets),"comparisons":len(chart_targets)*len(layers),"viewports":counts,"hazards":hazards,"coverage":{k:v["coverage"] for k,v in rows.items()}}
+write(out/("enc-full-"+mode+".json"),{"summary":summary,"cells":cell_report,"targets":rows})
+print("ENC_SUMMARY "+json.dumps(summary,default=str),flush=True)
+if mode=="prepare":
+    # Inspect the exact preserved interior archive without silently claiming its imagery
+    # is continuous or independently accepted.
+    with zipfile.ZipFile("interior-baseline.zip") as z:
+        inventory=[{"name":i.filename,"bytes":i.file_size,"sha256":hashlib.sha256(z.read(i)).hexdigest()} for i in z.infolist() if not i.is_dir() and (i.filename.lower().endswith((".png",".jpg",".jpeg",".tif",".tiff")) or any(x in i.filename.lower() for x in ["manifest","imagery","receipt","report","rehearsal","nhd-water","trails"]))]
+    ledger={"status":"HOLD-interior-source-review","inventory":inventory,"originalNetworkSha256":"7b8beb6d6d7dfaadf3d192c018c67035d0632e0524b85c8b8e3883d5593d503a","phase6NativeOpacity":{"coastal":99.95727,"interior":70.08116,"portages":80.61092,"landings":66.66742},"disposition":"Existing interior evidence is eligible for planning-only independent reconciliation under the existing standard, not already accepted. NOAA 2022 shoreline imagery is not a universal inland coverage requirement. Material contradictions and uncorroborated access still require different attributed imagery or exclusion. Preserve prior gaps; no waiver or release."}
+    write(out/"interior-evidence-inventory.json",ledger)
+    print("INTERIOR_ARCHIVE "+json.dumps({"inventory":inventory,"disposition":ledger["disposition"]})[:18000],flush=True)
+    # Build a candidate four-region cycle. The exact archived masks are untouched;
+    # an inset simplified polygon is only connectivity scaffolding for the mesh.
+    # Every graph edge and node is checked against the original full mask.
+    b=bundle;b["revision"]="phase7-four-region-candidate";b["precomputed"]["networkRevision"]=b["revision"]
+    by_region={};scaffold={};mesh_stats={}
+    oldnorth=next(w for w in b["water"] if w["id"]=="superior-north-shore")
+    b["water"]=[w for w in b["water"] if w["id"]!="superior-north-shore"]
+    for region in regions:
+        w=read(root/"superior-regions"/(region+".json"))
+        w.update(id="superior-"+region,name="Lake Superior",source="archived USGS NHD-lineage water geometry",review="candidate-only",revision="phase7-"+region,evidenceId=w["evidenceId"]+":"+region)
+        g=unary_union([Polygon(p["rings"][0],p["rings"][1:]) for p in w["polygons"]])
+        assert g.is_valid and superior.buffer(.05).covers(g)
+        # Inset/simplified triangles are never substituted for the original mask.
+        inner=g.buffer(-30,quad_segs=1).simplify(12,preserve_topology=True)
+        tris=[t for p in partlist(inner) for t in constrained_delaunay_triangles(p).geoms]
+        assert 0<len(tris)<=25000,(region,len(tris))
+        nodes=[(t.centroid.x,t.centroid.y) for t in tris];edges=[];portals={}
+        for i,t in enumerate(tris):
+            v=list(t.exterior.coords)[:3]
+            for j in range(3):
+                k=tuple(sorted((v[j],v[(j+1)%3])))
+                if k in portals:
+                    other=portals[k];mid=tuple((a+b)/2 for a,b in zip(*k));n=len(nodes);nodes.append(mid);edges.extend([[i,n],[other,n]])
+                else:portals[k]=i
+        water=prep(g)
+        good=[water.contains(Point(p)) for p in nodes]
+        edges=[(i,j) for i,j in edges if good[i] and good[j] and water.contains(LineString([nodes[i],nodes[j]]))]
+        active=sorted({i for e in edges for i in e});remap={i:j for j,i in enumerate(active)}
+        assert 2<=len(active)<=50000 and len(edges)<=150000
+        w["mesh"]={"schemaVersion":1,"waterId":w["revision"],"review":"candidate-only","evidenceId":w["evidenceId"],"modeledMarginMeters":0,"nodes":[list(inv(*nodes[i])) for i in active],"edges":[[remap[i],remap[j]] for i,j in edges]}
+        b["water"].append(w);by_region[region]=g;scaffold[region]=inner
+        mesh_stats[region]={"triangles":len(tris),"nodes":len(active),"edges":len(edges)}
+    # Keep the proven McCargoe overlap; select only neighboring cycle seams.
+    # Choose in the largest actual overlap component within 2 km of historical shore,
+    # away from mask boundaries; no shoreline exposure or navigation inference.
+    ev={"review":"candidate-only","evidenceId":"phase7-source-overlap:00581b664b05"}
+    def seam(x,y,p):
+        return {"id":x+"-"+y,**ev,"from":{"id":x+"-to-"+y,**ev,"waterId":"superior-"+x,"point":ll(p)},"to":{"id":y+"-to-"+x,**ev,"waterId":"superior-"+y,"point":ll(p)}}
+    seams=[]
+    for x,y in zip(regions,regions[1:]+regions[:1]):
+        overlap=by_region[x].buffer(-80).intersection(by_region[y].buffer(-80)).intersection(scaffold[x]).intersection(scaffold[y])
+        near=overlap.intersection(coast.buffer(2000))
+        parts=partlist(near)
+        if not parts:raise RuntimeError("No nearshore physical overlap "+x+"/"+y)
+        p=max(parts,key=lambda q:q.area).representative_point()
+        assert by_region[x].contains(p) and by_region[y].contains(p) and superior.contains(p)
+        seams.append(seam(x,y,p))
+    b["seams"].extend(seams)
+    stops=[]
+    for region in regions[1:]:
+        others=unary_union([g.buffer(120) for k,g in by_region.items() if k!=region])
+        eligible=by_region[region].buffer(-120).intersection(scaffold[region]).intersection(coast.buffer(2000)).difference(others)
+        parts=partlist(eligible);assert parts,region
+        p=max(parts,key=lambda q:q.area).representative_point()
+        stops.append({"region":region,"point":ll(p)})
+    stops.append({"region":"north-shore","point":old_plan["coastPoint"]})
+    assert len(b["seams"])==5
+    write(out/"four-region-candidate.json",b)
+    assert (out/"four-region-candidate.json").stat().st_size<15000000
+    write(out/"four-region-plan.json",{"start":old_plan["coastPoint"],"stops":stops,"mesh":mesh_stats,"scope":"source-water four-region diagnostic cycle, no claim of safe passage or coastal acceptance"})
+    print("FOUR_REGION "+json.dumps({"mesh":mesh_stats,"seams":len(b["seams"]),"bytes":(out/"four-region-candidate.json").stat().st_size}),flush=True)
+else:
+    assert all(v["coverage"]["outsideFullSourceWaterM"]<.1 for k,v in rows.items() if k.startswith("phase7-coastal-leg-"))
