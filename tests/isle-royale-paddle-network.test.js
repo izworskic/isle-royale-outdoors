@@ -161,7 +161,7 @@ test('cross-region routing rejects disconnected source components and finds an a
  const water=(id,regions)=>({id,name:'Lake Superior',waterBodyId:'lake-superior',regionId:id,coordinateSystem:'EPSG:32616',revision:'candidate-'+id,evidenceId:'synthetic-'+id,source:'synthetic source water',polygons:regions.map(r=>({rings:[projected(r)]})),...review});
  const point=(id,waterId,p)=>({id,waterId,areaId:id,point:p,...review});
  const aMain=square(-89.02,48),aIsland=square(-88.92,48),bPoly=[[-89.02,48],[-88.90,48],[-88.90,48.02],[-89.02,48.02],[-89.02,48]],cPoly=[[-88.92,48],[-88.89,48],[-88.89,48.02],[-88.92,48.02],[-88.92,48]];
- const ab=[48.01,-89.01],ac=[48.01,-88.91],bc=[48.01,-88.905],start=[48.015,-89.015],finish=[48.015,-88.895];
+ const ab=[48.005,-89.015],ac=[48.005,-88.915],bc=[48.015,-88.905],start=[48.005,-89.018],finish=[48.015,-88.895];
  const seam=(id,fromId,toId,p)=>({id,review:'candidate-only',evidenceId:'synthetic-'+id,from:point(id+'-from',fromId,p),to:point(id+'-to',toId,p)});
  const bundle={schemaVersion:1,revision:'alternate-seam-test',purpose:'geographic-rehearsal-not-release',review:'candidate-only',evidenceId:'synthetic-candidate',water:[
   water('A',[aMain,aIsland]),water('B',[bPoly]),water('C',[cPoly])
