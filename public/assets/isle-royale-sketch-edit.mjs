@@ -16,14 +16,14 @@ export function candidateIntent(trip,revision){
  }),finished:trip.finished};
 }
 export function editCandidateIntent(doc,dayIndex,index,action){
- const v=copy(doc),d=v.days[dayIndex];if(!d)throw Error('Day not found');
+ const v=copy(doc),finalEnded=doc.days.at(-1)?.ended===true,d=v.days[dayIndex];if(!d)throw Error('Day not found');
  if(action==='day-up'||action==='day-down'){const i=dayIndex+(action==='day-up'?-1:1);if(i<0||i>=v.days.length)throw Error('Day cannot move further');[v.days[dayIndex],v.days[i]]=[v.days[i],v.days[dayIndex]];}
  else if(action==='day-remove'){v.days.splice(dayIndex,1);}
  else if(action==='remove'){if(!d.steps[index])throw Error('Waypoint not found');d.steps.splice(index,1);}
  else if(action==='up'||action==='down'){const j=index+(action==='up'?-1:1);if(!d.steps[index]||!d.steps[j])throw Error('Waypoint cannot move further');[d.steps[index],d.steps[j]]=[d.steps[j],d.steps[index]];}
  else throw Error('Unknown edit');
- if(!v.days.length)v.days.push({ended:false,restDay:false,steps:[]});
- for(let i=0;i<v.days.length;i++){const day=v.days[i];day.ended=i<v.days.length-1||v.finished||day.ended;if(!day.steps.length&&!day.restDay&&day.ended)throw Error('An empty travel day cannot be closed; remove the day instead.');}
+ if(!v.days.length){v.finished=false;v.days.push({ended:false,restDay:false,steps:[]});return v;}
+ for(let i=0;i<v.days.length;i++){const day=v.days[i];day.ended=i<v.days.length-1||v.finished||finalEnded||day.restDay;if(!day.steps.length&&!day.restDay&&day.ended)throw Error('An empty travel day cannot be closed; remove the day instead.');}
  return v;
 }
 export function rebuildCandidateTrip(network,doc,options={}){

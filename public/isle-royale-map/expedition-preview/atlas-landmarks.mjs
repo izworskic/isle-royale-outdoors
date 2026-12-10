@@ -9,7 +9,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  if(ref.schemaVersion!==1||!Array.isArray(ref.points)||ref.points.length!==38||!Array.isArray(official.portages)||official.portages.length!==16)throw Error('Invalid atlas reference inventory');
  const pane=map.createPane('atlasReferencePane');pane.style.zIndex=390;
  const layer=L.layerGroup().addTo(map),entries=[];
- let networkNames=new Set(),enabled=true;
+ let networkNames=new Set(),enabled=true,routeNetwork=null;const directoryRows=[];
  function detail(title,description){
   panel.replaceChildren();const name=document.createElement('strong');name.textContent=title;const body=document.createElement('p');body.textContent=description;panel.append(name,body);panel.hidden=false;
  }
@@ -55,9 +55,9 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  // Official carry list has real published lengths, but no fabricated line or midpoint.
  for(const p of official.portages){
   const row=document.createElement('li'),button=document.createElement('button');button.type='button';button.textContent='P'+p.number+' · '+p.from+' → '+p.to+' · '+Number(p.distance_miles).toFixed(1)+' mi';
-  button.onclick=()=>{const a=Object.values(official.endpoint_anchors).find(a=>a.label===p.from),b=Object.values(official.endpoint_anchors).find(a=>a.label===p.to);if(a&&b)map.fitBounds([[a.lat,a.lng],[b.lat,b.lng]],{padding:[45,45],maxZoom:13,animate:false});detail('Portage '+p.number+' · '+Number(p.distance_miles).toFixed(1)+' mi',p.from+' to '+p.to+'. Official NPS published distance; map labels are approximate waterbody references, not portage landings.');};row.append(button);directory.append(row);
+  button.onclick=()=>{const a=Object.values(official.endpoint_anchors).find(a=>a.label===p.from),b=Object.values(official.endpoint_anchors).find(a=>a.label===p.to);if(a&&b)map.fitBounds([[a.lat,a.lng],[b.lat,b.lng]],{padding:[45,45],maxZoom:13,animate:false});detail('Portage '+p.number+' · '+Number(p.distance_miles).toFixed(1)+' mi',p.from+' to '+p.to+'. Official NPS published distance; map labels are approximate waterbody references, not portage landings.');};const state=document.createElement('small');state.className='fine';row.append(button,state);directory.append(row);directoryRows.push({p,state});
  }
  toggle.addEventListener('click',()=>{enabled=!enabled;toggle.setAttribute('aria-pressed',String(enabled));render();});
  map.on('zoomend moveend resize',render);render();
- return {setNetwork(network){networkNames=new Set([...network.places.values()].map(p=>cleanName(p.name)));render();}};
+ return {setNetwork(network){routeNetwork=network;networkNames=new Set([...network.places.values()].map(p=>cleanName(p.name)));for(const {p,state} of directoryRows){const available=network.ports.has(p.id);state.textContent=network.rehearsal||network.sketch?(available?'Published carry · candidate approaches, not verified landings':'Published carry · excluded from this candidate routing scope'):available?'Published carry · reviewed planning approach, not surveyed access':'Published carry · not included in this release scope';}render();}};
 }

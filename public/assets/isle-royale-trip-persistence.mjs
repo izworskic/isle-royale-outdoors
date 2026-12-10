@@ -6,14 +6,14 @@ const validId=x=>typeof x==='string'&&x.length>0&&x.length<=160;
 const ll=p=>[p[1],p[0]];
 const limit=150000;
 export function snapshotTrip(trip,networkRevision){
- if(trip.rehearsal)throw Error('Rehearsal cannot be saved as an accepted expedition');
+ if(trip.rehearsal||trip.sketch)throw Error('Rehearsal or sketch cannot be saved as an accepted expedition');
  if(!validId(networkRevision))throw Error('Missing network revision');
  return {format:'isle-royale-expedition',version:1,networkRevision,trip:structuredClone(trip)};
 }
 // Import is untrusted. Reconstruct the trip from its ordered waypoints, extensions and reviewed
 // geometry, never silently recalculate it, and never accept saved claims of campsite access.
 export function restoreTrip(network,doc){
- if(network.rehearsal||doc?.trip?.rehearsal)throw Error('Rehearsal cannot be restored as an accepted expedition');
+ if(network.rehearsal||network.sketch||doc?.trip?.rehearsal||doc?.trip?.sketch)throw Error('Rehearsal cannot be restored as an accepted expedition');
  if(doc?.format!=='isle-royale-expedition'||doc.version!==1||!doc.trip||doc.trip.version!==1)throw Error('Unsupported expedition file');
  if(doc.networkRevision!==network.revision)return {status:'network-changed',savedRevision:doc.networkRevision,currentRevision:network.revision};
  const raw=doc.trip;
@@ -77,12 +77,12 @@ export function restoreTrip(network,doc){
  return {status:'ok',trip:result,revision:network.revision};
 }
 export function tripGeoJSON(trip,revision){
- if(trip.rehearsal||trip.planning)throw Error('Navigation geometry export disabled for approximate planning geography');
+ if(trip.rehearsal||trip.planning||trip.sketch)throw Error('Navigation geometry export disabled for approximate planning geography');
  return {type:'FeatureCollection',properties:{networkRevision:revision,notice:'Planning estimate; not a navigation route.'},features:trip.days.flatMap((d,i)=>d.legs.map(l=>({type:'Feature',properties:{day:i+1,mode:l.mode,miles:l.miles,officialPortageId:l.officialPortageId??null,evidenceId:l.evidenceId},geometry:{type:'LineString',coordinates:l.geometry.map(ll)}})))};
 }
 const xml=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[x]));
 export function tripGPX(trip,revision){
- if(trip.rehearsal||trip.planning)throw Error('Navigation geometry export disabled for approximate planning geography');
+ if(trip.rehearsal||trip.planning||trip.sketch)throw Error('Navigation geometry export disabled for approximate planning geography');
  const tracks=trip.days.map((d,i)=>d.legs.map((l,j)=>'<trk><name>Day '+(i+1)+' · '+xml(l.mode)+' '+(j+1)+'</name><trkseg>'+l.geometry.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"></trkpt>').join('')+'</trkseg></trk>').join('')).join('');
  return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Isle Royale Expedition Planner" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>'+xml('Planning estimate, not a navigation route. Network '+revision)+'</desc></metadata>'+tracks+'</gpx>';
 }

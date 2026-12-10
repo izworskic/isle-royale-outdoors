@@ -29,6 +29,7 @@ export function appendExtension(s,request,result){
 }
 export function endDay(s,{overnightVerified=false,overnightCandidate=false,finish=false}={}){
  if(!current(s)||current(s).ended||s.finished)throw Error('No open day');
+ if(overnightVerified&&(s.rehearsal||s.sketch))throw Error('Candidate approaches cannot verify overnight access');
  if(overnightVerified&&overnightCandidate)throw Error('Choose one overnight status');
  if(overnightVerified&&(last(s).kind!=='campground'||last(s).overnight!==true))throw Error('Only a designated campground can be marked as a verified overnight stop');
  if(overnightCandidate&&(last(s).kind!=='campground'||last(s).overnightCandidate!==true))throw Error('Only a candidate campground can be marked as a rehearsal overnight stop');
