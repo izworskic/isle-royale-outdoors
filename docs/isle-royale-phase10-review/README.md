@@ -11,11 +11,12 @@ This package is evidence and an unsigned review worksheet. It is not an independ
 
 ## Stable publication
 
-The publishing workflow creates GitHub Release tag `phase10-independent-review-d31cf510`, targeted at the exact implementation commit above. The stable package asset is:
+The publishing workflow creates a dedicated evidence branch `evidence/phase10-review-d31cf510` containing the package and SHA-256 sidecar. The package commit is separate from the PR implementation branch and is linked from the PR disposition.
 
-https://github.com/izworskic/isle-royale-outdoors/releases/download/phase10-independent-review-d31cf510/phase10-review-package.zip
+- Package: https://raw.githubusercontent.com/izworskic/isle-royale-outdoors/evidence/phase10-review-d31cf510/phase10-review-package.zip
+- SHA-256 sidecar: https://raw.githubusercontent.com/izworskic/isle-royale-outdoors/evidence/phase10-review-d31cf510/phase10-review-package.zip.sha256
 
-The release also publishes a SHA-256 sidecar. Verify the archive against the sidecar and verify every member against `SHA256SUMS`.
+The package metadata identifies exact implementation commit `d31cf510d7d013fcf80876af9baa15b34097d353`. The PR comment records the immutable package commit SHA.
 
 ## Included evidence
 

@@ -433,13 +433,14 @@
   },
   "safetyClassifications": "none assigned to unreviewed coastline",
   "durablePackagePublication": {
-    "releaseTag": "phase10-independent-review-d31cf510",
-    "assetName": "phase10-review-package.zip",
+    "method": "dedicated evidence branch with package and SHA-256 sidecar committed; raw URLs stable",
+    "branch": "evidence/phase10-review-d31cf510",
+    "packagePath": "phase10-review-package.zip",
+    "checksumPath": "phase10-review-package.zip.sha256",
+    "packageUrl": "https://raw.githubusercontent.com/izworskic/isle-royale-outdoors/evidence/phase10-review-d31cf510/phase10-review-package.zip",
+    "checksumUrl": "https://raw.githubusercontent.com/izworskic/isle-royale-outdoors/evidence/phase10-review-d31cf510/phase10-review-package.zip.sha256",
     "targetImplementationCommit": "d31cf510d7d013fcf80876af9baa15b34097d353",
-    "releaseUrl": "https://github.com/izworskic/isle-royale-outdoors/releases/tag/phase10-independent-review-d31cf510",
-    "assetUrl": "https://github.com/izworskic/isle-royale-outdoors/releases/download/phase10-independent-review-d31cf510/phase10-review-package.zip",
-    "publicationWorkflow": ".github/workflows/isle-royale-phase10-review-package.yml",
-    "workflowRevision": 2,
-    "shellExpansion": "Bash GITHUB_REPOSITORY expansion verified; GitHub expressions use native Actions syntax."
+    "workflowRevision": 3,
+    "publicationWorkflow": ".github/workflows/isle-royale-phase10-review-package.yml"
   }
 }

@@ -19,7 +19,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REVIEWED_HEAD: d31cf510d7d013fcf80876af9baa15b34097d353
-      RELEASE_TAG: phase10-independent-review-d31cf510
+      PACKAGE_BRANCH: evidence/phase10-review-d31cf510
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,16 +59,20 @@ jobs:
           cd ..
           zip -qr phase10-review-package.zip package
           sha256sum phase10-review-package.zip > phase10-review-package.zip.sha256
-      - name: Publish durable release targeted at exact implementation commit
+      - name: Publish durable package on immutable evidence commit
         run: |
           set -euo pipefail
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Release tag already exists; refusing to overwrite an immutable review package."
+          if git ls-remote --exit-code --heads origin "$PACKAGE_BRANCH" >/dev/null 2>&1; then
+            echo "::error::Evidence branch already exists; refusing to overwrite a published review package."
             exit 1
           fi
-          gh release create "$RELEASE_TAG" phase10-review-package.zip phase10-review-package.zip.sha256 \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$REVIEWED_HEAD" \
-            --title "PR #36 Phase 10 Independent Geographic Review Package" \
-            --notes-file docs/isle-royale-phase10-review/README.md
-          echo "Published: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/phase10-review-package.zip" >> "$GITHUB_STEP_SUMMARY"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add phase10-review-package.zip phase10-review-package.zip.sha256
+          git commit -m "Publish durable PR #36 phase 10 review package"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin "HEAD:refs/heads/${PACKAGE_BRANCH}"
+          PACKAGE_COMMIT="$(git rev-parse HEAD)"
+          echo "Package commit: ${PACKAGE_COMMIT}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Package: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${PACKAGE_BRANCH}/phase10-review-package.zip" >> "$GITHUB_STEP_SUMMARY"
+          echo "SHA-256: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${PACKAGE_BRANCH}/phase10-review-package.zip.sha256" >> "$GITHUB_STEP_SUMMARY"
