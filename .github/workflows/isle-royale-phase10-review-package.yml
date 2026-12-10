@@ -29,15 +29,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p package/evidence
-          gh api repos/\${GITHUB_REPOSITORY}/actions/artifacts/16360992056/zip > /tmp/phase7.zip
+          gh api repos/${GITHUB_REPOSITORY}/actions/artifacts/16360992056/zip > /tmp/phase7.zip
           echo 'ff6f26e7f1c59ff999c4f5e32c689f221816fc4caf199780bffb3c3a4acefd1f  /tmp/phase7.zip' | sha256sum -c
-          gh api repos/\${GITHUB_REPOSITORY}/actions/artifacts/16361520694/zip > /tmp/phase5.zip
+          gh api repos/${GITHUB_REPOSITORY}/actions/artifacts/16361520694/zip > /tmp/phase5.zip
           echo '4fbafb919f6f86607d0eeb00b7d73c232e56819647f9354ea057340ca74a6374  /tmp/phase5.zip' | sha256sum -c
-          gh api repos/\${GITHUB_REPOSITORY}/actions/artifacts/16359499702/zip > /tmp/phase6.zip
+          gh api repos/${GITHUB_REPOSITORY}/actions/artifacts/16359499702/zip > /tmp/phase6.zip
           echo 'd9f443bf05a10465e52f7a763cd27d58c5c5041ee132332b28ea18bca071e903  /tmp/phase6.zip' | sha256sum -c
-          gh api repos/\${GITHUB_REPOSITORY}/actions/artifacts/16120906998/zip > /tmp/older-access.zip
+          gh api repos/${GITHUB_REPOSITORY}/actions/artifacts/16120906998/zip > /tmp/older-access.zip
           echo 'db32ce774f8d401baed0a7a67b81151eabfbc76e23c6af7ad6f1044a790631f2  /tmp/older-access.zip' | sha256sum -c
-          gh api repos/\${GITHUB_REPOSITORY}/actions/artifacts/16120961487/zip > /tmp/older-cusp.zip
+          gh api repos/${GITHUB_REPOSITORY}/actions/artifacts/16120961487/zip > /tmp/older-cusp.zip
           echo 'a05a51488fe3099eba875a50f4961b2a7054cc55d39741f23af980409987a1f3  /tmp/older-cusp.zip' | sha256sum -c
           cp /tmp/phase7.zip package/evidence/phase7-full-region-evidence.zip
           cp /tmp/phase5.zip package/evidence/phase5-source-diagnostics.zip
