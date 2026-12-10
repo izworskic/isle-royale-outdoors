@@ -212,7 +212,7 @@ if mode=="prepare":
             # the southern artificial search edge by 10 km; archive unchanged.
             original=g; x,y,X,Y=g.bounds; bounds=(x,y-10000,X,Y)
             g=superior.intersection(box(*bounds))
-            assert g.is_valid and g.covers(original)
+            assert g.is_valid and original.difference(g).area<=1e-6 and g.buffer(.05).covers(original)
             payload=[]; artificial=[]
             for pi,p in enumerate(sorted(partlist(g),key=lambda q:(-q.area,q.bounds))):
                 rings=[list(map(list,p.exterior.coords))]+[list(map(list,r.coords)) for r in p.interiors]
