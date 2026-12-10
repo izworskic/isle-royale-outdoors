@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/audit-isle-royale-phase7.py'
+      - 'scripts/audit-isle-royale-phase9-imagery.py'
       - 'scripts/test-isle-royale-four-region-browser.mjs'
       - '.github/workflows/isle-royale-phase7-diagnostics.yml'
       - 'public/assets/isle-royale-*'
@@ -34,6 +35,7 @@ jobs:
           gh release download isle-royale-coastal-evidence-00581b664b05 --pattern coastal-source-evidence.zip
           echo '7f58eafb403b07e35ecff0453476b6ce209ed99f67aa114a6da0b84ffc4d187d  coastal-source-evidence.zip' | sha256sum -c
           unzip -q coastal-source-evidence.zip
+          gh api --paginate --slurp 'repos/izworskic/isle-royale-outdoors/releases/475959991/assets?per_page=100' > coastal-release-assets.json
           gh release download isle-royale-unified-evidence-supplement-d784a7fa4674 --pattern interior-baseline.zip
           echo '45eaf50e8bcbb54102a182015b2a5f4a526e6be8e4a7dcc4e7786e30ad3298d2  interior-baseline.zip' | sha256sum -c
           gh api repos/izworskic/isle-royale-outdoors/actions/artifacts/16354483546/zip > phase6.zip
@@ -52,6 +54,8 @@ jobs:
       - name: Audit all actual returned coastal legs and chart attributes
         if: always() && steps.prepare.outcome == 'success'
         run: python scripts/audit-isle-royale-phase7.py coastal-source-archive phase7-evidence audit phase6-input
+      - name: Measure native imagery across actual complete cycle
+        run: python scripts/audit-isle-royale-phase9-imagery.py coastal-source-archive phase7-evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:
