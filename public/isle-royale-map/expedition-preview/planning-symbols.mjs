@@ -8,7 +8,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
   const candidate=(network.rehearsal||network.sketch),type=p.kind==='campground'?'camp':accessType(p.name,p.kind),icon=L.divIcon({className:'planning-place '+type+(candidate?' candidate':''),html:symbols[type],iconSize:[28,28],iconAnchor:[14,14]});
   const m=L.marker(p.point,{icon,keyboard:true,title:p.name+' · '+accessLabel(type)+(candidate?' · Unverified approach':''),alt:p.name,bubblingMouseEvents:false,zIndexOffset:1000}).addTo(group);
   const el=m.getElement();el.setAttribute('data-place-id',p.id);el.setAttribute('role','button');el.setAttribute('aria-label',p.name+', '+accessLabel(type)+(candidate?', unverified access':''));
-  m.on('click',()=>onPlace(p));places.push({p,m});
+  m.on('click',()=>onPlace(p,m));places.push({p,m});
  }
  // Keep carry marker objects stable across viewport changes. Replacing every
  // marker on moveend can discard an in-flight pointer/focus interaction.

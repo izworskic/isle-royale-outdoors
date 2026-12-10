@@ -167,7 +167,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
   // Cross-water map clicks do not auto-route; the paddler explicitly selects both portage ends.
   await page.locator('[data-place-id="camp"]').click();
-  assert.match(await page.locator('#status').innerText(),/To cross to another lake/);
+  assert.match(await page.locator('.leaflet-popup-content').innerText(),/Fixture camp/);assert.match(await page.locator('.leaflet-popup-content').innerText(),/another waterbody/);assert.ok(await page.locator('[data-camp-route]').isDisabled());await page.locator('.leaflet-popup-close-button').click();
   assert.doesNotMatch(await page.locator('#days').innerText(),/0.20 mi portage/);
   // Explicit user-directed portage: choose the entry marker, then the opposite exit marker.
   // Fit the active route before testing the actual visible marker interaction.
