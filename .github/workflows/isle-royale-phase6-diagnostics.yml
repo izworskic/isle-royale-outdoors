@@ -7,6 +7,7 @@ on:
       - 'scripts/test-isle-royale-mixed-source-browser.mjs'
       - 'public/isle-royale-map/expedition-preview/**'
       - 'public/assets/isle-royale-*'
+      - 'docs/isle-royale-phase10-review/**'
       - '.github/workflows/isle-royale-phase6-diagnostics.yml'
 permissions:
   contents: read

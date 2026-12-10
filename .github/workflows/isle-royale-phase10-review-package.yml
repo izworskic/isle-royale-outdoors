@@ -1,0 +1,74 @@
+name: Isle Royale phase 10 independent review package
+on:
+  push:
+    branches: [release/interior-expedition-planning]
+    paths:
+      - 'docs/isle-royale-phase10-review/**'
+      - '.github/workflows/isle-royale-phase10-review-package.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: isle-royale-phase10-review-package
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: \${{ github.token }}
+      REVIEWED_HEAD: d31cf510d7d013fcf80876af9baa15b34097d353
+      RELEASE_TAG: phase10-independent-review-d31cf510
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: \${{ github.sha }}
+          persist-credentials: false
+      - name: Download exact reviewed evidence archives and verify their hashes
+        run: |
+          set -euo pipefail
+          mkdir -p package/evidence
+          gh api repos/\${GITHUB_REPOSITORY}/actions/artifacts/16360992056/zip > /tmp/phase7.zip
+          echo 'ff6f26e7f1c59ff999c4f5e32c689f221816fc4caf199780bffb3c3a4acefd1f  /tmp/phase7.zip' | sha256sum -c
+          gh api repos/\${GITHUB_REPOSITORY}/actions/artifacts/16361520694/zip > /tmp/phase5.zip
+          echo '4fbafb919f6f86607d0eeb00b7d73c232e56819647f9354ea057340ca74a6374  /tmp/phase5.zip' | sha256sum -c
+          gh api repos/\${GITHUB_REPOSITORY}/actions/artifacts/16359499702/zip > /tmp/phase6.zip
+          echo 'd9f443bf05a10465e52f7a763cd27d58c5c5041ee132332b28ea18bca071e903  /tmp/phase6.zip' | sha256sum -c
+          gh api repos/\${GITHUB_REPOSITORY}/actions/artifacts/16120906998/zip > /tmp/older-access.zip
+          echo 'db32ce774f8d401baed0a7a67b81151eabfbc76e23c6af7ad6f1044a790631f2  /tmp/older-access.zip' | sha256sum -c
+          gh api repos/\${GITHUB_REPOSITORY}/actions/artifacts/16120961487/zip > /tmp/older-cusp.zip
+          echo 'a05a51488fe3099eba875a50f4961b2a7054cc55d39741f23af980409987a1f3  /tmp/older-cusp.zip' | sha256sum -c
+          cp /tmp/phase7.zip package/evidence/phase7-full-region-evidence.zip
+          cp /tmp/phase5.zip package/evidence/phase5-source-diagnostics.zip
+          cp /tmp/phase6.zip package/evidence/phase6-continuous-diagnostics.zip
+          cp /tmp/older-access.zip package/evidence/earlier-access-imagery.zip
+          cp /tmp/older-cusp.zip package/evidence/earlier-cusp-comparison.zip
+          unzip -q /tmp/phase7.zip -d package/evidence/phase7
+          unzip -q /tmp/phase5.zip -d package/evidence/phase5
+          unzip -q /tmp/phase6.zip -d package/evidence/phase6
+          unzip -q /tmp/older-access.zip -d package/evidence/earlier-access-imagery
+          unzip -q /tmp/older-cusp.zip -d package/evidence/earlier-cusp-comparison
+      - name: Add phase 10 dispositions and official NPS portage inventory
+        run: |
+          set -euo pipefail
+          cp -R docs/isle-royale-phase10-review package/
+          cp public/isle-royale-map/data/official-portages-2026.json package/official-portages-2026.json
+          cd package
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          cd ..
+          zip -qr phase10-review-package.zip package
+          sha256sum phase10-review-package.zip > phase10-review-package.zip.sha256
+      - name: Publish durable release targeted at exact implementation commit
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release tag already exists; refusing to overwrite an immutable review package."
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" phase10-review-package.zip phase10-review-package.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$REVIEWED_HEAD" \
+            --title "PR #36 Phase 10 Independent Geographic Review Package" \
+            --notes-file docs/isle-royale-phase10-review/README.md
+          echo "Published: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/phase10-review-package.zip" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,201 @@
+{
+  "reviewedImplementationCommit": "d31cf510d7d013fcf80876af9baa15b34097d353",
+  "decision": "HOLD-continuous-imagery-acceptance-withheld",
+  "source": "NOAA shoreline-targeted RGBN acquisition dated 2022-09-07",
+  "nativePixelSizeMeters": 0.25,
+  "targetBufferMeters": 50,
+  "targetPixels": 268728123,
+  "opaquePixels": 196303611,
+  "opaquePercent": 73.04915049773186,
+  "maskedOrPartialPixels": 43145668,
+  "maskedOrPartialPercent": 16.05550900975109,
+  "outsideReadFootprintPixels": 29278844,
+  "outsideReadFootprintPercent": 10.895340492517041,
+  "unconfirmedPixels": 72424512,
+  "unconfirmedPercent": 26.950849502268138,
+  "applicableTiles": 61,
+  "blocksWithUnconfirmedPixels": 327,
+  "readErrors": 0,
+  "regionAssociations": [
+    {
+      "region": "north-shore",
+      "blocks": 138,
+      "unconfirmedPixelsAssignedToNearestLeg": 32109454,
+      "legs": [
+        1
+      ],
+      "note": "Nearest 256 m diagnostic block assignment, not exact regional pixel accounting."
+    },
+    {
+      "region": "western",
+      "blocks": 81,
+      "unconfirmedPixelsAssignedToNearestLeg": 18422593,
+      "legs": [
+        2,
+        3
+      ],
+      "note": "Nearest 256 m diagnostic block assignment, not exact regional pixel accounting."
+    },
+    {
+      "region": "south-shore",
+      "blocks": 29,
+      "unconfirmedPixelsAssignedToNearestLeg": 4983683,
+      "legs": [
+        4,
+        5
+      ],
+      "note": "Nearest 256 m diagnostic block assignment, not exact regional pixel accounting."
+    },
+    {
+      "region": "northeastern",
+      "blocks": 79,
+      "unconfirmedPixelsAssignedToNearestLeg": 16908782,
+      "legs": [
+        6,
+        7
+      ],
+      "note": "Nearest 256 m diagnostic block assignment, not exact regional pixel accounting."
+    }
+  ],
+  "perLegBlockAssociations": [
+    {
+      "leg": 1,
+      "region": "north-shore",
+      "blocks": 138,
+      "unconfirmedPixels": 32109454
+    },
+    {
+      "leg": 2,
+      "region": "western",
+      "blocks": 20,
+      "unconfirmedPixels": 4202594
+    },
+    {
+      "leg": 3,
+      "region": "western",
+      "blocks": 61,
+      "unconfirmedPixels": 14219999
+    },
+    {
+      "leg": 4,
+      "region": "south-shore",
+      "blocks": 6,
+      "unconfirmedPixels": 370894
+    },
+    {
+      "leg": 5,
+      "region": "south-shore",
+      "blocks": 23,
+      "unconfirmedPixels": 4612789
+    },
+    {
+      "leg": 6,
+      "region": "northeastern",
+      "blocks": 44,
+      "unconfirmedPixels": 8752583
+    },
+    {
+      "leg": 7,
+      "region": "northeastern",
+      "blocks": 35,
+      "unconfirmedPixels": 8156199
+    },
+    {
+      "leg": 8,
+      "region": "north-shore",
+      "blocks": 0,
+      "unconfirmedPixels": 0
+    },
+    {
+      "leg": 9,
+      "region": "north-shore",
+      "blocks": 0,
+      "unconfirmedPixels": 0
+    }
+  ],
+  "otherArchivedSources": [
+    {
+      "source": "USGS National Map NAIP ImageServer catalog, 2022-09-06",
+      "catalogFeatures": 14,
+      "overviewFeatures": 12,
+      "primaryFeatures": 2,
+      "primaryScenes": [
+        {
+          "objectId": 82019,
+          "name": "m_4808852_se_16_060_20220906",
+          "date": "2022-09-06",
+          "resolutionMeters": 0.6,
+          "bands": 4,
+          "bounds4326": [
+            -88.56717675981086,
+            48.12230748542607,
+            -88.4954222670165,
+            48.19020431644451
+          ],
+          "originalSceneBytesArchived": false
+        },
+        {
+          "objectId": 82020,
+          "name": "m_4808852_sw_16_060_20220906",
+          "date": "2022-09-06",
+          "resolutionMeters": 0.6,
+          "bands": 4,
+          "bounds4326": [
+            -88.62974463494547,
+            48.12230307010114,
+            -88.55783023843725,
+            48.19023694890338
+          ],
+          "originalSceneBytesArchived": false
+        }
+      ],
+      "archivedWindow": {
+        "sceneObjectId": 82020,
+        "boundsUTM16N": [
+          383686.99199716205,
+          5331629.687032792,
+          383786.99199716205,
+          5331729.687032792
+        ],
+        "pixelSizeMeters": 0.5,
+        "validPixels": 31372,
+        "sha256": "ae64bfceca29c8660ff6fed2088aa38ae4059051575fb2e3419d381ae4dd4a8b",
+        "nearestCorrectedRouteLegMeters": 3809.3
+      },
+      "disposition": "Metadata for two northeastern primary scenes plus one 100 m locked-window crop; not full original scenes, not within the corrected route's 50 m buffer, and not sufficient to mitigate route-wide gaps."
+    },
+    {
+      "source": "Earlier USGS NAIP access imagery artifact",
+      "artifactId": 16120906998,
+      "imageSamples": 5,
+      "imageSizePixels": [
+        1024,
+        1024
+      ],
+      "locations": [
+        "p2-b",
+        "p9-a",
+        "p11-a",
+        "p5-b",
+        "chippewa-area"
+      ],
+      "acquisitionDateBasis": "overlapping catalog footprints only; exact mosaic source date not certified",
+      "disposition": "Candidate access samples only; not continuous corridor coverage and no landing acceptance."
+    },
+    {
+      "source": "NOAA Coastal Universal Shoreline Product comparison",
+      "artifactId": 16120961487,
+      "sourceVintage": "2009",
+      "records": 3,
+      "type": "shoreline vector, not aerial imagery",
+      "disposition": "Historical shoreline corroboration only; cannot fill raster alpha gaps or establish landing access."
+    }
+  ],
+  "decisionRationale": "The 26.95085% unconfirmed target spans all four regions. Archived alternatives are small access samples or vector shoreline evidence; no other archived original imagery covers the corrected circuit.",
+  "acceptanceChangeCriteria": [
+    "Acquire original authoritative imagery covering the remaining route-buffer gaps, including western and southern regions.",
+    "Archive original bytes, immutable source identity, acquisition date, returned extents, spatial reference, resolution, alpha/mask and hashes.",
+    "Recompute native-resolution per-leg coverage against the exact returned route geometries and inspect the gaps visually.",
+    "Retain explicit source/date/coverage limitations; no extrapolation from local access samples."
+  ]
+}

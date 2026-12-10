@@ -1,0 +1,435 @@
+{
+  "package": "PR36 phase10 independent geographic review",
+  "reviewedImplementationCommit": "d31cf510d7d013fcf80876af9baa15b34097d353",
+  "branch": "release/interior-expedition-planning",
+  "pr": 36,
+  "interiorBaseline": "08d7c84f",
+  "status": "HOLD_DO_NOT_MERGE",
+  "sourceArchives": {
+    "coastal": {
+      "tag": "isle-royale-coastal-evidence-00581b664b05",
+      "asset": "coastal-source-evidence.zip",
+      "sha256": "7f58eafb403b07e35ecff0453476b6ce209ed99f67aa114a6da0b84ffc4d187d"
+    },
+    "interior": {
+      "tag": "isle-royale-unified-evidence-supplement-d784a7fa4674",
+      "asset": "interior-baseline.zip",
+      "sha256": "45eaf50e8bcbb54102a182015b2a5f4a526e6be8e4a7dcc4e7786e30ad3298d2"
+    }
+  },
+  "reviewedHashes": {
+    "coastalSourceArchiveZip": "7f58eafb403b07e35ecff0453476b6ce209ed99f67aa114a6da0b84ffc4d187d",
+    "interiorBaselineZip": "45eaf50e8bcbb54102a182015b2a5f4a526e6be8e4a7dcc4e7786e30ad3298d2",
+    "derivedFourRegionNetwork": "35fe72d0509935dde86d197fd12e564e3f27cac02fd26c672ca3bb2115d7d0e5",
+    "returnedRoutes": {
+      "360": "05cd50903faba114b8fc1e9008aa5c809fe9c4a9bcb73a0dcbf3507dfea3ed8b",
+      "390": "1556a54d6aa3c90ca86bbad8bafe3ce6ee880429fd7247656d59e2e665ce0a90",
+      "768": "db029cee88546bcba1980a07070795d407095696009d974c2220d36b3c895984",
+      "1440": "5788e08e49a2267b343ff116f49bd7bc1862446e094b425aecb3323a5f2a9ea8"
+    },
+    "imageryNativeAudit": "1fa661b3843c292f7c082411b2096399785022a5b935cef304b392e6cf44c2ca",
+    "imageryTarget": "365a412eee377504edfd8da47b6c6ddc5d9cad8416bc910c46d233d6f0d3a3bf",
+    "encPrepare": "8ea3b23a2a63d602a741a0eaa0d6bad2651fef94269221e3a0269e85fe8a835b",
+    "encAudit": "be4d51855a16b86f24f232cff5869ccce4c71562d078956c4fc517ca37b4d078",
+    "encContinuousPrepare": "055f5541de5827e239030b7ae1bfbf54c57cbc958d7f289bddd857e0cab67ad7",
+    "encContinuousAudit": "228caefe4eb5f460dd3a3297fd807b7a39e8efc87e1d3e1236fdb508cc9f2303",
+    "portageSourceLedger": "54a550a18f86c0fcc255833deb23efbe2953f8511a9563dca7b512d32252a430",
+    "routeEfficiency": "508b26396e4ce437ac4df230a5c72dcfb03ca174d9307e99ae2d44aa07a6a729",
+    "browserResults": "fbf79056acd9767c321b24e139e20caf40f82b4c590e522602975ffed25c8318"
+  },
+  "artifactArchives": {
+    "phase7FullRegion": "ff6f26e7f1c59ff999c4f5e32c689f221816fc4caf199780bffb3c3a4acefd1f",
+    "phase5Source": "4fbafb919f6f86607d0eeb00b7d73c232e56819647f9354ea057340ca74a6374",
+    "phase6Continuous": "d9f443bf05a10465e52f7a763cd27d58c5c5041ee132332b28ea18bca071e903",
+    "earlierAccessImagery": "db32ce774f8d401baed0a7a67b81151eabfbc76e23c6af7ad6f1044a790631f2",
+    "earlierCuspComparison": "a05a51488fe3099eba875a50f4961b2a7054cc55d39741f23af980409987a1f3"
+  },
+  "workflowRuns": {
+    "phase7": 48460385148,
+    "phase5": 48460385169,
+    "phase6": 48460385145
+  },
+  "artifactIds": {
+    "phase7": 16360992056,
+    "phase5": 16361520694,
+    "phase6": 16359499702,
+    "olderAccessImagery": 16120906998,
+    "olderCusp": 16120961487
+  },
+  "imageryDecision": {
+    "reviewedImplementationCommit": "d31cf510d7d013fcf80876af9baa15b34097d353",
+    "decision": "HOLD-continuous-imagery-acceptance-withheld",
+    "source": "NOAA shoreline-targeted RGBN acquisition dated 2022-09-07",
+    "nativePixelSizeMeters": 0.25,
+    "targetBufferMeters": 50,
+    "targetPixels": 268728123,
+    "opaquePixels": 196303611,
+    "opaquePercent": 73.04915049773186,
+    "maskedOrPartialPixels": 43145668,
+    "maskedOrPartialPercent": 16.05550900975109,
+    "outsideReadFootprintPixels": 29278844,
+    "outsideReadFootprintPercent": 10.895340492517041,
+    "unconfirmedPixels": 72424512,
+    "unconfirmedPercent": 26.950849502268138,
+    "applicableTiles": 61,
+    "blocksWithUnconfirmedPixels": 327,
+    "readErrors": 0,
+    "regionAssociations": [
+      {
+        "region": "north-shore",
+        "blocks": 138,
+        "unconfirmedPixelsAssignedToNearestLeg": 32109454,
+        "legs": [
+          1
+        ],
+        "note": "Nearest 256 m diagnostic block assignment, not exact regional pixel accounting."
+      },
+      {
+        "region": "western",
+        "blocks": 81,
+        "unconfirmedPixelsAssignedToNearestLeg": 18422593,
+        "legs": [
+          2,
+          3
+        ],
+        "note": "Nearest 256 m diagnostic block assignment, not exact regional pixel accounting."
+      },
+      {
+        "region": "south-shore",
+        "blocks": 29,
+        "unconfirmedPixelsAssignedToNearestLeg": 4983683,
+        "legs": [
+          4,
+          5
+        ],
+        "note": "Nearest 256 m diagnostic block assignment, not exact regional pixel accounting."
+      },
+      {
+        "region": "northeastern",
+        "blocks": 79,
+        "unconfirmedPixelsAssignedToNearestLeg": 16908782,
+        "legs": [
+          6,
+          7
+        ],
+        "note": "Nearest 256 m diagnostic block assignment, not exact regional pixel accounting."
+      }
+    ],
+    "perLegBlockAssociations": [
+      {
+        "leg": 1,
+        "region": "north-shore",
+        "blocks": 138,
+        "unconfirmedPixels": 32109454
+      },
+      {
+        "leg": 2,
+        "region": "western",
+        "blocks": 20,
+        "unconfirmedPixels": 4202594
+      },
+      {
+        "leg": 3,
+        "region": "western",
+        "blocks": 61,
+        "unconfirmedPixels": 14219999
+      },
+      {
+        "leg": 4,
+        "region": "south-shore",
+        "blocks": 6,
+        "unconfirmedPixels": 370894
+      },
+      {
+        "leg": 5,
+        "region": "south-shore",
+        "blocks": 23,
+        "unconfirmedPixels": 4612789
+      },
+      {
+        "leg": 6,
+        "region": "northeastern",
+        "blocks": 44,
+        "unconfirmedPixels": 8752583
+      },
+      {
+        "leg": 7,
+        "region": "northeastern",
+        "blocks": 35,
+        "unconfirmedPixels": 8156199
+      },
+      {
+        "leg": 8,
+        "region": "north-shore",
+        "blocks": 0,
+        "unconfirmedPixels": 0
+      },
+      {
+        "leg": 9,
+        "region": "north-shore",
+        "blocks": 0,
+        "unconfirmedPixels": 0
+      }
+    ],
+    "otherArchivedSources": [
+      {
+        "source": "USGS National Map NAIP ImageServer catalog, 2022-09-06",
+        "catalogFeatures": 14,
+        "overviewFeatures": 12,
+        "primaryFeatures": 2,
+        "primaryScenes": [
+          {
+            "objectId": 82019,
+            "name": "m_4808852_se_16_060_20220906",
+            "date": "2022-09-06",
+            "resolutionMeters": 0.6,
+            "bands": 4,
+            "bounds4326": [
+              -88.56717675981086,
+              48.12230748542607,
+              -88.4954222670165,
+              48.19020431644451
+            ],
+            "originalSceneBytesArchived": false
+          },
+          {
+            "objectId": 82020,
+            "name": "m_4808852_sw_16_060_20220906",
+            "date": "2022-09-06",
+            "resolutionMeters": 0.6,
+            "bands": 4,
+            "bounds4326": [
+              -88.62974463494547,
+              48.12230307010114,
+              -88.55783023843725,
+              48.19023694890338
+            ],
+            "originalSceneBytesArchived": false
+          }
+        ],
+        "archivedWindow": {
+          "sceneObjectId": 82020,
+          "boundsUTM16N": [
+            383686.99199716205,
+            5331629.687032792,
+            383786.99199716205,
+            5331729.687032792
+          ],
+          "pixelSizeMeters": 0.5,
+          "validPixels": 31372,
+          "sha256": "ae64bfceca29c8660ff6fed2088aa38ae4059051575fb2e3419d381ae4dd4a8b",
+          "nearestCorrectedRouteLegMeters": 3809.3
+        },
+        "disposition": "Metadata for two northeastern primary scenes plus one 100 m locked-window crop; not full original scenes, not within the corrected route's 50 m buffer, and not sufficient to mitigate route-wide gaps."
+      },
+      {
+        "source": "Earlier USGS NAIP access imagery artifact",
+        "artifactId": 16120906998,
+        "imageSamples": 5,
+        "imageSizePixels": [
+          1024,
+          1024
+        ],
+        "locations": [
+          "p2-b",
+          "p9-a",
+          "p11-a",
+          "p5-b",
+          "chippewa-area"
+        ],
+        "acquisitionDateBasis": "overlapping catalog footprints only; exact mosaic source date not certified",
+        "disposition": "Candidate access samples only; not continuous corridor coverage and no landing acceptance."
+      },
+      {
+        "source": "NOAA Coastal Universal Shoreline Product comparison",
+        "artifactId": 16120961487,
+        "sourceVintage": "2009",
+        "records": 3,
+        "type": "shoreline vector, not aerial imagery",
+        "disposition": "Historical shoreline corroboration only; cannot fill raster alpha gaps or establish landing access."
+      }
+    ],
+    "decisionRationale": "The 26.95085% unconfirmed target spans all four regions. Archived alternatives are small access samples or vector shoreline evidence; no other archived original imagery covers the corrected circuit.",
+    "acceptanceChangeCriteria": [
+      "Acquire original authoritative imagery covering the remaining route-buffer gaps, including western and southern regions.",
+      "Archive original bytes, immutable source identity, acquisition date, returned extents, spatial reference, resolution, alpha/mask and hashes.",
+      "Recompute native-resolution per-leg coverage against the exact returned route geometries and inspect the gaps visually.",
+      "Retain explicit source/date/coverage limitations; no extrapolation from local access samples."
+    ]
+  },
+  "portageLandingDecision": {
+    "reviewedImplementationCommit": "d31cf510d7d013fcf80876af9baa15b34097d353",
+    "routeLegCount": 9,
+    "routeMode": "paddle-only",
+    "acceptedPortages": [],
+    "acceptedLandings": [],
+    "portages": [
+      {
+        "number": 1,
+        "label": "Malone Bay - Siskiwit Lake",
+        "officialMiles": 0.3,
+        "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+        "evidence": "Candidate trail 0.518 mi; rejected object 7552 corresponds to P2, candidate object 9010 exceeds NPS 0.3 mi; no verified carry endpoints."
+      },
+      {
+        "number": 2,
+        "label": "Siskiwit Lake - Intermediate Lake",
+        "officialMiles": 0.4,
+        "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+        "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+      },
+      {
+        "number": 3,
+        "label": "Intermediate Lake - Lake Richie",
+        "officialMiles": 0.6,
+        "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+        "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+      },
+      {
+        "number": 4,
+        "label": "Wood Lake - Lake Whittlesey",
+        "officialMiles": 0.6,
+        "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+        "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+      },
+      {
+        "number": 5,
+        "label": "Lake Whittlesey - Chippewa Harbor",
+        "officialMiles": 0.6,
+        "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+        "evidence": "Candidate 0.5573 mi is named-area proximity only; exact landing pair and water approach unresolved."
+      },
+      {
+        "number": 6,
+        "label": "Chippewa Harbor - Lake Richie",
+        "officialMiles": 1.2,
+        "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+        "evidence": "Candidate mainline 2.1634 mi plus 0.023 mi access = 2.1864 mi, versus NPS 1.2 mi; neither mapped alignment nor creek approved."
+      },
+      {
+        "number": 7,
+        "label": "Moskey Basin - Lake Richie",
+        "officialMiles": 2,
+        "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+        "evidence": "Candidate combined 2.3004 mi; nearest water gap 7.75 m is not an identified carry landing; access unresolved."
+      },
+      {
+        "number": 8,
+        "label": "Lake Richie - Lake LeSage",
+        "officialMiles": 0.6,
+        "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+        "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+      },
+      {
+        "number": 9,
+        "label": "Lake LeSage - Lake Livermore",
+        "officialMiles": 0.4,
+        "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+        "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+      },
+      {
+        "number": 10,
+        "label": "Lake Livermore - Chickenbone Lake",
+        "officialMiles": 0.2,
+        "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+        "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+      },
+      {
+        "number": 11,
+        "label": "Chickenbone Lake - McCargoe Cove",
+        "officialMiles": 1.2,
+        "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+        "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+      },
+      {
+        "number": 12,
+        "label": "Pickerel Cove",
+        "officialMiles": 0.1,
+        "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+        "evidence": "No defensible source-linked trail with two corroborated landing endpoints among 71 enumerated trail parts; NPS label alone does not establish mapped geometry."
+      },
+      {
+        "number": 13,
+        "label": "Lane Cove - Stockly Bay",
+        "officialMiles": 0.1,
+        "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+        "evidence": "Candidate 0.0483 mi not independently tied to two landings; 2.3334 mi Lane Cove hiking trail is unrelated and its inland end is not a portage landing."
+      },
+      {
+        "number": 14,
+        "label": "Five Finger Bay - Duncan Bay",
+        "officialMiles": 0.2,
+        "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+        "evidence": "Candidate 0.1036 mi; both named zones corroborated, but exact landing access was not reviewed."
+      },
+      {
+        "number": 15,
+        "label": "Duncan Bay - Tobin Harbor",
+        "officialMiles": 0.8,
+        "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+        "evidence": "Candidate 0.7406 mi; named zones corroborated, but physical landing access remains unverified."
+      },
+      {
+        "number": 16,
+        "label": "Tobin Harbor - Rock Harbor",
+        "officialMiles": 0.2,
+        "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+        "evidence": "Candidate 0.2325 mi; ENC US4MI2VG OBSTRN LNAM 02262B37A2991552 is 11.471 m from candidate centerline and intersects the 50 m diagnostic buffer. It does not directly intersect the centerline; do not characterize as a demonstrated collision or whole-corridor exclusion."
+      }
+    ],
+    "routeStops": [
+      {
+        "id": "start-finish",
+        "region": "north-shore",
+        "coordinates": [
+          48.09131792433391,
+          -88.75087272465926
+        ],
+        "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+        "reason": "In-water route start/finish waypoint; no source-linked shore access or campground ID."
+      },
+      {
+        "id": "western-stop",
+        "region": "western",
+        "coordinates": [
+          47.87535992368036,
+          -89.26863345331049
+        ],
+        "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+        "reason": "In-water diagnostic waypoint; no source-linked shore access or campground ID."
+      },
+      {
+        "id": "south-shore-stop",
+        "region": "south-shore",
+        "coordinates": [
+          47.952754289099005,
+          -88.80777612047429
+        ],
+        "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+        "reason": "In-water diagnostic waypoint; no source-linked shore access or campground ID."
+      },
+      {
+        "id": "northeastern-stop",
+        "region": "northeastern",
+        "coordinates": [
+          48.16657620488947,
+          -88.40913061564602
+        ],
+        "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+        "reason": "In-water diagnostic waypoint; no source-linked shore access or campground ID."
+      }
+    ],
+    "landingDisposition": "No landing pair occurs in the corrected nine-leg route. All nine legs are paddle legs; the four named regional stops are in-water routing waypoints, not shore landings or campgrounds.",
+    "status": "DISPOSITIONS_COMPLETE_ACCEPTANCE_WITHHELD",
+    "scopeNote": "EXCLUDED_FROM_COASTAL_CYCLE does not invalidate an official NPS portage. P2/P3/P4/P8/P9/P10/P11 remain preserved in the interior implementation and are simply not used by this coastal route.",
+    "overnightNote": "No designated overnight campground, dock, anchorage or permit arrangement is linked to these waypoints. NPS requires permits for overnight stays. The route is therefore not an accepted multi-day expedition itinerary."
+  },
+  "independentReceipt": "unsigned template only; no reviewer identity or authenticated receipt is supplied",
+  "ownerConfirmation": "outstanding",
+  "productionPin": null,
+  "navigationExports": {
+    "gpx": false,
+    "geojson": false
+  },
+  "safetyClassifications": "none assigned to unreviewed coastline"
+}

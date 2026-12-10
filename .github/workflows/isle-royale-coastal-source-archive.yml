@@ -8,6 +8,7 @@ on:
       - 'scripts/compile-isle-royale-superior-regions.py'
       - 'scripts/audit-isle-royale-coastal-evidence.py'
       - 'public/isle-royale-map/data/official-portages-2026.json'
+      - 'docs/isle-royale-phase10-review/**'
       - '.github/workflows/isle-royale-coastal-source-archive.yml'
   workflow_dispatch:
 permissions:

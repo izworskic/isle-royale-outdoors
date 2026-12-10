@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/audit-isle-royale-phase5.py'
       - 'scripts/test-isle-royale-real-source-browser.mjs'
+      - 'docs/isle-royale-phase10-review/**'
       - '.github/workflows/isle-royale-phase5-diagnostics.yml'
 permissions:
   contents: read

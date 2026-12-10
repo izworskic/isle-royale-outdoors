@@ -6,6 +6,7 @@ on:
       - 'scripts/isle-royale-browser-flow.mjs'
       - 'public/isle-royale-map/expedition-preview/**'
       - 'public/assets/isle-royale-*'
+      - 'docs/isle-royale-phase10-review/**'
       - 'scripts/test-isle-royale-expedition-browser.mjs'
       - '.github/workflows/isle-royale-expedition-browser.yml'
 permissions:

@@ -1,0 +1,164 @@
+{
+  "schema": "isle-royale-unified-geographic-receipt/v1",
+  "reviewedImplementationCommit": "d31cf510d7d013fcf80876af9baa15b34097d353",
+  "immutableSourceArchives": {
+    "coastalSourceEvidenceZip": "7f58eafb403b07e35ecff0453476b6ce209ed99f67aa114a6da0b84ffc4d187d",
+    "interiorBaselineZip": "45eaf50e8bcbb54102a182015b2a5f4a526e6be8e4a7dcc4e7786e30ad3298d2"
+  },
+  "reviewedEvidenceHashes": {
+    "coastalSourceArchiveZip": "7f58eafb403b07e35ecff0453476b6ce209ed99f67aa114a6da0b84ffc4d187d",
+    "interiorBaselineZip": "45eaf50e8bcbb54102a182015b2a5f4a526e6be8e4a7dcc4e7786e30ad3298d2",
+    "derivedFourRegionNetwork": "35fe72d0509935dde86d197fd12e564e3f27cac02fd26c672ca3bb2115d7d0e5",
+    "returnedRoutes": {
+      "360": "05cd50903faba114b8fc1e9008aa5c809fe9c4a9bcb73a0dcbf3507dfea3ed8b",
+      "390": "1556a54d6aa3c90ca86bbad8bafe3ce6ee880429fd7247656d59e2e665ce0a90",
+      "768": "db029cee88546bcba1980a07070795d407095696009d974c2220d36b3c895984",
+      "1440": "5788e08e49a2267b343ff116f49bd7bc1862446e094b425aecb3323a5f2a9ea8"
+    },
+    "imageryNativeAudit": "1fa661b3843c292f7c082411b2096399785022a5b935cef304b392e6cf44c2ca",
+    "imageryTarget": "365a412eee377504edfd8da47b6c6ddc5d9cad8416bc910c46d233d6f0d3a3bf",
+    "encPrepare": "8ea3b23a2a63d602a741a0eaa0d6bad2651fef94269221e3a0269e85fe8a835b",
+    "encAudit": "be4d51855a16b86f24f232cff5869ccce4c71562d078956c4fc517ca37b4d078",
+    "encContinuousPrepare": "055f5541de5827e239030b7ae1bfbf54c57cbc958d7f289bddd857e0cab67ad7",
+    "encContinuousAudit": "228caefe4eb5f460dd3a3297fd807b7a39e8efc87e1d3e1236fdb508cc9f2303",
+    "portageSourceLedger": "54a550a18f86c0fcc255833deb23efbe2953f8511a9563dca7b512d32252a430",
+    "routeEfficiency": "508b26396e4ce437ac4df230a5c72dcfb03ca174d9307e99ae2d44aa07a6a729",
+    "browserResults": "fbf79056acd9767c321b24e139e20caf40f82b4c590e522602975ffed25c8318"
+  },
+  "proposedImplementerDisposition": {
+    "candidateRegions": [
+      "north-shore",
+      "western",
+      "south-shore",
+      "northeastern"
+    ],
+    "independentAcceptedRegions": [],
+    "candidateConnections": [
+      "north-shore -> western",
+      "western -> south-shore",
+      "south-shore -> northeastern",
+      "northeastern -> north-shore"
+    ],
+    "independentlyAcceptedConnections": [],
+    "acceptedLandings": [],
+    "acceptedPortages": [],
+    "excludedPortages": [
+      {
+        "number": 1,
+        "label": "Malone Bay - Siskiwit Lake",
+        "reason": "Candidate trail 0.518 mi; rejected object 7552 corresponds to P2, candidate object 9010 exceeds NPS 0.3 mi; no verified carry endpoints."
+      },
+      {
+        "number": 5,
+        "label": "Lake Whittlesey - Chippewa Harbor",
+        "reason": "Candidate 0.5573 mi is named-area proximity only; exact landing pair and water approach unresolved."
+      },
+      {
+        "number": 6,
+        "label": "Chippewa Harbor - Lake Richie",
+        "reason": "Candidate mainline 2.1634 mi plus 0.023 mi access = 2.1864 mi, versus NPS 1.2 mi; neither mapped alignment nor creek approved."
+      },
+      {
+        "number": 7,
+        "label": "Moskey Basin - Lake Richie",
+        "reason": "Candidate combined 2.3004 mi; nearest water gap 7.75 m is not an identified carry landing; access unresolved."
+      },
+      {
+        "number": 12,
+        "label": "Pickerel Cove",
+        "reason": "No defensible source-linked trail with two corroborated landing endpoints among 71 enumerated trail parts; NPS label alone does not establish mapped geometry."
+      },
+      {
+        "number": 13,
+        "label": "Lane Cove - Stockly Bay",
+        "reason": "Candidate 0.0483 mi not independently tied to two landings; 2.3334 mi Lane Cove hiking trail is unrelated and its inland end is not a portage landing."
+      },
+      {
+        "number": 14,
+        "label": "Five Finger Bay - Duncan Bay",
+        "reason": "Candidate 0.1036 mi; both named zones corroborated, but exact landing access was not reviewed."
+      },
+      {
+        "number": 15,
+        "label": "Duncan Bay - Tobin Harbor",
+        "reason": "Candidate 0.7406 mi; named zones corroborated, but physical landing access remains unverified."
+      },
+      {
+        "number": 16,
+        "label": "Tobin Harbor - Rock Harbor",
+        "reason": "Candidate 0.2325 mi; ENC US4MI2VG OBSTRN LNAM 02262B37A2991552 is 11.471 m from candidate centerline and intersects the 50 m diagnostic buffer. It does not directly intersect the centerline; do not characterize as a demonstrated collision or whole-corridor exclusion."
+      }
+    ],
+    "notUsedInteriorPortages": [
+      2,
+      3,
+      4,
+      8,
+      9,
+      10,
+      11
+    ],
+    "excludedLandingWaypoints": [
+      {
+        "id": "start-finish",
+        "region": "north-shore",
+        "coordinates": [
+          48.09131792433391,
+          -88.75087272465926
+        ],
+        "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+        "reason": "In-water route start/finish waypoint; no source-linked shore access or campground ID."
+      },
+      {
+        "id": "western-stop",
+        "region": "western",
+        "coordinates": [
+          47.87535992368036,
+          -89.26863345331049
+        ],
+        "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+        "reason": "In-water diagnostic waypoint; no source-linked shore access or campground ID."
+      },
+      {
+        "id": "south-shore-stop",
+        "region": "south-shore",
+        "coordinates": [
+          47.952754289099005,
+          -88.80777612047429
+        ],
+        "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+        "reason": "In-water diagnostic waypoint; no source-linked shore access or campground ID."
+      },
+      {
+        "id": "northeastern-stop",
+        "region": "northeastern",
+        "coordinates": [
+          48.16657620488947,
+          -88.40913061564602
+        ],
+        "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+        "reason": "In-water diagnostic waypoint; no source-linked shore access or campground ID."
+      }
+    ]
+  },
+  "imageryDecision": "HOLD-continuous-imagery-acceptance-withheld-73.04915-percent-opaque",
+  "chartScreeningDecision": "computational-pass-only-independent-clearance-outstanding",
+  "planningOnlyDecision": "PROPOSED_PLANNING_ONLY_NO_NAVIGATION_EXPORTS",
+  "reviewerIdentity": null,
+  "reviewerRole": null,
+  "authenticatedSessionEvidence": null,
+  "reviewerDecision": null,
+  "reviewerAcceptedRegions": [],
+  "reviewerExcludedRegions": [],
+  "reviewerAcceptedConnections": [],
+  "reviewerExcludedConnections": [],
+  "reviewerAcceptedLandings": [],
+  "reviewerExcludedLandings": [],
+  "reviewerAcceptedPortages": [],
+  "reviewerExcludedPortages": [],
+  "documentedLimitations": [],
+  "reviewPermalink": null,
+  "signedAt": null,
+  "ownerDesktopMobileConfirmation": null,
+  "note": "This is an unsigned worksheet. The implementer must not populate reviewer identity, authenticated-session evidence, decision or permalink. A separately authenticated reviewer must complete those fields after reviewing the exact implementation and immutable evidence."
+}

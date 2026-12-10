@@ -9,6 +9,7 @@ on:
       - 'scripts/test-isle-royale-live-cartography.mjs'
       - 'scripts/pressure-test-isle-royale-retained-pilot.mjs'
       - 'public/assets/isle-royale-*.mjs'
+      - 'docs/isle-royale-phase10-review/**'
       - '.github/workflows/isle-royale-live-cartography.yml'
       - '.github/workflows/isle-royale-expedition-browser.yml'
 permissions:

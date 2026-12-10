@@ -9,6 +9,7 @@ on:
       - '.github/workflows/isle-royale-phase7-diagnostics.yml'
       - 'public/assets/isle-royale-*'
       - 'public/isle-royale-map/expedition-preview/**'
+      - 'docs/isle-royale-phase10-review/**'
 permissions:
   contents: read
   actions: read
