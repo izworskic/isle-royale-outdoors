@@ -212,7 +212,7 @@ if mode=="prepare":
     # Build a candidate four-region cycle. The exact archived masks are untouched;
     # an inset simplified polygon is only connectivity scaffolding for the mesh.
     # Every graph edge and node is checked against the original full mask.
-    b=bundle;b["revision"]="phase7-four-region-candidate";b["precomputed"]["networkRevision"]=b["revision"]
+    b=bundle;b["revision"]="phase9-four-region-candidate";b["precomputed"]["networkRevision"]=b["revision"]
     by_region={};scaffold={};mesh_stats={}
     # Chart-derived conservative route exclusions. 55 m is the existing 50 m
     # corridor screen plus a 5 m numerical guard, not a safety clearance.
@@ -244,33 +244,58 @@ if mode=="prepare":
     chart_obstacles.sort(key=lambda o:(o["cell"],o["layer"],o["id"]))
     write(out/"chart-obstacle-inventory.json",chart_obstacles)
 
-    oldnorth=next(w for w in b["water"] if w["id"]=="superior-north-shore")
+    # Phase 9: derive bounded, overlapping, island-oriented diagnostic partitions.
+    # The old rectangular partitions sent the circuit around the same side twice.
+    # Identify the main island by its source hole and the retained north start;
+    # restrict the candidate coverage to a 4 km main-island search envelope.
+    # This is an artificial computational boundary, NOT a safe offshore limit.
+    from shapely.affinity import rotate
+    from math import atan2, degrees
+    start_point=Point(*fw(*reversed(old_plan["coastPoint"])))
+    islands=[Polygon(r) for r in superior.interiors]
+    main=max(islands,key=lambda p:p.area)
+    assert main.distance(start_point)<4000 and main.area>500e6
+    rect=list(main.minimum_rotated_rectangle.exterior.coords)
+    u,v=max(zip(rect,rect[1:]),key=lambda pair:Point(pair[0]).distance(Point(pair[1])))
+    angle=(degrees(atan2(v[1]-u[1],v[0]-u[0]))+90)%180-90
+    origin=tuple(main.centroid.coords[0])
+    def rotate_local(g):return rotate(g,-angle,origin=origin)
+    def rotate_back(g):return rotate(g,angle,origin=origin)
+    x,y,X,Y=rotate_local(main).bounds
+    mid=(y+Y)/2; left=x+(X-x)*.18; right=x+(X-x)*.82; pad=4000; overlap=5000
+    bounds={"north-shore":(left-overlap,mid-1500,right+overlap,Y+pad+500),
+            "western":(x-pad-500,y-pad-500,left+overlap,Y+pad+500),
+            "south-shore":(left-overlap,y-pad-500,right+overlap,mid+1500),
+            "northeastern":(right-overlap,y-pad-500,X+pad+500,Y+pad+500)}
+    envelope=main.buffer(pad,quad_segs=2).simplify(50,preserve_topology=True)
+    primary={}
     source_partition_changes=[]
     b["water"]=[w for w in b["water"] if w["id"]!="superior-north-shore"]
     for region in regions:
         w=read(root/"superior-regions"/(region+".json"))
-        w.update(id="superior-"+region,name="Lake Superior",source="archived USGS NHD-lineage water geometry",review="candidate-only",revision="phase7-"+region,evidenceId=w["evidenceId"]+":"+region)
-        g=unary_union([Polygon(p["rings"][0],p["rings"][1:]) for p in w["polygons"]])
-        if region=="north-shore":
-            # Original western/north mask overlap is 9.65 km from historical
-            # CUSP, so it cannot meet the 2 km coastal test. Derive a revised
-            # candidate clip from the same complete archived source, extending
-            # the southern artificial search edge by 10 km; archive unchanged.
-            original=g; x,y,X,Y=g.bounds; bounds=(x,y-10000,X,Y)
-            g=superior.intersection(box(*bounds))
-            assert g.is_valid and original.difference(g).area<=1e-6 and g.buffer(.05).covers(original)
-            payload=[]; artificial=[]
-            for pi,p in enumerate(sorted(partlist(g),key=lambda q:(-q.area,q.bounds))):
-                rings=[list(map(list,p.exterior.coords))]+[list(map(list,r.coords)) for r in p.interiors]
-                payload.append({"rings":rings})
-                for ri,ring in enumerate(rings):
-                    for ei,(u,v) in enumerate(zip(ring[:-1],ring[1:])):
-                        if any(abs(u[0]-bounds[k])<.01 and abs(v[0]-bounds[k])<.01 for k in (0,2)) or any(abs(u[1]-bounds[k])<.01 and abs(v[1]-bounds[k])<.01 for k in (1,3)):
-                            artificial.append([pi,ri,ei])
-            assert sum(len(r) for p in payload for r in p["rings"])<=50000
-            w["polygons"]=payload;w["artificialEdges"]=artificial
-            source_partition_changes.append({"region":region,"originalBounds":list(original.bounds),"candidateBounds":list(bounds),"addedAreaSqKm":round(g.difference(original).area/1e6,6),"reason":"Original nearshore west/north overlap absent; same-source artificial clip extension only; candidate, not geographic clearance"})
+        w.update(id="superior-"+region,name="Lake Superior",source="archived USGS NHD-lineage water geometry; island-oriented diagnostic partition",review="candidate-only",revision="phase9-"+region,evidenceId=w["evidenceId"]+":"+region)
+        original=unary_union([Polygon(p["rings"][0],p["rings"][1:]) for p in w["polygons"]])
+        clip=envelope.intersection(rotate_back(box(*bounds[region])))
+        g=superior.intersection(clip)
         assert g.is_valid and local_source_tolerance(g).covers(g)
+        parts=sorted(partlist(g),key=lambda q:(-q.area,q.bounds))
+        assert parts
+        primary[region]=parts[0]
+        payload=[];artificial=[]
+        # Mark only edges coincident with the artificial clip; every source
+        # shoreline segment remains intact. No source shoreline simplification.
+        boundary=clip.boundary
+        for pi,p in enumerate(parts):
+            rings=[list(map(list,p.exterior.coords))]+[list(map(list,r.coords)) for r in p.interiors]
+            payload.append({"rings":rings})
+            for ri,ring in enumerate(rings):
+                for ei,(a1,b1) in enumerate(zip(ring[:-1],ring[1:])):
+                    edge=LineString([a1,b1])
+                    if boundary.distance(Point(a1))<.001 and boundary.distance(Point(b1))<.001 and boundary.distance(edge.interpolate(.5,normalized=True))<.001:
+                        artificial.append([pi,ri,ei])
+        assert sum(len(r) for p in payload for r in p["rings"])<=50000
+        w["polygons"]=payload;w["artificialEdges"]=artificial
+        source_partition_changes.append({"region":region,"originalBounds":list(original.bounds),"candidateBounds":list(g.bounds),"primaryAreaSqKm":round(parts[0].area/1e6,6),"components":len(parts),"addedAreaSqKm":round(g.difference(original).area/1e6,6),"omittedAreaSqKm":round(original.difference(g).area/1e6,6),"reason":"Island-oriented bounded diagnostic search, not replacement of archived full-source masks or accepted geography"})
         # Inset/simplified triangles are never substituted for the original mask.
         inner=g.buffer(-30,quad_segs=1).simplify(12,preserve_topology=True)
         tris=[t for p in partlist(inner) for t in constrained_delaunay_triangles(p).geoms]
@@ -303,9 +328,11 @@ if mode=="prepare":
         if g.is_empty:return g
         x,y,X,Y=g.bounds
         return g.intersection(coast.intersection(box(x-2100,y-2100,X+2100,Y+2100)).buffer(2000))
+    exclusion=unary_union([Point(o["center"]).buffer(100) for o in chart_obstacles])
+    assert primary["north-shore"].contains(start_point)
     for x,y in zip(regions,regions[1:]+regions[:1]):
-        overlap=by_region[x].buffer(-80).intersection(by_region[y].buffer(-80)).intersection(scaffold[x]).intersection(scaffold[y])
-        near=nearshore(overlap)
+        overlap=primary[x].buffer(-80).intersection(primary[y].buffer(-80)).intersection(scaffold[x]).intersection(scaffold[y])
+        near=nearshore(overlap).difference(exclusion)
         parts=partlist(near)
         if not parts:raise RuntimeError("No nearshore physical overlap "+x+"/"+y)
         p=max(parts,key=lambda q:q.area).representative_point()
@@ -315,12 +342,13 @@ if mode=="prepare":
     stops=[]
     for region in regions[1:]:
         others=unary_union([g.buffer(120) for k,g in by_region.items() if k!=region])
-        eligible=nearshore(by_region[region].buffer(-120).intersection(scaffold[region])).difference(others)
+        eligible=nearshore(primary[region].buffer(-120).intersection(scaffold[region])).difference(others).difference(exclusion)
         parts=partlist(eligible);assert parts,region
         p=max(parts,key=lambda q:q.area).representative_point()
         stops.append({"region":region,"point":ll(p)})
     stops.append({"region":"north-shore","point":old_plan["coastPoint"]})
     assert len(b["seams"])==5
+    assert all(primary["north-shore"].contains(Point(*fw(*reversed(side["point"])))) for seam0 in b["seams"] for side in [seam0["from"],seam0["to"]] if side["waterId"]=="superior-north-shore")
     write(out/"source-partition-changes.json",source_partition_changes)
     print("PARTITION_CHANGES "+json.dumps(source_partition_changes),flush=True)
     write(out/"four-region-candidate.json",b)
@@ -329,3 +357,18 @@ if mode=="prepare":
     print("FOUR_REGION "+json.dumps({"mesh":mesh_stats,"seams":len(b["seams"]),"bytes":(out/"four-region-candidate.json").stat().st_size}),flush=True)
 else:
     assert all(v["coverage"]["outsideFullSourceWaterM"]<.1 for k,v in rows.items() if k.startswith("phase7-coastal-leg-"))
+    # Quantify geometry, not a safety class. NPS 52+57 mi benchmark is not a
+    # kayak track. Enforce a full cycle rather than a retraced connected route.
+    from itertools import groupby
+    efficiency={}
+    for width in (360,390,768,1440):
+        legs=read(out/f"four-region-trace-{width}.json")["legs"]
+        sequence=[key for key,_ in groupby(l["evidenceId"].rsplit(":",1)[-1] for l in legs)]
+        miles=sum(l["miles"] for l in legs)
+        lines0=[line(l["geometry"]) for l in legs]
+        distances=[g.interpolate(min(float(d),g.length)).distance(coast) for g in lines0 for d in np.arange(0,g.length+250,250)]
+        efficiency[str(width)]={"miles":miles,"regionSequence":sequence,"npsReferenceMiles":109,"ratio":miles/109,"maxSampledHistoricalShoreDistanceM":max(distances),"dailyPaddlingDaysAt8To15Miles":[math.ceil(miles/15),math.ceil(miles/8)],"portageMiles":0,"status":"diagnostic-not-expedition-acceptance"}
+    write(out/"route-efficiency.json",efficiency)
+    print("EFFICIENCY "+json.dumps(efficiency),flush=True)
+    # A broad engineering ceiling, explicitly not a safety or experience standard.
+    assert all(v["regionSequence"]==["north-shore","western","south-shore","northeastern","north-shore"] and v["miles"]<=150 for v in efficiency.values()),efficiency

@@ -48,6 +48,9 @@ try {
    assert.equal(expected.length,4);
    for(const id of expected)assert.ok(legs.some(l=>l.mode==='paddle'&&l.evidenceId===id),'Missing region '+id);
    assert.ok(legs.length>=8);
+   const ordered=legs.map(l=>l.evidenceId.split(':').at(-1)).filter((v,i,a)=>!i||v!==a[i-1]);
+   assert.deepEqual(ordered,['north-shore','western','south-shore','northeastern','north-shore'],'A connected out-and-back is not a circumnavigation');
+   assert.ok(legs.reduce((n,l)=>n+l.miles,0)<=150,'Diagnostic circuit exceeds 150-mile engineering ceiling');
    assert.ok(legs.every(l=>l.mode==='paddle'));
    await writeFile(out+'/four-region-trace-'+width+'.json',JSON.stringify({width,legs}));
    const diagnostics=await page.evaluate(()=>({events:window.__routeEvents??[],summary:document.querySelector('#summary')?.textContent??null,status:document.querySelector('#status')?.innerText??null}));
