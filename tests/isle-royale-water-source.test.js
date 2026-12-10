@@ -19,3 +19,10 @@ test('EPSG:32616 coastal masks project and invert geographic points accurately',
  const a=n.clickWaypoint(g,{id:'a',waterId:'superior-west',point:[48,-89]}),b=n.clickWaypoint(g,{id:'b',waterId:'superior-west',point:[48.001,-88.999]});
  assert.equal(n.paddleBetween(g,a,b,{shoreWeight:0}).status,'ok');
 });
+
+test('compiled water masks identify disconnected source polygon components',async()=>{
+ const s=await shore;
+ const ring=(x)=>[[x,0],[x+1,0],[x+1,1],[x,1],[x,0]];
+ const mask=s.compileWaterMask({schemaVersion:1,units:'meters',revision:'two-components',evidenceId:'synthetic',polygons:[{rings:[ring(0)]},{rings:[ring(3)]}]});
+ assert.equal(mask.componentAt([.5,.5]),0);assert.equal(mask.componentAt([3.5,.5]),1);assert.equal(mask.componentAt([2,.5]),-1);
+});

@@ -152,3 +152,30 @@ test('custom day endpoint and designated overnight status survive snapshot resto
  assert.equal(restored.trip.days[0].overnightVerified,false);
  assert.equal(restored.trip.days[1].overnightVerified,true);
 });
+
+test('cross-region routing rejects disconnected source components and finds an alternate seam path',async()=>{
+ const n=await net;
+ const square=(x,y)=>[[x,y],[x+.01,y],[x+.01,y+.01],[x,y+.01],[x,y]];
+ const review={review:'accepted',evidenceId:'synthetic-region-evidence',reviewReceipt:'synthetic-region-review'};
+ const water=(id,polygons)=>({id,name:'Lake Superior',waterBodyId:'lake-superior',regionId:id,coordinateSystem:undefined,source:'synthetic source water',rings:polygons.map(r=>r),...review});
+ const point=(id,waterId,p)=>({id,waterId,areaId:id,point:p,...review});
+ const aMain=square(-89.02,48),aIsland=square(-88.92,48),bPoly=[[-89.02,48],[-88.90,48],[-88.90,48.02],[-89.02,48.02],[-89.02,48]],cPoly=[[-88.92,48],[-88.89,48],[-88.89,48.02],[-88.92,48.02],[-88.92,48]];
+ const ab=[48.01,-89.01],ac=[48.01,-88.91],bc=[48.01,-88.905],start=[48.015,-89.015],finish=[48.015,-88.895];
+ const seam=(id,fromId,toId,p)=>({id,...review,from:{...point(id+'-from',fromId,p),...review},to:{...point(id+'-to',toId,p),...review}});
+ const bundle={schemaVersion:1,revision:'alternate-seam-test',purpose:'geographic-rehearsal-not-release',review:'candidate-only',evidenceId:'synthetic-candidate',water:[
+  {...water('A',[aMain,aIsland]),review:'candidate-only'},
+  {...water('B',[bPoly]),review:'candidate-only'},
+  {...water('C',[cPoly]),review:'candidate-only'}
+ ],portages:[],places:[],seams:[
+  {...seam('A-B','A','B',ab),review:'candidate-only',from:{...point('ab-a','A',ab),review:'candidate-only'},to:{...point('ab-b','B',ab),review:'candidate-only'}},
+  {...seam('A-C','A','C',ac),review:'candidate-only',from:{...point('ac-a','A',ac),review:'candidate-only'},to:{...point('ac-c','C',ac),review:'candidate-only'}},
+  {...seam('B-C','B','C',bc),review:'candidate-only',from:{...point('bc-b','B',bc),review:'candidate-only'},to:{...point('bc-c','C',bc),review:'candidate-only'}}
+ ]};
+ const g=n.compilePaddleNetwork(bundle,official,{rehearsal:true});
+ const a=n.clickWaypoint(g,{id:'start',waterId:'A',point:start}),z=n.clickWaypoint(g,{id:'finish',waterId:'C',point:finish});
+ const direct=n.paddleBetween(g,a,g.seams.get('A-C').from,{shoreWeight:0});assert.equal(direct.status,'no-water-component-connection');
+ const route=n.paddleBetween(g,a,z,{shoreWeight:0,diagnostics:true});assert.equal(route.status,'ok');
+ assert.deepEqual(route.diagnostics.regionPath,['A','B','C']);
+ assert.ok(route.legs.length>=2);assert.ok(route.legs.every(l=>l.mode==='paddle'));
+ assert.equal(route.legs[0].from,'start');assert.equal(route.legs.at(-1).to,'finish');
+});

@@ -81,8 +81,8 @@ export function compileWaterMask(input){
  const tree=edgeTree([...edges]),shoreEdges=edges.filter(e=>!e.artificial);
  if(!shoreEdges.length)throw Error('Water mask has no physical shoreline edges');
  const shoreTree=edgeTree([...shoreEdges]);
- const inside=(p,spend=noop)=>{
-  if(!valid(p)||p[0]<bounds[0]||p[0]>bounds[2]||p[1]<bounds[1]||p[1]>bounds[3])return false;
+ const componentAt=(p,spend=noop)=>{
+  if(!valid(p)||p[0]<bounds[0]||p[0]>bounds[2]||p[1]<bounds[1]||p[1]>bounds[3])return -1;
   const parity=new Map();
   const boundary=visit(tree,[p[0],p[1],bounds[2],p[1]],e=>{
    const {a,b,polygon,ring}=e;
@@ -93,8 +93,11 @@ export function compileWaterMask(input){
    }
    return false;
   },spend);
-  return !boundary&&[...parity].some(([polygon,set])=>set.has(0)&&set.size===1);
+  if(boundary)return -1;
+  for(const [polygon,set] of parity)if(set.has(0)&&set.size===1)return polygon;
+  return -1;
  };
+ const inside=(p,spend=noop)=>componentAt(p,spend)>=0;
  const clear=(a,b,spend=noop)=>inside(a,spend)&&inside(b,spend)&&!visit(tree,[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])],e=>intersects(a,b,e.a,e.b),spend);
  const shore=(p,spend=noop)=>nearest(shoreTree,p,Infinity,spend);
  const clearWithMargin=(a,b,margin,spend=noop)=>{
@@ -104,7 +107,7 @@ export function compileWaterMask(input){
   const box=[Math.min(a[0],b[0])-margin,Math.min(a[1],b[1])-margin,Math.max(a[0],b[0])+margin,Math.max(a[1],b[1])+margin];
   return !visit(shoreTree,box,e=>Math.min(pointSegment(a,e.a,e.b),pointSegment(b,e.a,e.b),pointSegment(e.a,a,b),pointSegment(e.b,a,b))<margin,spend);
  };
- return {revision:input.revision,evidenceId:input.evidenceId,bounds,inside,clear,clearWithMargin,shore,edgeCount:edges.length,indexed:true,polygonCount:polygons.length,shoreEdgeCount:shoreEdges.length,artificialEdgeCount:artificial.size};
+ return {revision:input.revision,evidenceId:input.evidenceId,bounds,inside,componentAt,clear,clearWithMargin,shore,edgeCount:edges.length,indexed:true,polygonCount:polygons.length,shoreEdgeCount:shoreEdges.length,artificialEdgeCount:artificial.size};
 }
 class Queue{
  constructor(){this.a=[];}
