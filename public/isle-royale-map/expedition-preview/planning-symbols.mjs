@@ -3,9 +3,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 import {accessType,accessLabel,symbols} from './access-symbols.mjs';
 export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  const labelGroup=L.layerGroup().addTo(group),leaderGroup=L.layerGroup().addTo(group),portGroup=L.layerGroup().addTo(group);
- const places=[],portMarkers=[],coastalRehearsal=network.rehearsal&&[...network.waters.values()].some(w=>w.waterBodyId==='lake-superior');
+ const places=[],portMarkers=[],coastalRehearsal=(network.rehearsal||network.sketch)&&[...network.waters.values()].some(w=>w.waterBodyId==='lake-superior');
  for(const p of network.places.values()){
-  const candidate=network.rehearsal,type=p.kind==='campground'?'camp':accessType(p.name,p.kind),icon=L.divIcon({className:'planning-place '+type+(candidate?' candidate':''),html:symbols[type],iconSize:[28,28],iconAnchor:[14,14]});
+  const candidate=(network.rehearsal||network.sketch),type=p.kind==='campground'?'camp':accessType(p.name,p.kind),icon=L.divIcon({className:'planning-place '+type+(candidate?' candidate':''),html:symbols[type],iconSize:[28,28],iconAnchor:[14,14]});
   const m=L.marker(p.point,{icon,keyboard:true,title:p.name+' · '+accessLabel(type)+(candidate?' · Unverified approach':''),alt:p.name,bubblingMouseEvents:false,zIndexOffset:1000}).addTo(group);
   const el=m.getElement();el.setAttribute('data-place-id',p.id);el.setAttribute('role','button');el.setAttribute('aria-label',p.name+', '+accessLabel(type)+(candidate?', unverified access':''));
   m.on('click',()=>onPlace(p));places.push({p,m});
@@ -13,8 +13,8 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  // Keep carry marker objects stable across viewport changes. Replacing every
  // marker on moveend can discard an in-flight pointer/focus interaction.
  for(const port of network.ports.values())for(const side of ['entry','exit']){
-  const p=port[side],title='Portage '+port.number+' · '+network.waters.get(p.waterId).name+(network.rehearsal?' · candidate approach':' · entrance');
-  const m=L.marker(p.point,{keyboard:true,title,alt:title,bubblingMouseEvents:false,zIndexOffset:coastalRehearsal?1200:500,icon:L.divIcon({className:'planning-carry'+(network.rehearsal?' candidate':''),html:'P'+port.number,iconSize:[27,24],iconAnchor:[13,12]})});
+  const p=port[side],title='Portage '+port.number+' · '+network.waters.get(p.waterId).name+((network.rehearsal||network.sketch)?' · candidate approach':' · entrance');
+  const m=L.marker(p.point,{keyboard:true,title,alt:title,bubblingMouseEvents:false,zIndexOffset:coastalRehearsal?1200:500,icon:L.divIcon({className:'planning-carry'+((network.rehearsal||network.sketch)?' candidate':''),html:'P'+port.number,iconSize:[27,24],iconAnchor:[13,12]})});
   m.on('add',()=>{const el=m.getElement();el.setAttribute('data-portage-id',port.officialPortageId);el.setAttribute('data-side',side);el.setAttribute('role','button');el.setAttribute('aria-label',title);});
   m.on('click',()=>onPortage(port,side,m));portMarkers.push({p,m});
  }
@@ -80,7 +80,7 @@ export function renderDayRoutes(L,layer,trip,colors,focus,actions={}){
  for(const i of indexes){
   const day=trip.days[i],active=i===selected,muted=selected>=0&&!active,color=colors[i%colors.length];
   for(const leg of day.legs){
-   const dash=leg.mode==='portage'?'7 5':null;
+   const dash=leg.mode==='portage'?'7 5':trip.sketch?'10 5':null;
    L.polyline(leg.geometry,{color:'#fffdf5',weight:active?10:6,opacity:muted?.65:.95,dashArray:dash,interactive:false}).addTo(layer);
    const editable=leg.mode==='paddle'&&!!actions.onLine;
    const line=L.polyline(leg.geometry,{color,weight:active?6:muted?3:4,opacity:muted?.52:1,dashArray:dash,interactive:editable,bubblingMouseEvents:false,className:editable?'route-editable':''}).addTo(layer);

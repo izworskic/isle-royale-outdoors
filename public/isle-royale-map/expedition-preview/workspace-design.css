@@ -51,3 +51,5 @@ body[data-concept=gateway] #map{height:clamp(350px,60dvh,680px)}
 @media(max-width:800px){.route-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:0 6px 5px}.route-toolbar button{min-height:44px;padding:5px;font-size:11px}.route-hint{padding:0 8px 5px;font-size:11px}#map,body[data-concept=gateway] #map{height:clamp(300px,46dvh,540px)}}
 
 .route-via{border:3px solid #fff;background:#246c8a;outline:2px solid #183a30;border-radius:50%;box-shadow:0 1px 4px #183a3066;cursor:grab}.route-via:active{cursor:grabbing}.leaflet-container .route-editable{cursor:crosshair}
+
+.sketch-controls{margin:8px 0 12px;padding:10px;border:1px solid #b5c5c8;border-radius:10px;display:grid;gap:6px}.sketch-controls[hidden]{display:none}.sketch-controls p{margin:0}.sketch-controls a{display:inline-block;padding:8px 0;font-weight:600}.sketch-edits{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.sketch-edits button{min-height:40px;flex:1 1 auto}.sketch-step{border-top:1px solid #d9e2e3;padding-top:5px}.sketch-step p{margin:4px 0;font-size:.9rem}

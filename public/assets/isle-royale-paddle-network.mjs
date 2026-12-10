@@ -8,13 +8,14 @@ const coord=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.ab
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 const lonlat=p=>[p[1],p[0]];
 function reviewed(x){return x?.review==='accepted'&&label(x.evidenceId)&&label(x.reviewReceipt);}
-export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=false}={}){
- if(rehearsal&&planning)throw Error('Conflicting geography tiers');
- const logicalTransitions=rehearsal||planning;
+export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=false,sketch=false}={}){
+ if(Number(rehearsal)+Number(planning)+Number(sketch)>1)throw Error('Conflicting geography tiers');
+ const candidateTier=rehearsal||sketch;
+ const logicalTransitions=candidateTier||planning;
  if(bundle?.requirePortageAccessAreas!==undefined&&typeof bundle.requirePortageAccessAreas!=='boolean')throw Error('Invalid portage access-area contract');
  if(planning&&bundle?.purpose!=='accepted-planning-not-navigation')throw Error('Planning network must be separately accepted');
- const validEvidence=x=>rehearsal?x?.review==='candidate-only'&&label(x.evidenceId):planning?x?.review==='accepted-planning'&&label(x.evidenceId)&&label(x.reviewReceipt):reviewed(x);
- if(rehearsal&&bundle?.purpose!=='geographic-rehearsal-not-release')throw Error('Not an isolated geographic rehearsal');
+ const validEvidence=x=>candidateTier?x?.review==='candidate-only'&&label(x.evidenceId):planning?x?.review==='accepted-planning'&&label(x.evidenceId)&&label(x.reviewReceipt):reviewed(x);
+ if(candidateTier&&bundle?.purpose!=='geographic-rehearsal-not-release')throw Error('Not an isolated geographic rehearsal');
  if(bundle?.schemaVersion!==1||!validEvidence(bundle)||!label(bundle.revision)||!Array.isArray(bundle.water)||!Array.isArray(bundle.portages)||!Array.isArray(bundle.places)||bundle.water.length>100||bundle.portages.length>16||bundle.places.length>300||(bundle.seams!==undefined&&(!Array.isArray(bundle.seams)||bundle.seams.length>500)))throw Error('Unaccepted paddle network');
  const waters=new Map(),ports=new Map(),places=new Map(),inventory=new Map(publishedPortages(official).map(p=>[p.id,p]));
  for(const w of bundle.water){
@@ -27,7 +28,7 @@ export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=f
  function point(p){
   const w=waters.get(p?.waterId);
   if(!w||!label(p.id)||!coord(p.point)||!w.compiled.inside(w.projection.forward(lonlat(p.point))))throw Error('Point outside accepted water');
-  return {id:p.id,point:[...p.point],waterId:p.waterId,waterBodyId:w.waterBodyId??w.id,regionId:w.regionId??w.id,areaId:p.areaId??null,evidenceId:w.evidenceId,kind:'waypoint',overnight:false,...(rehearsal?{candidate:true}:planning?{planningEstimate:true}:{})};
+  return {id:p.id,point:[...p.point],waterId:p.waterId,waterBodyId:w.waterBodyId??w.id,regionId:w.regionId??w.id,areaId:p.areaId??null,evidenceId:w.evidenceId,kind:'waypoint',overnight:false,...(candidateTier?{candidate:true}:planning?{planningEstimate:true}:{})};
  }
  for(const p of bundle.portages){
   const fact=inventory.get(p.officialPortageId);
@@ -57,9 +58,9 @@ export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=f
  }
  for(const p of bundle.places){
   if(!validEvidence(p)||!['campground','dock','pickup'].includes(p.kind)||places.has(p.id)||!label(p.name))throw Error('Unaccepted place');
-  const q=point(p);places.set(p.id,{...q,name:p.name,kind:p.kind,overnight:p.kind==='campground'&&p.overnight===true&&!rehearsal,overnightCandidate:rehearsal&&p.kind==='campground'&&p.overnightCandidate===true,evidenceId:p.evidenceId});
+  const q=point(p);places.set(p.id,{...q,name:p.name,kind:p.kind,overnight:p.kind==='campground'&&p.overnight===true&&!candidateTier,overnightCandidate:candidateTier&&p.kind==='campground'&&p.overnightCandidate===true,evidenceId:p.evidenceId});
  }
- return {revision:bundle.revision,rehearsal,planning,waters,ports,seams,places,point,routeCache:new Map(),cacheVertices:0,cacheHits:0};
+ return {revision:bundle.revision,rehearsal,planning,sketch,waters,ports,seams,places,point,routeCache:new Map(),cacheVertices:0,cacheHits:0};
 }
 export function clickWaypoint(network,p){
  return network.point(p);
@@ -228,7 +229,7 @@ export function crossPortage(network,from,id,options={}){
   const r=paddleBetween(network,a,entry,options);if(r.status!=='ok')return r;
   legs.push(...r.legs);startId=entry.id;
  }
- legs.push({mode:'portage',from:startId,to:exit.id,miles:p.miles,officialPortageId:id,evidenceId:p.evidenceId,geometry:reverse?[...p.geometry].reverse():p.geometry,...((network.rehearsal||network.planning)?{...(network.rehearsal?{candidate:true}:{planningEstimate:true}),fromPoint:[...entry.point],toPoint:[...exit.point],accessGapsMeters:reverse?[...p.accessGapsMeters].reverse():[...p.accessGapsMeters]}:{})});
+ legs.push({mode:'portage',from:startId,to:exit.id,miles:p.miles,officialPortageId:id,evidenceId:p.evidenceId,geometry:reverse?[...p.geometry].reverse():p.geometry,...((network.rehearsal||network.sketch||network.planning)?{...((network.rehearsal||network.sketch)?{candidate:true}:{planningEstimate:true}),fromPoint:[...entry.point],toPoint:[...exit.point],accessGapsMeters:reverse?[...p.accessGapsMeters].reverse():[...p.accessGapsMeters]}:{})});
  return {status:'ok',revision:network.revision,legs,destination:exit};
 }
 
@@ -295,7 +296,7 @@ export function expeditionRoute(network,from,to,{prefs={},waterOptions={},maxSea
 export function reachableCamps(network,from,{hoursRemaining,prefs={},waterOptions={},maxCandidates=8,maxTotalSearches=48,avoidPortages=[]}={}){
  const start=network.point(from),pace=settings(prefs);
  if(!Number.isFinite(hoursRemaining)||hoursRemaining<0||hoursRemaining>24||!Number.isInteger(maxCandidates)||maxCandidates<1||maxCandidates>20||!Number.isInteger(maxTotalSearches)||maxTotalSearches<1||maxTotalSearches>128)throw Error('Invalid reachability request');
- const camps=[...network.places.values()].filter(p=>p.kind==='campground'&&(network.rehearsal?p.overnightCandidate===true:p.overnight===true));
+ const camps=[...network.places.values()].filter(p=>p.kind==='campground'&&((network.rehearsal||network.sketch)?p.overnightCandidate===true:p.overnight===true));
  const lower=p=>distanceMiles(lonlat(start.point),lonlat(p.point))/Math.max(pace.paddle,pace.walk);
  camps.sort((a,b)=>lower(a)-lower(b)||a.id.localeCompare(b.id));
  const results=[],unassessed=[];let searches=0,evaluated=0;
