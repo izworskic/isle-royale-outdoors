@@ -11,7 +11,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  const camps=campgroundInventory(ref);
  const pane=map.createPane('atlasReferencePane');pane.style.zIndex=390;
  const campPane=map.createPane('atlasCampgroundPane');campPane.style.zIndex=590;
- const layer=L.layerGroup().addTo(map),entries=[];
+ const layer=L.layerGroup().addTo(map),campLeaders=L.layerGroup().addTo(map),entries=[];
  let networkNames=new Set(),enabled=true,routeNetwork=null;const directoryRows=[];
  function detail(title,description){
   panel.replaceChildren();const name=document.createElement('strong');name.textContent=title;const body=document.createElement('p');body.textContent=description;panel.append(name,body);panel.hidden=false;
@@ -39,13 +39,21 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
   }
  }
  function render(){
-  if(!enabled){layer.clearLayers();return;}
+  campLeaders.clearLayers();if(!enabled){layer.clearLayers();return;}
   // Keep campground marker objects on the map across moves and popup auto-pan.
   for(const e of entries)if(e.kind!=='camp'&&layer.hasLayer(e.marker))layer.removeLayer(e.marker);
   const zoom=map.getZoom(),size=map.getSize(),bounds=map.getBounds().pad(-.02),occupied=[];
+  // Separate overlapping campground references from route/portage markers in
+  // screen space only. Keep the NPS source point unchanged and show a leader.
+  const routePixels=routeNetwork?[...routeNetwork.places.values()].map(p=>map.latLngToContainerPoint(p.point)):[];
+  if(routeNetwork)for(const p of routeNetwork.ports.values())for(const side of ['entry','exit'])routePixels.push(map.latLngToContainerPoint(p[side].point));
+  map.eachLayer(l=>{const el=l.getElement?.();if(el?.dataset?.portageId||el?.dataset?.placeId)routePixels.push(map.latLngToContainerPoint(l.getLatLng()));});
+  const usedCamps=[];
+  const offsets=[[0,0],[0,-38],[38,0],[0,38],[-38,0],[38,-38],[38,38],[-38,38],[-38,-38],[0,-64],[64,0],[0,64],[-64,0]];
+  function separateCamp(e){const origin=map.latLngToContainerPoint(e.point);if(!bounds.contains(e.point)){e.marker.setLatLng(e.point);return origin;}const others=routePixels.concat(usedCamps),free=q=>q.x>=22&&q.x<=size.x-22&&q.y>=22&&q.y<=size.y-22&&others.every(v=>Math.hypot(v.x-q.x,v.y-q.y)>=32);const target=offsets.map(([x,y])=>L.point(origin.x+x,origin.y+y)).find(free)??origin;usedCamps.push(target);const display=map.containerPointToLatLng(target);e.marker.setLatLng(target.equals(origin)?e.point:display);if(!target.equals(origin))L.polyline([e.point,display],{color:'#41664d',weight:1.5,dashArray:'2 3',interactive:false,className:'campground-reference-leader'}).addTo(campLeaders);return target;}
   const eligible=entries.filter(e=>e.kind==='camp'||bounds.contains(e.point)&&!networkNames.has(e.name)&&(zoom>=11||e.kind==='gateway'||overview.has(e.name)||(e.kind==='water'&&lakeOverview.has(e.name))));
   for(const e of eligible.sort((a,b)=>b.priority-a.priority||a.name.localeCompare(b.name))){
-   const p=map.latLngToContainerPoint(e.point),w=e.kind==='water'?108:24,h=24,rect=[p.x-w/2,p.y-h/2,p.x+w/2,p.y+h/2];
+   const p=e.kind==='camp'?separateCamp(e):map.latLngToContainerPoint(e.point),w=e.kind==='water'?108:24,h=24,rect=[p.x-w/2,p.y-h/2,p.x+w/2,p.y+h/2];
    if(e.kind!=='camp'&&occupied.some(b=>rect[0]<b[2]+3&&rect[2]>b[0]-3&&rect[1]<b[3]+3&&rect[3]>b[1]-3))continue;
    occupied.push(rect);if(!layer.hasLayer(e.marker))layer.addLayer(e.marker);
    if(bounds.contains(e.point)&&e.kind!=='water'&&(e.kind==='gateway'||((zoom>=12&&core.has(e.name))||overview.has(e.name)))){
