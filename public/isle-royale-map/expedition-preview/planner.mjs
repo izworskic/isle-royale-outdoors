@@ -201,7 +201,12 @@ function drawNetwork(){
  }});
  const places=[...network.places.values()].map(p=>p.point);const carries=[...network.ports.values()].flatMap(p=>p.geometry);const focus=[...places,...carries];
  if(focus.length)map.fitBounds(L.latLngBounds(focus),{padding:[28,28],maxZoom:14,animate:false});
- else if(base.getLayers().length)map.fitBounds(base.getBounds(),{padding:[20,20],animate:false});
+ else {
+  // Symbol LayerGroups have no getBounds/getLatLng; only geographic layers define water-only focus.
+  const bounds=L.latLngBounds([]);
+  for(const layer of base.getLayers())if(typeof layer.getBounds==='function')bounds.extend(layer.getBounds());
+  if(bounds.isValid())map.fitBounds(bounds,{padding:[20,20],animate:false});
+ }
 }
 function focusPlannerTarget(target){
  target.focus({preventScroll:true});
