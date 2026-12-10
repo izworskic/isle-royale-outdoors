@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+
+// Each carry requires two distinct human-facing endpoint actions.
+export const interiorDays=[
+ ['west-chickenbone',['chickenbone-lake-mccargoe-cove']],
+ ['richie-canoe',['lake-livermore-chickenbone-lake','lake-lesage-lake-livermore','lake-richie-lake-lesage']],
+ ['intermediate',['intermediate-lake-lake-richie']],
+ ['wood',['siskiwit-lake-intermediate-lake']],
+ ['richie-canoe',['siskiwit-lake-intermediate-lake','intermediate-lake-lake-richie']],
+ ['west-chickenbone',['lake-richie-lake-lesage','lake-lesage-lake-livermore','lake-livermore-chickenbone-lake']],
+ ['arrival',['chickenbone-lake-mccargoe-cove']]
+];
+export async function openControl(page,selector){
+ const control=page.locator(selector);
+ const closed=page.locator('details:not([open])').filter({has:control});
+ if(await closed.count())await closed.first().locator('summary').click();
+ return control;
+}
+export async function choosePlace(page,id){
+ const choice=await openControl(page,'#place-choice');
+ await choice.selectOption(id);await page.locator('#go-place').click();
+}
+export async function waitExtended(page){
+ await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return /Route extended|Route not added|Route rejected|Routing worker unavailable/.test(s);},{},{timeout:60000});
+ assert.match(await page.locator('#status').innerText(),/Route extended/);
+}
+export async function connectCarry(page,id){
+ const picker=await openControl(page,'#portage');await picker.selectOption(id);
+ await page.locator('#cross').click();
+ assert.match(await page.locator('#status').innerText(),/opposite end of this same carry/);
+ const opposite=page.locator('#confirm-portage-end');
+ assert.match(await opposite.innerText(),/Select opposite end · /);
+ await opposite.click();await waitExtended(page);
+}
+export async function extendDay(page,[place,carries]){
+ for(const id of carries)await connectCarry(page,id);
+ await choosePlace(page,place);await waitExtended(page);
+}

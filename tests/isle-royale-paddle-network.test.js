@@ -49,6 +49,7 @@ test('seven-day trip survives snapshot restore without rerouting and exports per
  for(let i=1;i<7;i++)s=t.nextDay(t.endDay(s,{overnightVerified:true}));
  s=t.endDay(s,{finish:true});const doc=p.snapshotTrip(s,g.revision),restored=p.restoreTrip(g,JSON.parse(JSON.stringify(doc)));
  assert.equal(restored.status,'ok');assert.deepEqual(restored.trip.days,s.days);assert.equal(restored.trip.finished,true);
+ const legacy=structuredClone(doc);for(const day of legacy.trip.days)delete day.overnightVerified;const legacyRestored=p.restoreTrip(g,legacy);assert.equal(legacyRestored.status,'ok');assert.ok(legacyRestored.trip.days.slice(0,-1).every(day=>day.overnightVerified));assert.equal(legacyRestored.trip.days.at(-1).overnightVerified,false);
  const geo=p.tripGeoJSON(s,g.revision);assert.equal(geo.features.length,3);assert.deepEqual(geo.features[0].geometry.coordinates[0],[a.point[1],a.point[0]]);
  assert.match(p.tripGPX(s,g.revision),/<trkpt lat="48.005" lon="-88.798">/);
  assert.equal(p.restoreTrip(g,{...doc,networkRevision:'changed'}).status,'network-changed');
@@ -134,4 +135,59 @@ test('75-day plan restores explicit rest days without a duration cap',async()=>{
  const restored=p.restoreTrip(g,JSON.parse(JSON.stringify(p.snapshotTrip(s,g.revision))));
  assert.equal(restored.status,'ok');assert.deepEqual(restored.trip.days,s.days);
  const bad=p.snapshotTrip(s,g.revision);bad.trip.days[0].ended=false;assert.throws(()=>p.restoreTrip(g,bad));
+});
+
+test('custom day endpoint and designated overnight status survive snapshot restore distinctly',async()=>{
+ const n=await net,t=await trip,p=await import('../public/assets/isle-royale-trip-persistence.mjs'),g=n.compilePaddleNetwork(fixture(),official);
+ const a=n.clickWaypoint(g,{id:'origin',waterId:'a',point:[48.005,-88.798]}),custom=n.clickWaypoint(g,{id:'custom-day-end',waterId:'b',point:[48.005,-88.777]}),camp=g.places.get('camp');
+ let s=t.startTrip(t.newTrip(),a),r=n.expeditionRoute(g,a,custom,{waterOptions:{shoreWeight:0}});
+ assert.equal(r.status,'ok');s=t.appendExtension(s,t.requestExtension(s,custom),r).trip;
+ s=t.endDay(s);assert.equal(s.days[0].overnightVerified,false);
+ s=t.nextDay(s);assert.equal(s.days[1].waypoints[0].id,'custom-day-end');
+ const next=n.expeditionRoute(g,custom,camp,{waterOptions:{shoreWeight:0}});
+ assert.equal(next.status,'ok');s=t.appendExtension(s,t.requestExtension(s,camp),next).trip;
+ s=t.endDay(s,{overnightVerified:true,finish:true});
+ const restored=p.restoreTrip(g,JSON.parse(JSON.stringify(p.snapshotTrip(s,g.revision))));
+ assert.equal(restored.status,'ok');assert.deepEqual(restored.trip.days,s.days);
+ assert.equal(restored.trip.days[0].overnightVerified,false);
+ assert.equal(restored.trip.days[1].overnightVerified,true);
+});
+
+test('cross-region routing rejects disconnected source components and finds an alternate seam path',async()=>{
+ const n=await net,source=await import('../public/assets/isle-royale-water-source.mjs'),project=source.projection({coordinateSystem:'EPSG:32616'});
+ const square=(x,y)=>[[x,y],[x+.01,y],[x+.01,y+.01],[x,y+.01],[x,y]];
+ const projected=ring=>ring.map(([lon,lat])=>project.forward([lon,lat]));
+ const review={review:'candidate-only',evidenceId:'synthetic-region-evidence'};
+ const water=(id,regions)=>({id,name:'Lake Superior',waterBodyId:'lake-superior',regionId:id,coordinateSystem:'EPSG:32616',revision:'candidate-'+id,evidenceId:'synthetic-'+id,source:'synthetic source water',polygons:regions.map(r=>({rings:[projected(r)]})),...review});
+ const point=(id,waterId,p)=>({id,waterId,areaId:id,point:p,...review});
+ const aMain=square(-89.02,48),aIsland=square(-88.92,48),bPoly=[[-89.02,48],[-88.90,48],[-88.90,48.02],[-89.02,48.02],[-89.02,48]],cPoly=[[-88.92,48],[-88.89,48],[-88.89,48.02],[-88.92,48.02],[-88.92,48]];
+ const ab=[48.005,-89.015],ac=[48.005,-88.915],bc=[48.015,-88.905],start=[48.005,-89.018],finish=[48.015,-88.895];
+ const seam=(id,fromId,toId,p)=>({id,review:'candidate-only',evidenceId:'synthetic-'+id,from:point(id+'-from',fromId,p),to:point(id+'-to',toId,p)});
+ const bundle={schemaVersion:1,revision:'alternate-seam-test',purpose:'geographic-rehearsal-not-release',review:'candidate-only',evidenceId:'synthetic-candidate',water:[
+  water('A',[aMain,aIsland]),water('B',[bPoly]),water('C',[cPoly])
+ ],portages:[],places:[],seams:[seam('A-B','A','B',ab),seam('A-C','A','C',ac),seam('B-C','B','C',bc)]};
+ const g=n.compilePaddleNetwork(bundle,official,{rehearsal:true});
+ const origin=n.clickWaypoint(g,{id:'start',waterId:'A',point:start}),destination=n.clickWaypoint(g,{id:'finish',waterId:'C',point:finish});
+ const direct=n.paddleBetween(g,origin,g.seams.get('A-C').from,{shoreWeight:0});assert.equal(direct.status,'no-water-component-connection');
+ const route=n.paddleBetween(g,origin,destination,{shoreWeight:0,diagnostics:true});assert.equal(route.status,'ok');
+ assert.deepEqual(route.diagnostics.regionPath,['A','B','C']);
+ assert.ok(route.legs.length>=2);assert.ok(route.legs.every(l=>l.mode==='paddle'));
+ assert.equal(route.legs[0].from,'start');assert.equal(route.legs.at(-1).to,'finish');
+});
+
+
+test('live coastal overlap does not force a long out-and-back through a distant seam',async()=>{
+ const n=await net,source=await import('../public/assets/isle-royale-water-source.mjs'),project=source.projection({coordinateSystem:'EPSG:32616'});
+ const polygon=(west,east)=>[[west,48],[east,48],[east,48.1],[west,48.1],[west,48]].map(p=>project.forward(p));
+ const review={review:'candidate-only',evidenceId:'synthetic-overlap'};
+ const water=(id,west,east)=>({id,name:'Lake Superior',waterBodyId:'lake-superior',regionId:id,coordinateSystem:'EPSG:32616',revision:'overlap-'+id,source:'synthetic',polygons:[{rings:[polygon(west,east)]}],...review});
+ const seamPoint=[48.09,-88.95];
+ const g=n.compilePaddleNetwork({schemaVersion:1,revision:'overlap-detour',purpose:'geographic-rehearsal-not-release',...review,water:[water('A',-89,-88.94),water('B',-88.96,-88.9)],portages:[],places:[],seams:[{id:'distant-seam',...review,from:{id:'A-end',waterId:'A',point:seamPoint,...review},to:{id:'B-end',waterId:'B',point:seamPoint,...review}}]},official,{sketch:true});
+ const a={id:'fixed-a',waterId:'A',point:[48.01,-88.95]},b={id:'fixed-b',waterId:'B',point:[48.01,-88.93]};
+ const forced=n.paddleBetween(g,a,b,{shoreWeight:0}),corrected=n.paddleBetween(g,{...a,id:'waypoint-a'},{...b,id:'waypoint-b'},{shoreWeight:0});
+ assert.equal(forced.status,'ok');assert.equal(corrected.status,'ok');
+ assert.ok(forced.legs.reduce((s,l)=>s+l.miles,0)>10);
+ assert.ok(corrected.legs.reduce((s,l)=>s+l.miles,0)<1);
+ assert.equal(corrected.legs[0].from,'waypoint-a');assert.equal(corrected.legs.at(-1).to,'waypoint-b');
+ assert.deepEqual(corrected.legs[0].geometry[0],a.point);assert.deepEqual(corrected.legs.at(-1).geometry.at(-1),b.point);
 });

@@ -98,3 +98,89 @@ test('loop closure uses original exact waypoint and rest days reject noncamp sto
  const q=t.returnStart(s);assert.deepEqual(q.to,a);assert.deepEqual(q.from,b);
  s=t.appendExtension(s,q,result(b,a)).trip;assert.equal(s.days[0].waypoints.at(-1).id,a.id);
 });
+
+test('planning trips reject portages without explicit estimate and omitted-gap metadata',async()=>{
+ const t=await trip,a={...w('planning-start',-89),planningEstimate:true},b={...w('planning-end',-88.9),planningEstimate:true};
+ const s=t.startTrip(t.newTrip({}, {planning:true}),a),q=t.requestExtension(s,b);
+ const forged=result(a,b,'portage');
+ assert.equal(t.appendExtension(s,q,forged).status,'invalid-route');
+ const disclosed=result(a,b,'portage');
+ disclosed.legs[0]={...disclosed.legs[0],planningEstimate:true,fromPoint:[...a.point],toPoint:[...b.point],accessGapsMeters:[14,30]};
+ assert.equal(t.appendExtension(s,q,disclosed).status,'ok');
+});
+
+test('a custom day endpoint is valid without claiming designated overnight access',async()=>{
+ const t=await trip,a=w('custom-start',-89),b=w('custom-day-end',-88.9);
+ const s=t.startTrip(t.newTrip(),a),q=t.requestExtension(s,b),added=t.appendExtension(s,q,result(a,b));
+ assert.equal(added.status,'ok');
+ const ended=t.endDay(added.trip);
+ assert.equal(ended.days[0].ended,true);
+ assert.equal(ended.days[0].overnightVerified,false);
+ assert.equal(t.tripSummary(ended)[0].overnightVerified,false);
+ const next=t.nextDay(ended);
+ assert.equal(next.days[1].waypoints[0].id,'custom-day-end');
+ assert.throws(()=>t.restDay(next),/designated campground/);
+});
+
+test('only a designated campground can be marked as an overnight stop',async()=>{
+ const t=await trip,a=w('camp-start',-89),camp={...w('verified-camp',-88.9),kind:'campground',overnight:true};
+ const s=t.startTrip(t.newTrip(),a),q=t.requestExtension(s,camp),added=t.appendExtension(s,q,result(a,camp));
+ assert.equal(added.status,'ok');
+ const ended=t.endDay(added.trip,{overnightVerified:true});
+ assert.equal(ended.days[0].overnightVerified,true);
+ const finished=t.endDay(added.trip,{finish:true}),finishedRow=t.tripSummary(finished)[0];
+ assert.equal(finishedRow.endIsDesignatedCampground,true);
+ assert.equal(finishedRow.overnightVerified,false);
+ const custom=w('custom-stop',-88.8),s2=t.startTrip(t.newTrip(),a),q2=t.requestExtension(s2,custom),added2=t.appendExtension(s2,q2,result(a,custom));
+ assert.throws(()=>t.endDay(added2.trip,{overnightVerified:true}),/Only a designated campground/);
+ assert.equal(t.tripSummary(t.endDay(added2.trip,{finish:true}))[0].endIsDesignatedCampground,false);
+});
+
+test('multipolygon water masks preserve disconnected components and reject cross-component shortcuts',async()=>{
+ const s=await shore,rect=(x)=>[[x,0],[x+100,0],[x+100,100],[x,100],[x,0]];
+ const m=s.compileWaterMask({schemaVersion:1,units:'meters',revision:'multi',evidenceId:'fixture-only',polygons:[{rings:[rect(0)]},{rings:[rect(300)]}]});
+ assert.equal(m.polygonCount,2);assert.equal(m.inside([50,50]),true);assert.equal(m.inside([350,50]),true);assert.equal(m.inside([200,50]),false);
+ assert.equal(m.clear([50,50],[350,50]),false);assert.equal(s.shoreRoute(m,[50,50],[350,50],{shoreWeight:0,step:10}).status,'no-water-path-at-resolution');
+ assert.throws(()=>s.compileWaterMask({schemaVersion:1,units:'meters',revision:'multi',evidenceId:'fixture-only',polygons:[{rings:[rect(0)]},{rings:[rect(300)]}],rings:[rect(0)]}));
+});
+test('same physical waterbody portages require an explicit named-area transition',async()=>{
+ const fs=require('node:fs'),path=require('node:path'),n=await import('../public/assets/isle-royale-paddle-network.mjs'),official=JSON.parse(fs.readFileSync(path.join(__dirname,'../public/isle-royale-map/data/official-portages-2026.json'),'utf8')),port=official.portages.find(p=>p.number===13),ring=(x)=>[[x,48],[x+.01,48],[x+.01,48.01],[x,48.01],[x,48]];
+ const review={review:'accepted',evidenceId:'synthetic-only',reviewReceipt:'synthetic-test'};
+ const make=(explicit=true,from='Lane Cove')=>({schemaVersion:1,revision:'superior-synthetic',...review,
+  water:[{id:'superior-west',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'western',rings:[ring(-88.81)],source:'synthetic',...review},{id:'superior-east',name:'Lake Superior',waterBodyId:'lake-superior',regionId:'northeastern',rings:[ring(-88.78)],source:'synthetic',...review}],
+  portages:[{officialPortageId:port.id,...review,...(explicit?{sameWaterBodyTransition:true}:{}),entry:{id:'lane-entry',waterId:'superior-west',areaId:from,point:[48.005,-88.805],...review},exit:{id:'stockly-exit',waterId:'superior-east',areaId:'Stockly Bay',point:[48.005,-88.775],...review},geometry:[[48.005,-88.805],[48.005,-88.775]]}],places:[]});
+ const g=n.compilePaddleNetwork(make(),official),start=n.clickWaypoint(g,{id:'start',waterId:'superior-west',point:[48.005,-88.809]}),target=n.clickWaypoint(g,{id:'target',waterId:'superior-east',point:[48.005,-88.771]});
+ const r=n.expeditionRoute(g,start,target,{waterOptions:{shoreWeight:0}});
+ assert.equal(r.status,'ok');assert.deepEqual(r.legs.map(x=>x.mode),['paddle','portage','paddle']);assert.equal(r.legs[1].officialPortageId,port.id);
+ assert.throws(()=>n.compilePaddleNetwork(make(false),official),/Unaccepted landing transition/);
+ assert.throws(()=>n.compilePaddleNetwork(make(true,'wrong-area'),official),/identity mismatch/);
+ const sameRegion=make();sameRegion.portages[0].exit.waterId='superior-west';sameRegion.portages[0].exit.point=[48.005,-88.805];assert.throws(()=>n.compilePaddleNetwork(sameRegion,official),/Unaccepted landing transition/);
+});
+
+test('artificial regional clip edges constrain masks but never masquerade as shoreline',async()=>{
+ const s=await shore,ring=[[0,0],[100,0],[100,100],[0,100],[0,0]];
+ const m=s.compileWaterMask({schemaVersion:1,units:'meters',revision:'tile',evidenceId:'fixture-only',polygons:[{rings:[ring]}],artificialEdges:[[0,0,0]]});
+ assert.equal(m.artificialEdgeCount,1);assert.equal(m.shoreEdgeCount,3);
+ assert.equal(m.inside([50,1]),true);assert.equal(m.inside([50,-1]),false);
+ assert.ok(m.shore([50,1])>40,'the artificial tile edge must not be measured as coast');
+ assert.equal(m.clearWithMargin([30,10],[70,10],20),true,'margin checks ignore artificial tile edges');
+ assert.equal(m.clear([50,1],[50,-1]),false,'tile edge still constrains the region mask');
+ assert.throws(()=>s.compileWaterMask({schemaVersion:1,units:'meters',revision:'tile',evidenceId:'fixture-only',polygons:[{rings:[ring]}],artificialEdges:[[0,0,8]]}));
+});
+
+test('regional seam graph connects overlapping Superior masks without inventing a carry',async()=>{
+ const fs=require('node:fs'),path=require('node:path'),n=await import('../public/assets/isle-royale-paddle-network.mjs'),official=JSON.parse(fs.readFileSync(path.join(__dirname,'../public/isle-royale-map/data/official-portages-2026.json'),'utf8'));
+ const review={review:'accepted',evidenceId:'synthetic-seam',reviewReceipt:'synthetic-seam-review'},ring=(x)=>[[x,48],[x+.02,48],[x+.02,48.02],[x,48.02],[x,48]];
+ const water=(id,x)=>({id,name:'Lake Superior',waterBodyId:'lake-superior',regionId:id,rings:[ring(x)],source:'synthetic',...review});
+ const point=(id,waterId,lon)=>({id,waterId,point:[48.01,lon],...review});
+ const seam=(id,from,to)=>({id,fromWaterId:from.waterId,toWaterId:to.waterId,from,to,...review});
+ const bundle={schemaVersion:1,revision:'seam-fixture',...review,water:[water('west',-88.81),water('north',-88.805),water('east',-88.80)],portages:[],places:[],seams:[
+  seam('west-north',point('wn-west','west',-88.797),point('wn-north','north',-88.797)),
+  seam('north-east',point('ne-north','north',-88.791),point('ne-east','east',-88.791))
+ ]};
+ const g=n.compilePaddleNetwork(bundle,official),a=n.clickWaypoint(g,{id:'start',waterId:'west',point:[48.01,-88.809]}),z=n.clickWaypoint(g,{id:'finish',waterId:'east',point:[48.01,-88.781]});
+ const r=n.paddleBetween(g,a,z,{shoreWeight:0});assert.equal(r.status,'ok');assert.equal(r.coverage,'evaluated-region-seams');assert.equal(r.legs.length,3);assert.ok(r.legs.every(l=>l.mode==='paddle'));
+ const exp=n.expeditionRoute(g,a,z,{waterOptions:{shoreWeight:0}});assert.equal(exp.status,'ok');assert.equal(exp.legs.length,3);
+ const noSeams=n.compilePaddleNetwork({...bundle,seams:[]},official);assert.equal(n.paddleBetween(noSeams,a,z).status,'no-water-region-connection');
+ const bad=structuredClone(bundle);bad.seams[0].to.point[1]+=.001;assert.throws(()=>n.compilePaddleNetwork(bad,official),/coordinate mismatch/);
+});

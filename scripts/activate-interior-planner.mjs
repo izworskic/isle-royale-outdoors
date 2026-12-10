@@ -1,0 +1,31 @@
+import {readFile,writeFile,copyFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+import {interiorReleasePin} from '../public/isle-royale-map/expedition-preview/interior-release-pin.mjs';
+import {interiorReleaseScopeError,interiorReceiptError,interiorApprovalRecordsError} from '../public/isle-royale-map/expedition-preview/interior-release.mjs';
+import {compilePaddleNetwork} from '../public/assets/isle-royale-paddle-network.mjs';
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+export async function activateInteriorPlanner(root){
+ if(interiorReleasePin===null)return false;
+ const preview=path.join(root,'isle-royale-map','expedition-preview'),dest=path.join(root,'isle-royale-map','expedition');
+ const files=['interior-release-network.json','interior-geography-receipt.json'];
+ const [data,receipt]=await Promise.all(files.map(f=>readFile(path.join(preview,f))));
+ if(hash(data)!==interiorReleasePin.networkSha256||hash(receipt)!==interiorReleasePin.receiptSha256)throw Error('Interior activation data or geography receipt pin mismatch');
+ const approval=JSON.parse(receipt),bundle=JSON.parse(data);
+ const receiptError=interiorReceiptError(approval,interiorReleasePin);if(receiptError)throw Error(receiptError);
+ if(bundle.revision!==interiorReleasePin.revision||bundle.reviewReceipt!==interiorReleasePin.receiptSha256)throw Error('Interior release revision or receipt pin mismatch');
+ const approvalError=interiorApprovalRecordsError(bundle,approval,interiorReleasePin);if(approvalError)throw Error(approvalError);
+ const scopeError=interiorReleaseScopeError(bundle);if(scopeError)throw Error(scopeError);
+ const official=JSON.parse(await readFile(path.join(root,'isle-royale-map','data','official-portages-2026.json'),'utf8'));
+ compilePaddleNetwork(bundle,official,{planning:true});
+ const allow=['planner.mjs','workspace-design.css','planning-symbols.mjs','access-symbols.mjs','atlas-landmarks.mjs','atlas-reference.json','cartography.mjs','interior-release.mjs','interior-release-pin.mjs',...files];
+ for(const file of allow)await copyFile(path.join(preview,file),path.join(dest,file));
+ let js=await readFile(path.join(dest,'planner.mjs'),'utf8');
+ // Never ship the candidate loader dependency. Public mode is fixed, not selected by query parameters.
+ js=js.replace("import {readOwnerReviewNetwork} from './owner-review-network.mjs';","").replace("const publicMode=location.pathname.includes('/expedition/')&&!location.pathname.includes('/expedition-preview/');","const publicMode=true;");
+ await writeFile(path.join(dest,'planner.mjs'),js);
+ let html=await readFile(path.join(preview,'planner.html'),'utf8');
+ html=html.replace('Isle Royale | Canoe expedition planner preview','Isle Royale | Canoe expedition planner').replace('This development preview is not publicly released.','Interior coverage is limited. Confirm actual landings and park rules.').replace('id="network-panel" open','id="network-panel" hidden').replace('Load the reviewed geographic network to begin.','Loading independently accepted planning geography…');
+ await writeFile(path.join(dest,'index.html'),html);
+ return true;
+}

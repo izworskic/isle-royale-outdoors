@@ -2,6 +2,7 @@ import {compileGraph,route} from './isle-royale-expedition-engine.mjs';
 import {compileWaterMask,shoreRoute} from './isle-royale-shore-routing.mjs';
 import {compilePaddleNetwork,paddleBetween,crossPortage,expeditionRoute,reachableCamps,seedFixedRoutes} from './isle-royale-paddle-network.mjs';
 import {requestDayEdit,applyDayEdit,requestViaEdit,applyViaEdit} from './isle-royale-trip-editor.mjs';
+import {rebuildCandidateTrip} from './isle-royale-sketch-edit.mjs';
 import {restoreTrip} from './isle-royale-trip-persistence.mjs';
 import {compareExpeditionRoutes} from './isle-royale-expedition-decisions.mjs';
 let graph=null, mask=null, network=null;
@@ -11,10 +12,11 @@ self.onmessage=({data:m})=>{
     if(m.type==='load'){graph=null;graph=compileGraph(m.graph);self.postMessage({id:m.id,status:'loaded',revision:graph.revision});}
     else if(m.type==='load-water'){mask=null;mask=compileWaterMask(m.mask);self.postMessage({id:m.id,status:'loaded-water',revision:mask.revision});}
     else if(m.type==='shore-route'){if(!mask)throw Error('Water mask not loaded');if(m.revision!==mask.revision)throw Error('Water mask revision changed');self.postMessage({id:m.id,...shoreRoute(mask,m.from,m.to,m.options)});}
-    else if(m.type==='load-network'){network=null;network=compilePaddleNetwork(m.bundle,m.official,{rehearsal:m.rehearsal===true});let precomputed=null;if(m.precomputed)precomputed=seedFixedRoutes(network,m.precomputed);self.postMessage({id:m.id,status:'loaded-network',revision:network.revision,precomputed});}
+    else if(m.type==='load-network'){network=null;network=compilePaddleNetwork(m.bundle,m.official,{rehearsal:m.rehearsal===true,planning:m.planning===true,sketch:m.sketch===true});let precomputed=null;if(m.precomputed)precomputed=seedFixedRoutes(network,m.precomputed);self.postMessage({id:m.id,status:'loaded-network',revision:network.revision,precomputed});}
     else if(m.type==='paddle-between'||m.type==='cross-portage'||m.type==='expedition-route'){if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');const result=m.type==='paddle-between'?paddleBetween(network,m.from,m.to,m.options):m.type==='expedition-route'?expeditionRoute(network,m.from,m.to,m.options):crossPortage(network,m.from,m.portageId,m.options);self.postMessage({id:m.id,...result});}
     else if(m.type==='compare-routes'){if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');self.postMessage({id:m.id,...compareExpeditionRoutes(network,m.from,m.to,m.options)});}
     else if(m.type==='reachable-camps'){if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');self.postMessage({id:m.id,...reachableCamps(network,m.from,m.options)});}
+    else if(m.type==='rebuild-candidate-trip'){if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');const trip=rebuildCandidateTrip(network,m.document,m.options);self.postMessage({id:m.id,status:'ok',revision:network.revision,tripRevision:m.tripRevision,trip});}
     else if(m.type==='restore-trip'){if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');self.postMessage({id:m.id,...restoreTrip(network,m.document)});}
     else if(m.type==='edit-via'){
       if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');

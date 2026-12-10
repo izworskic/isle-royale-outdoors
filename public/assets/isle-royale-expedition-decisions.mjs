@@ -24,14 +24,15 @@ export function exposureSummary(network,legs,{sampleMeters=75,maxSamples=4000,wi
  }
  return {sampled,measuredMiles,unknownMiles,maxSampledBoundaryMeters:sampled?maxBoundaryMeters:null,milesBeyond200m:sampled?over200Miles:null,coverage:unknownMiles>1e-8?'partial':sampled?'sampled':'unavailable',wind:wind?{...wind,basis:'visitor-entered scenario, not forecast',meanHeadwindComponentMph:windMiles?head/windMiles:null,meanCrosswindComponentMph:windMiles?cross/windMiles:null}:null,notice:'Sampled distance to mapped water boundary, not a safety rating. No wave, fetch, landing, shelter or current-weather assessment.'};
 }
-export function compareExpeditionRoutes(network,from,to,{prefs={},waterOptions={},wind=null,maxTotalSearches=96}={}){
+export function compareExpeditionRoutes(network,from,to,{prefs={},waterOptions={},wind=null,maxTotalSearches=96,sameWaterOnly=false}={}){
+ if(sameWaterOnly&&network.point(from).waterId!==network.point(to).waterId)return {status:'select-portage',revision:network.revision,results:[]};
  if(!Number.isInteger(maxTotalSearches)||maxTotalSearches<3||maxTotalSearches>128)throw Error('Invalid comparison search budget');
  const variants=[{id:'shoreline',label:'Shoreline preference',objective:'effort',shoreWeight:1.5},{id:'distance',label:'Distance priority',objective:'distance',shoreWeight:0},{id:'carry',label:'Carry effort priority',objective:'carry',shoreWeight:1.5}];
  const results=[],seen=new Map();let searches=0;
  for(let i=0;i<variants.length;i++){
   const v=variants[i],budget=Math.floor((maxTotalSearches-searches)/(variants.length-i));
   if(budget<1){results.push({...v,status:'budget-exceeded'});continue;}
-  const r=expeditionRoute(network,from,to,{prefs,objective:v.objective,waterOptions:{...waterOptions,shoreWeight:v.shoreWeight},maxSearches:Math.min(48,budget)});
+  const r=expeditionRoute(network,from,to,{prefs,objective:v.objective,waterOptions:{...waterOptions,shoreWeight:v.shoreWeight},maxSearches:Math.min(48,budget),avoidPortages:sameWaterOnly?[...network.ports.keys()]:[]});
   searches+=r.searches??0;
   if(r.status!=='ok'){results.push({...v,status:r.status});continue;}
   const fingerprint=JSON.stringify(r.legs.map(l=>[l.mode,l.officialPortageId??null,l.geometry]));

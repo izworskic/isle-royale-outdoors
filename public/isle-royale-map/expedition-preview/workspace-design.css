@@ -47,7 +47,16 @@ body[data-concept=gateway] #map{height:clamp(350px,60dvh,680px)}
 }
 
 /* Map-first actions stay next to the map rather than below it. */
-.route-toolbar{display:flex;gap:5px;flex-wrap:wrap;padding:0 12px 6px}.route-toolbar button{flex:1 1 auto;min-height:40px;padding:5px 9px;font-size:12px}.route-toolbar button[aria-pressed=true]{background:var(--pine);color:#fff;border-color:var(--pine)}.route-hint{padding:0 12px 7px;margin:0;font-size:12px;color:var(--muted)}
+.route-toolbar{display:flex;gap:5px;flex-wrap:wrap;padding:0 12px 6px}.route-toolbar button{flex:1 1 auto;min-height:40px;padding:5px 9px;font-size:12px}.route-toolbar button[aria-pressed=true]{background:var(--pine);color:#fff;border-color:var(--pine)}.route-hint{padding:0 12px 7px;margin:0;font-size:12px;color:var(--muted);pointer-events:none}
 @media(max-width:800px){.route-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:0 6px 5px}.route-toolbar button{min-height:44px;padding:5px;font-size:11px}.route-hint{padding:0 8px 5px;font-size:11px}#map,body[data-concept=gateway] #map{height:clamp(300px,46dvh,540px)}}
 
 .route-via{border:3px solid #fff;background:#246c8a;outline:2px solid #183a30;border-radius:50%;box-shadow:0 1px 4px #183a3066;cursor:grab}.route-via:active{cursor:grabbing}.leaflet-container .route-editable{cursor:crosshair}
+
+.sketch-controls{margin:8px 0 12px;padding:10px;border:1px solid #b5c5c8;border-radius:10px;display:grid;gap:6px}.sketch-controls[hidden]{display:none}.sketch-controls p{margin:0}.sketch-controls a{display:inline-block;padding:8px 0;font-weight:600}.sketch-edits{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.sketch-edits button{min-height:40px;flex:1 1 auto}.sketch-step{border-top:1px solid #d9e2e3;padding-top:5px}.sketch-step p{margin:4px 0;font-size:.9rem}
+
+#mobile-suggestion-controls{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-items:center}#mobile-suggestion-controls[hidden]{display:none}#mobile-estimate{font-size:12px}#mobile-suggestion-controls button{font-size:11px;min-height:36px}#mobile-live-link{grid-column:1/-1;font-size:12px;font-weight:650}.sketch-step button{min-height:44px}
+
+#open-live-sketch[hidden],#mobile-live-link[hidden]{display:none!important}
+
+/* Campground reference information, separate from route geometry. */
+.campground-directory{margin:8px 12px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}.campground-directory summary{cursor:pointer;min-height:32px;padding:5px 0;font-weight:650}.campground-directory .atlas-directory{max-height:220px}.campground-directory a,.campground-info a{color:#155d77;text-decoration:underline}.campground-info{font-size:13px;line-height:1.4;overflow-wrap:anywhere}.campground-info-title{display:block;font-size:15px;color:#183a30}.campground-info-note{font-size:12px;margin:5px 0;color:#43584e}.campground-facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;margin:8px 0}.campground-facts dt{font-weight:650}.campground-facts dd{margin:0;text-align:right}.campground-info button{width:100%;min-height:44px;margin-top:8px}.endpoint-camp{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:6px;background:#f7f8f2}.endpoint-camp summary{font-weight:650;cursor:pointer;margin-bottom:6px}.atlas-landmark[data-campground-id]{cursor:pointer}.atlas-landmark[data-campground-id]:focus-visible{outline:3px solid #217da1;outline-offset:2px}.leaflet-popup-content .campground-info p{margin:5px 0}

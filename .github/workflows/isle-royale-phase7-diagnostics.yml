@@ -1,0 +1,66 @@
+name: Isle Royale phase 7 full-region diagnostics
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/audit-isle-royale-phase7.py'
+      - 'scripts/audit-isle-royale-phase9-imagery.py'
+      - 'scripts/test-isle-royale-four-region-browser.mjs'
+      - '.github/workflows/isle-royale-phase7-diagnostics.yml'
+      - 'public/assets/isle-royale-*'
+      - 'public/isle-royale-map/expedition-preview/**'
+      - 'docs/isle-royale-phase10-review/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify immutable source and exact phase 6 evidence
+        run: |
+          set -euo pipefail
+          gh release download isle-royale-coastal-evidence-00581b664b05 --pattern coastal-source-evidence.zip
+          echo '7f58eafb403b07e35ecff0453476b6ce209ed99f67aa114a6da0b84ffc4d187d  coastal-source-evidence.zip' | sha256sum -c
+          unzip -q coastal-source-evidence.zip
+          gh api --paginate --slurp 'repos/izworskic/isle-royale-outdoors/releases/475959991/assets?per_page=100' > coastal-release-assets.json
+          gh release download isle-royale-unified-evidence-supplement-d784a7fa4674 --pattern interior-baseline.zip
+          echo '45eaf50e8bcbb54102a182015b2a5f4a526e6be8e4a7dcc4e7786e30ad3298d2  interior-baseline.zip' | sha256sum -c
+          gh api repos/izworskic/isle-royale-outdoors/actions/artifacts/16354483546/zip > phase6.zip
+          echo '8efe255dbb03192ae8b46a1af7805cba8d2919bc7b2af5acead1b21ee922c7b7  phase6.zip' | sha256sum -c
+          unzip -q phase6.zip -d phase6-input
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --disable-pip-version-check shapely==2.1.2 pyproj==3.7.2 pyogrio==0.12.1 geopandas==1.1.1 numpy==2.3.5 rasterio==1.5.0
+          npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund playwright@1.56.1 leaflet@1.9.4
+          npx playwright install --with-deps chromium
+      - name: Identify chart hazards, inventory interior evidence and compile candidate cycle
+        id: prepare
+        run: python scripts/audit-isle-royale-phase7.py coastal-source-archive phase7-evidence prepare phase6-input
+      - name: Exercise real four-region source water at four widths
+        run: node scripts/test-isle-royale-four-region-browser.mjs phase7-evidence
+      - name: Audit all actual returned coastal legs and chart attributes
+        if: always() && steps.prepare.outcome == 'success'
+        run: python scripts/audit-isle-royale-phase7.py coastal-source-archive phase7-evidence audit phase6-input
+      - name: Measure native imagery across actual complete cycle
+        run: python scripts/audit-isle-royale-phase9-imagery.py coastal-source-archive phase7-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase7-full-region-evidence
+          path: phase7-evidence/
+          retention-days: 90
+          if-no-files-found: warn

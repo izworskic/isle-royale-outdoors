@@ -13,7 +13,18 @@
       "point": [
         48.00896617305472,
         -88.73903321579363
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 3,
+        "shelters": 0,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 1
+      }
     },
     {
       "id": 14326,
@@ -22,7 +33,18 @@
       "point": [
         48.020240683786106,
         -88.92649065458008
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 4,
+        "shelters": 0,
+        "groupSites": 0,
+        "fireCode": "F",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 1
+      }
     },
     {
       "id": 14616,
@@ -31,7 +53,18 @@
       "point": [
         47.847660225143954,
         -89.18127610298151
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 5,
+        "shelters": 0,
+        "groupSites": 2,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 2
+      }
     },
     {
       "id": 14643,
@@ -40,7 +73,18 @@
       "point": [
         47.930625804487626,
         -89.03970323492561
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 4,
+        "shelters": 0,
+        "groupSites": 2,
+        "fireCode": "F",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 1
+      }
     },
     {
       "id": 14668,
@@ -49,7 +93,18 @@
       "point": [
         48.07462916013929,
         -88.69659021960933
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 3,
+        "shelters": 0,
+        "groupSites": 1,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 1
+      }
     },
     {
       "id": 14680,
@@ -58,7 +113,18 @@
       "point": [
         48.12408315007339,
         -88.65231222539562
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 1,
+        "shelters": 0,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 1
+      }
     },
     {
       "id": 14723,
@@ -67,7 +133,18 @@
       "point": [
         48.15055073768566,
         -88.5217741618338
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 1,
+        "shelters": 2,
+        "groupSites": 0,
+        "fireCode": "F",
+        "dockDepthFt": "6",
+        "generatorAllowed": false,
+        "foodLockers": 1
+      }
     },
     {
       "id": 14738,
@@ -76,7 +153,18 @@
       "point": [
         47.97000519264982,
         -88.97191314997282
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 7,
+        "shelters": 0,
+        "groupSites": 3,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 2
+      }
     },
     {
       "id": 14786,
@@ -85,7 +173,18 @@
       "point": [
         48.18453512770541,
         -88.42974228634714
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 1,
+        "shelters": 1,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": "8",
+        "generatorAllowed": false,
+        "foodLockers": 1
+      }
     },
     {
       "id": 14838,
@@ -94,7 +193,18 @@
       "point": [
         48.021068479103945,
         -88.85068498023458
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 5,
+        "shelters": 0,
+        "groupSites": 3,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 2
+      }
     },
     {
       "id": 14845,
@@ -103,7 +213,18 @@
       "point": [
         48.050982172227386,
         -88.82231018400233
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 5,
+        "shelters": 1,
+        "groupSites": 3,
+        "fireCode": "CR",
+        "dockDepthFt": "2",
+        "generatorAllowed": false,
+        "foodLockers": 2
+      }
     },
     {
       "id": 14874,
@@ -112,7 +233,18 @@
       "point": [
         48.09465404843214,
         -88.57223505502444
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 1,
+        "shelters": 2,
+        "groupSites": 0,
+        "fireCode": "CR",
+        "dockDepthFt": "10",
+        "generatorAllowed": true,
+        "foodLockers": 2
+      }
     },
     {
       "id": 14960,
@@ -121,7 +253,18 @@
       "point": [
         47.985290481064716,
         -88.80741109838952
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 0,
+        "shelters": 5,
+        "groupSites": 2,
+        "fireCode": "F",
+        "dockDepthFt": "3–6",
+        "generatorAllowed": true,
+        "foodLockers": 2
+      }
     },
     {
       "id": 14964,
@@ -130,7 +273,18 @@
       "point": [
         48.06122205880635,
         -88.64476763848016
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 2,
+        "shelters": 6,
+        "groupSites": 2,
+        "fireCode": "S",
+        "dockDepthFt": "8",
+        "generatorAllowed": false,
+        "foodLockers": 2
+      }
     },
     {
       "id": 14986,
@@ -139,7 +293,18 @@
       "point": [
         48.087438158122566,
         -88.7083702142178
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 3,
+        "shelters": 6,
+        "groupSites": 3,
+        "fireCode": "CR",
+        "dockDepthFt": "7",
+        "generatorAllowed": false,
+        "foodLockers": 3
+      }
     },
     {
       "id": 15025,
@@ -148,7 +313,18 @@
       "point": [
         48.1693496312985,
         -88.4779661730582
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 1,
+        "shelters": 2,
+        "groupSites": 0,
+        "fireCode": "F",
+        "dockDepthFt": "6",
+        "generatorAllowed": false,
+        "foodLockers": 1
+      }
     },
     {
       "id": 15040,
@@ -157,7 +333,18 @@
       "point": [
         48.03383816794303,
         -88.71843421918283
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 3,
+        "shelters": 0,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 1
+      }
     },
     {
       "id": 15086,
@@ -166,7 +353,18 @@
       "point": [
         48.00714316990917,
         -88.70815522594206
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 3,
+        "shelters": 0,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 1
+      }
     },
     {
       "id": 15102,
@@ -175,7 +373,18 @@
       "point": [
         48.12469214161857,
         -88.52843726397062
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 1,
+        "stayLimitPeriod": "June 1–September 21",
+        "tentSites": 4,
+        "shelters": 8,
+        "groupSites": 3,
+        "fireCode": "S",
+        "dockDepthFt": "9",
+        "generatorAllowed": false,
+        "foodLockers": 4
+      }
     },
     {
       "id": 15260,
@@ -184,7 +393,18 @@
       "point": [
         48.14473714046151,
         -88.55712115194731
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 1,
+        "stayLimitPeriod": "June 1–September 21",
+        "tentSites": 5,
+        "shelters": 0,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 1
+      }
     },
     {
       "id": 15382,
@@ -193,7 +413,18 @@
       "point": [
         48.09157315145843,
         -88.5948482485852
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 6,
+        "shelters": 16,
+        "groupSites": 3,
+        "fireCode": "S",
+        "dockDepthFt": "9",
+        "generatorAllowed": false,
+        "foodLockers": 6
+      }
     },
     {
       "id": 15448,
@@ -202,7 +433,18 @@
       "point": [
         48.05202916199369,
         -88.68176222656835
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 4,
+        "shelters": 0,
+        "groupSites": 2,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 2
+      }
     },
     {
       "id": 15790,
@@ -211,7 +453,18 @@
       "point": [
         48.15099714123127,
         -88.58792324248418
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 5,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 1,
+        "shelters": 6,
+        "groupSites": 0,
+        "fireCode": "F",
+        "dockDepthFt": "13",
+        "generatorAllowed": true,
+        "foodLockers": 1
+      }
     },
     {
       "id": 15881,
@@ -220,7 +473,18 @@
       "point": [
         47.98111339270393,
         -88.99371324040551
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 3,
+        "shelters": 0,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 1
+      }
     },
     {
       "id": 15915,
@@ -229,7 +493,18 @@
       "point": [
         47.88283152165716,
         -89.21620928709405
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 0,
+        "shelters": 2,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": "2–4",
+        "generatorAllowed": true,
+        "foodLockers": 1
+      }
     },
     {
       "id": 16000,
@@ -238,7 +513,18 @@
       "point": [
         47.91659221353131,
         -89.15589110064595
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–September 21",
+        "tentSites": 5,
+        "shelters": 10,
+        "groupSites": 4,
+        "fireCode": "S-W",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 4
+      }
     },
     {
       "id": 16059,
@@ -247,7 +533,18 @@
       "point": [
         48.02891616289974,
         -88.65041324132886
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 2,
+        "shelters": 4,
+        "groupSites": 1,
+        "fireCode": "F",
+        "dockDepthFt": "7",
+        "generatorAllowed": false,
+        "foodLockers": 2
+      }
     },
     {
       "id": 16071,
@@ -256,7 +553,18 @@
       "point": [
         48.10981915378777,
         -88.68585521663998
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 1,
+        "shelters": 1,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": "5",
+        "generatorAllowed": false,
+        "foodLockers": 1
+      }
     },
     {
       "id": 16331,
@@ -265,7 +573,18 @@
       "point": [
         48.064019162772176,
         -88.72414121154449
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 6,
+        "shelters": 0,
+        "groupSites": 3,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 2
+      }
     },
     {
       "id": 16373,
@@ -274,7 +593,18 @@
       "point": [
         48.129096939960704,
         -88.50311267176016
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 0,
+        "shelters": 2,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": "7",
+        "generatorAllowed": false,
+        "foodLockers": 1
+      }
     },
     {
       "id": 16447,
@@ -283,7 +613,18 @@
       "point": [
         47.934013295812186,
         -88.93990316460375
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 1,
+        "shelters": 0,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": "3–7",
+        "generatorAllowed": true,
+        "foodLockers": 1
+      }
     },
     {
       "id": 16475,
@@ -292,7 +633,18 @@
       "point": [
         47.90442651657212,
         -89.1741713974284
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 0,
+        "shelters": 3,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": "2–5",
+        "generatorAllowed": true,
+        "foodLockers": 2
+      }
     },
     {
       "id": 16589,
@@ -301,7 +653,18 @@
       "point": [
         47.88996500564385,
         -88.99822985294247
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 4,
+        "shelters": 2,
+        "groupSites": 3,
+        "fireCode": "CR",
+        "dockDepthFt": "2–6",
+        "generatorAllowed": false,
+        "foodLockers": 2
+      }
     },
     {
       "id": 16631,
@@ -310,7 +673,18 @@
       "point": [
         48.04303516444616,
         -88.70063422305809
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 2,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 3,
+        "shelters": 0,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 1
+      }
     },
     {
       "id": 16679,
@@ -319,7 +693,18 @@
       "point": [
         47.93487421274546,
         -89.1753100924246
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 3,
+        "stayLimitPeriod": "June 1–Labor Day",
+        "tentSites": 5,
+        "shelters": 0,
+        "groupSites": 0,
+        "fireCode": "S",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 1
+      }
     },
     {
       "id": 16723,
@@ -328,7 +713,18 @@
       "point": [
         48.14586413639691,
         -88.48707727431925
-      ]
+      ],
+      "campground": {
+        "stayLimitNights": 1,
+        "stayLimitPeriod": "June 1–September 21",
+        "tentSites": 11,
+        "shelters": 9,
+        "groupSites": 3,
+        "fireCode": "S-W",
+        "dockDepthFt": null,
+        "generatorAllowed": null,
+        "foodLockers": 6
+      }
     },
     {
       "id": 15276,
@@ -348,5 +744,21 @@
         -89.15713610029879
       ]
     }
-  ]
+  ],
+  "campgroundSource": {
+    "authority": "National Park Service",
+    "inventoryUrl": "https://www.nps.gov/isro/planyourvisit/camping.htm",
+    "tableUrl": "https://www.nps.gov/isro/planyourvisit/greenstone-campground-table.htm",
+    "publicationUrl": "https://www.nps.gov/isro/upload/Web-Accessible_Optimized_2026-Greenstone.pdf#page=6",
+    "publication": "2026 Greenstone, page 6",
+    "checked": "2026-12-10",
+    "lockerAsOf": "2026-06-25",
+    "count": 36,
+    "excludedNonCampgroundTableRows": [
+      "Rock Harbor Marina",
+      "Tobin Harbor Dock",
+      "Windigo/Ozaagaateng Dock"
+    ],
+    "locationNotice": "NPS Public POI campground reference coordinates retained unchanged; not surveyed access or landing locations."
+  }
 }

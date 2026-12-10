@@ -1,0 +1,9 @@
+# Owner planner correction — 2026-12-10
+
+Experience OS 2.1.0, Product Engineering OS 2.0, change-intake: continue PR #36, only open PR, high/critical risk due to geographic inference and export. The owner's actual preview verdict is a failed visitor-task acceptance, not a release approval.
+
+Published NPS portage identities and distances are the only deterministic anchors. Water geometries, seams, portage approaches, landings and travel times remain modeled/candidate; no candidate is promoted. Seven retained source-linked carry candidates can be explicitly selected at both ends for a sketch; the nine previously excluded carry candidates remain unavailable. No verified landing records exist; the empty accepted-landing state is disclosed. Four-region 103.70-mile suggestion is a user-loadable candidate itinerary; it is not the default or a verified multi-day itinerary.
+
+A new explicitly non-rehearsal live sketch preview uses the unchanged candidate evidence tier (not accepted planning or navigation). It saves intent and revalidates against pinned source evidence when restored; reorder/remove reconstructs an itinerary transactionally, retaining prior work on invalid connections and never inventing a carry. Exports are separate planning-estimate GPX/GeoJSON with notices and omitted carry gaps; no rehearsal export and no production pin change. Preview build stages the exact hashed phase 9 candidate bundle and plan from the durable phase 10 package. Production still removes preview assets and retains fail-closed activation.
+
+Owner confirmation and independent geographic receipt, imagery and landing acceptance remain open. Do not merge.

@@ -3,18 +3,21 @@ import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import {interiorDays,choosePlace,extendDay} from './isle-royale-browser-flow.mjs';
+import {interiorReviewScope} from '../public/isle-royale-map/expedition-preview/owner-review-network.mjs';
+import {execFileSync} from 'node:child_process';
 const root=path.resolve('public'),out='live-cartography-evidence';
+execFileSync(process.execPath,['--check',path.resolve(root,'isle-royale-map/expedition-preview/planner.mjs')],{stdio:'inherit'});
 await mkdir(out,{recursive:true});
+const atlasReference=await readFile(root+'/isle-royale-map/expedition-preview/atlas-reference.json');
+const officialPortages=await readFile(root+'/isle-royale-map/data/official-portages-2026.json');
 const pilot=process.argv.includes('--pilot');
 let candidate=null;
 if(pilot){
  const snapshot=JSON.parse(await readFile('routing-evidence/interactive-rehearsal-network.json','utf8'));
  if(snapshot.purpose!=='geographic-rehearsal-not-release'||snapshot.review!=='candidate-only')throw Error('Expected candidate-only evidence');
- const queue=JSON.parse(await readFile('routing-evidence/island-review-queue.json','utf8'));
- const clips=new Set(queue.water.filter(w=>w.artificialClip).map(w=>w.name));
- // Presentation metadata only; do not alter historical geometry or acceptance.
- for(const w of snapshot.water)if(clips.has(w.name))w.artificialClip=true;
- candidate=Buffer.from(JSON.stringify(snapshot));
+ // Retained visual regression uses the original snapshot, not fresh acquisition.
+ candidate=Buffer.from(JSON.stringify(interiorReviewScope(snapshot)));
 }
 const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(u.pathname));
@@ -24,6 +27,11 @@ const server=createServer(async(req,res)=>{try{
 }catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({headless:true});
+
+async function routeReferenceData(page){
+ await page.route('**/atlas-reference.json',route=>route.fulfill({status:200,contentType:'application/json',body:atlasReference}));
+ await page.route('**/official-portages-2026.json',route=>route.fulfill({status:200,contentType:'application/json',body:officialPortages}));
+}
 const url='http://127.0.0.1:'+server.address().port+'/isle-royale-map/expedition-preview/planner.html';
 const receipts=[];
 async function inspect(page,style,label,width,responses){
@@ -63,14 +71,16 @@ async function inspect(page,style,label,width,responses){
 }
 try{
  for(const width of [360,390,768,1440]){
-  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[],responses=[];
-  page.on('pageerror',e=>errors.push(e.message));
+  const page=await browser.newPage({viewport:{width,height:width<800?844:900}});const errors=[],responses=[],requestFailures=[],consoleErrors=[],localResponses=[];
+  page.on('pageerror',e=>errors.push({message:e.message,stack:e.stack}));page.on('dialog',d=>d.accept());page.on('requestfailed',r=>requestFailures.push({url:r.url(),errorText:r.failure()?.errorText}));page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text());});page.on('response',r=>{if(r.url().startsWith('http://127.0.0.1:'))localResponses.push({url:r.url(),status:r.status(),type:r.headers()['content-type']});});
   page.on('response',r=>{if(r.url().startsWith('https://basemap.nationalmap.gov/'))responses.push({url:r.url(),status:r.status(),image:(r.headers()['content-type']??'').startsWith('image/')});});
   // Only the Leaflet library is supplied locally for deterministic JS version.
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
   try{
+   await routeReferenceData(page);
    await page.goto(url+(pilot?'?rehearsal=1':''));
-   await page.waitForFunction(()=>document.querySelector('#landmark-state').dataset.state==='ready');
+   await page.waitForFunction(()=>['ready','unavailable'].includes(document.querySelector('#landmark-state').dataset.state),{},{timeout:15000});
+   const landmarkStatus=await page.locator('#landmark-state').getAttribute('data-state');assert.equal(landmarkStatus,'ready','Island reference load failed: '+JSON.stringify({landmarkStatus,errors,consoleErrors,requestFailures,localResponses}));
    assert.equal(await page.locator('#atlas-portage-directory li').count(),16);
    assert.ok(await page.locator('.atlas-landmark').count()>=2);
    await inspect(page,'topo','whole-island-topo',width,responses);
@@ -84,10 +94,10 @@ try{
     await page.locator('#network').setInputFiles({name:'candidate-rehearsal.json',mimeType:'application/json',buffer:candidate});
     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
     await inspect(page,'topo','pilot-topo',width,responses);
-    await page.locator('[data-place-id="arrival"]').click();
-    for(const [i,id] of ['west-chickenbone','richie-canoe','intermediate','wood','chippewa-area'].entries()){
-     await page.locator('[data-place-id="'+id+'"]').click();
-     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'),{},{timeout:60000});
+    await choosePlace(page,'arrival');assert.match(await page.locator('#status').innerText(),/Start set/);
+    const days=interiorDays.slice(0,5);
+    for(const [i,day] of days.entries()){
+     await extendDay(page,day);
      assert.ok(await page.locator('[data-route-day="'+(i+1)+'"][data-route-emphasis="active"]').count()>0);
      if(i>0)assert.ok(await page.locator('[data-route-emphasis="muted"]').count()>0);
      if(i<4){await page.locator('#end').click();await page.locator('#next').click();}else{
@@ -103,7 +113,7 @@ try{
     const entrance=page.locator('.planning-carry:visible').first();
     await entrance.waitFor({state:'visible'});await entrance.click();
     assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage \d+.*mi[\s\S]*Candidate approach; access not accepted/);
-    assert.equal(await page.getByRole('button',{name:'Route to this approach'}).isDisabled(),true);
+    assert.equal(await page.locator('.leaflet-popup-content button').isDisabled(),true);
     await page.locator('.leaflet-popup-close-button').click();
     await page.locator('#route-overview').click();
     assert.equal(await page.locator('[data-route-emphasis="muted"]').count(),0);
@@ -118,7 +128,7 @@ try{
    assert.deepEqual(errors,[]);
   }catch(e){
    await page.screenshot({path:out+'/failed-'+width+'.png',fullPage:true}).catch(()=>{});
-   receipts.push({width,status:'failed',error:e.message,basemapState:await page.locator('#basemap-state').getAttribute('data-state').catch(()=>null),coverage:await page.locator('#basemap-state').getAttribute('data-coverage').catch(()=>null),responses});throw e;
+   receipts.push({width,status:'failed',error:e.message,landmarkState:await page.locator('#landmark-state').getAttribute('data-state').catch(()=>null),basemapState:await page.locator('#basemap-state').getAttribute('data-state').catch(()=>null),coverage:await page.locator('#basemap-state').getAttribute('data-coverage').catch(()=>null),responses,errors,consoleErrors,requestFailures,localResponses});throw e;
   }finally{await page.close();}
  }
 }finally{

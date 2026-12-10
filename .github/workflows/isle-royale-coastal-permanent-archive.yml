@@ -1,0 +1,197 @@
+name: Permanent Isle Royale coastal evidence archive
+
+on:
+  push:
+    branches:
+      - release/interior-expedition-planning
+    paths:
+      - 'scripts/acquire-isle-royale-coastal-archive.py'
+      - 'scripts/inspect-isle-royale-coastal-archive.py'
+      - 'scripts/compile-isle-royale-superior-regions.py'
+      - 'scripts/audit-isle-royale-coastal-evidence.py'
+      - 'scripts/download-isle-royale-imagery-tiles.py'
+      - 'public/isle-royale-map/data/official-portages-2026.json'
+      - '.github/workflows/isle-royale-coastal-permanent-archive.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: isle-royale-coastal-evidence-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message || '', '[publish-coastal-evidence]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout exact evidence head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install pinned geospatial and raster inspection dependencies
+        run: |
+          python -m pip install --disable-pip-version-check pyshp==2.3.1 shapely==2.1.2 pyproj==3.7.2 pyogrio==0.12.1 geopandas==1.1.1 numpy==2.3.5 rasterio==1.5.0 Pillow==12.3.0
+
+      - name: Acquire original source bytes and retained interior baseline
+        run: python scripts/acquire-isle-royale-coastal-archive.py --out coastal-source-archive --head "${GITHUB_SHA}"
+
+      - name: Inspect shoreline, ENC, regional masks and portage evidence
+        run: |
+          python scripts/inspect-isle-royale-coastal-archive.py --archive coastal-source-archive --out coastal-source-archive
+          python scripts/compile-isle-royale-superior-regions.py --water coastal-source-archive/usgs-3dhp-water-features.json --out coastal-source-archive/superior-regions
+          python scripts/audit-isle-royale-coastal-evidence.py --archive coastal-source-archive --out coastal-source-archive --official public/isle-royale-map/data/official-portages-2026.json
+
+      - name: Create draft versioned evidence release
+        id: release
+        run: |
+          tag="isle-royale-coastal-evidence-${GITHUB_SHA:0:12}"
+          if gh release view "$tag" --json isDraft --jq .isDraft >/tmp/is-draft 2>/dev/null; then
+            if [ "$(cat /tmp/is-draft)" = "false" ]; then
+              echo "This exact-head evidence release is already published; refusing to replace it." >&2
+              exit 1
+            fi
+            gh release delete "$tag" --yes --cleanup-tag
+          fi
+          cat > release-notes.md <<EOF
+          # Isle Royale coastal evidence archive
+
+          **Archive status: HOLD. Candidate evidence only. This is not a route or navigation release.**
+
+          - Implementation head: ${GITHUB_SHA}
+          - Original NOAA 2022 RGBN raster TIFFs are preserved as individual release assets with SHA-256 hashes and inspection metadata.
+          - Source archive bundle preserves original source bytes, provenance, source dates, coverage, manifests, and candidate compiler outputs.
+          - MN0904A / CUSP reconciliation is historical survey geometry, not current shoreline certification.
+          - Portage access and corridor acceptance remains outstanding; Portage 6's published and mapped distances remain unresolved.
+          - Local 3DHP records retain NHD lineage; no new local EDH coverage is demonstrated.
+          - No sheltered/exposed safety classification is assigned to unreviewed coastline.
+          - GPX and GeoJSON navigation exports remain disabled.
+          - The corridor-level geographic receipt remains deferred until the entire coastal-plus-interior network is reviewed.
+
+          This release permanently versions evidence; it does not authorize visitor routing or navigation.
+          EOF
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Isle Royale Coastal Evidence — ${GITHUB_SHA:0:12}" --notes-file release-notes.md
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Upload source archive and initial audit
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          zip -qr coastal-source-evidence.zip coastal-source-archive
+          gh release upload "$RELEASE_TAG" coastal-source-evidence.zip coastal-source-archive/manifest.json coastal-source-archive/selected-imagery-tiles.json coastal-source-archive/coastal-evidence-audit.json coastal-source-archive/coastal-evidence-audit.md --clobber
+
+      - name: Download, hash and inspect all 132 original NOAA imagery tiles
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          python scripts/download-isle-royale-imagery-tiles.py --archive coastal-source-archive --out coastal-source-archive/imagery-review --release-tag "$RELEASE_TAG" --max-workers 3 --expected-count 132
+
+      - name: Rebuild final evidence audit after raster inspection
+        run: python scripts/audit-isle-royale-coastal-evidence.py --archive coastal-source-archive --out coastal-source-archive --official public/isle-royale-map/data/official-portages-2026.json
+
+      - name: Require complete source and imagery evidence before publishing archive
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          p=pathlib.Path("coastal-source-archive/coastal-evidence-audit.json")
+          d=json.loads(p.read_text())
+          coverage=d["regionalMasks"].get("maskCoverage") or {}
+          checks={
+            "MN0904A/CUSP reconciliation": d["surveyReconciliation"].get("status")=="accepted-historical-source-reconciliation-only",
+            "ENC S-57 inspection": d["enc"].get("status")=="reviewed-source-layer-inventory-not-corridor-cleared",
+            "132 original imagery tiles": d["imagery"].get("status")=="original-tiles-inspected" and d["imagery"].get("downloadedTiles")==132,
+            "four regional masks": len(d["regionalMasks"].get("regions") or {})==4,
+            "five physical region seams": len(d["regionalMasks"].get("seams") or [])==5,
+            "500 m coastal buffer covered": isinstance(coverage.get("missingSqM"),(int,float)) and coverage["missingSqM"]<=1
+          }
+          for name,ok in checks.items(): print(("PASS" if ok else "FAIL")+": "+name)
+          if not all(checks.values()):sys.exit(1)
+          print("Archive evidence complete. Geographic and portage acceptance remains HOLD.")
+          PY
+
+      - name: Create permanent release index and final source bundle
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          python - <<'PY'
+          import datetime,hashlib,json,os,pathlib
+          root=pathlib.Path("coastal-source-archive")
+          audit=json.loads((root/"coastal-evidence-audit.json").read_text())
+          manifest=(root/"manifest.json").read_bytes()
+          index={
+            "schemaVersion":1,
+            "archiveStatus":"HOLD",
+            "routeReleaseAuthorized":False,
+            "releaseTag":os.environ["RELEASE_TAG"],
+            "implementationHead":os.environ["GITHUB_SHA"],
+            "createdAt":datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "sourceManifestSha256":hashlib.sha256(manifest).hexdigest(),
+            "evidence":{
+              "surveyReconciliation":audit["surveyReconciliation"].get("status"),
+              "encInspection":audit["enc"].get("status"),
+              "imagerySelectedTiles":audit["imagery"].get("selectedTileCount"),
+              "imageryDownloadedTiles":audit["imagery"].get("downloadedTiles"),
+              "regionalMasks":len(audit["regionalMasks"].get("regions") or {}),
+              "regionalSeams":len(audit["regionalMasks"].get("seams") or []),
+              "edh":audit["edh"].get("status"),
+              "portages":audit["portages"].get("status")
+            },
+            "restrictions":["candidate evidence only","no navigation or safety certification","no sheltered/exposed classifications for unreviewed coastline","GPX/GeoJSON navigation exports disabled","corridor-level geographic receipt deferred"]
+          }
+          pathlib.Path("coastal-evidence-release-index.json").write_text(json.dumps(index,indent=2)+"\n")
+          PY
+          rm -f coastal-source-evidence.zip
+          zip -qr coastal-source-evidence.zip coastal-source-archive
+          gh release upload "${{ steps.release.outputs.tag }}" coastal-source-evidence.zip coastal-evidence-release-index.json coastal-source-archive/manifest.json coastal-source-archive/coastal-evidence-audit.json coastal-source-archive/coastal-evidence-audit.md coastal-source-archive/imagery-review/imagery-inspection.json coastal-source-archive/imagery-review/contact-sheet.jpg coastal-source-archive/imagery-review/tile-thumbnails.zip --clobber
+
+      - name: Publish permanent versioned evidence archive
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          gh release edit "$RELEASE_TAG" --draft=false
+          gh release view "$RELEASE_TAG" --json url,name,tagName,isDraft,assets > release-verification.json
+          python - <<'PY'
+          import json,pathlib,sys
+          release=json.loads(pathlib.Path("release-verification.json").read_text())
+          selected=json.loads(pathlib.Path("coastal-source-archive/selected-imagery-tiles.json").read_text())
+          expected={pathlib.Path((x.get("attributes") or {}).get("url","")).name for x in selected}
+          assets=release.get("assets",[])
+          actual={x.get("name") for x in assets}
+          tiffs={x for x in actual if x and x.lower().endswith(".tif")}
+          required={"coastal-source-evidence.zip","coastal-evidence-release-index.json","imagery-inspection.json","contact-sheet.jpg","tile-thumbnails.zip","coastal-evidence-audit.json","manifest.json"}
+          missing=sorted((expected|required)-actual)
+          checks={
+            "release is published":release.get("isDraft") is False,
+            "132 original TIFF assets":len(tiffs)==132 and expected<=actual,
+            "archive and inspection assets":not missing,
+            "all assets nonzero":all(x.get("size",0)>0 for x in assets)
+          }
+          for name,ok in checks.items():print(("PASS" if ok else "FAIL")+": "+name)
+          if not all(checks.values()):
+            print("Missing assets:",missing);sys.exit(1)
+          print("Verified permanent release:",release.get("url"))
+          PY
+
+      - name: Retain temporary CI evidence copy
+        uses: actions/upload-artifact@v4
+        with:
+          name: isle-royale-coastal-evidence-${{ github.sha }}
+          path: |
+            coastal-source-archive/
+            coastal-source-evidence.zip
+            coastal-evidence-release-index.json
+          if-no-files-found: error
+          retention-days: 90

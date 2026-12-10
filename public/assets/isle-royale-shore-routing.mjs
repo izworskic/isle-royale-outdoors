@@ -49,40 +49,65 @@ function nearest(tree,p,best,spend){
 }
 const noop=()=>{};
 export function compileWaterMask(input){
- if(input?.schemaVersion!==1||input.units!=='meters'||typeof input.revision!=='string'||!input.revision||typeof input.evidenceId!=='string'||!input.evidenceId||!Array.isArray(input.rings)||input.rings.length<1||input.rings.length>400)throw Error('Invalid water-mask contract');
- let count=0;const rings=input.rings.map(r=>{
-  if(!Array.isArray(r)||r.length<4||!r.every(valid)||distance(r[0],r.at(-1))!==0)throw Error('Invalid closed water ring');
-  count+=r.length;if(count>50000)throw Error('Water-mask vertex budget exceeded');
-  return r.slice(0,-1).map(p=>[...p]);
+ if(Array.isArray(input?.polygons)&&input.rings!==undefined)throw Error('Ambiguous water-mask geometry');
+ const source=Array.isArray(input?.polygons)?input.polygons:[{rings:input?.rings}];
+ if(input?.schemaVersion!==1||input.units!=='meters'||typeof input.revision!=='string'||!input.revision||typeof input.evidenceId!=='string'||!input.evidenceId||!source.length||source.length>100)throw Error('Invalid water-mask contract');
+ let count=0;
+ const polygons=source.map((poly,index)=>{
+  const rings=poly?.rings;
+  if(!Array.isArray(rings)||rings.length<1||rings.length>400)throw Error('Invalid water polygon');
+  return rings.map(r=>{
+   if(!Array.isArray(r)||r.length<4||!r.every(valid)||distance(r[0],r.at(-1))!==0)throw Error('Invalid closed water ring');
+   count+=r.length;if(count>50000)throw Error('Water-mask vertex budget exceeded');
+   return r.slice(0,-1).map(p=>[...p]);
+  });
  });
- const edges=rings.flatMap((r,ring)=>r.map((a,i)=>{const b=r[(i+1)%r.length];return {a,b,ring,box:[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]};}));
- const outer=rings[0], bounds=[Math.min(...outer.map(p=>p[0])),Math.min(...outer.map(p=>p[1])),Math.max(...outer.map(p=>p[0])),Math.max(...outer.map(p=>p[1]))];
- const tree=edgeTree([...edges]);
- const inside=(p,spend=noop)=>{
-  if(!valid(p)||p[0]<bounds[0]||p[0]>bounds[2]||p[1]<bounds[1]||p[1]>bounds[3])return false;
-  const parity=new Set();
+ const artificial=new Set();
+ if(input.artificialEdges!==undefined){
+  if(!Array.isArray(input.artificialEdges)||input.artificialEdges.length>50000)throw Error('Invalid artificial edge index');
+  for(const ref of input.artificialEdges){
+   if(!Array.isArray(ref)||ref.length!==3||!ref.every(Number.isInteger))throw Error('Invalid artificial edge reference');
+   const [polygon,ring,edge]=ref;
+   if(!polygons[polygon]||!polygons[polygon][ring]||edge<0||edge>=polygons[polygon][ring].length)throw Error('Artificial edge reference outside mask');
+   const key=ref.join(':');if(artificial.has(key))throw Error('Duplicate artificial edge reference');artificial.add(key);
+  }
+ }
+ const edges=polygons.flatMap((rings,polygon)=>rings.flatMap((r,ring)=>r.map((a,i)=>{
+  const b=r[(i+1)%r.length],isArtificial=artificial.has([polygon,ring,i].join(':'));
+  return {a,b,polygon,ring,artificial:isArtificial,box:[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]};
+ })));
+ const outers=polygons.map(r=>r[0]),all=outers.flat();
+ const bounds=[Math.min(...all.map(p=>p[0])),Math.min(...all.map(p=>p[1])),Math.max(...all.map(p=>p[0])),Math.max(...all.map(p=>p[1]))];
+ const tree=edgeTree([...edges]),shoreEdges=edges.filter(e=>!e.artificial);
+ if(!shoreEdges.length)throw Error('Water mask has no physical shoreline edges');
+ const shoreTree=edgeTree([...shoreEdges]);
+ const componentAt=(p,spend=noop)=>{
+  if(!valid(p)||p[0]<bounds[0]||p[0]>bounds[2]||p[1]<bounds[1]||p[1]>bounds[3])return -1;
+  const parity=new Map();
   const boundary=visit(tree,[p[0],p[1],bounds[2],p[1]],e=>{
-   const {a,b,ring}=e;
+   const {a,b,polygon,ring}=e;
    if(on(a,b,p))return true;
    if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]){
-    if(parity.has(ring))parity.delete(ring);else parity.add(ring);
+    let set=parity.get(polygon);if(!set){set=new Set();parity.set(polygon,set);}
+    if(set.has(ring))set.delete(ring);else set.add(ring);
    }
    return false;
   },spend);
-  return !boundary&&parity.has(0)&&parity.size===1;
+  if(boundary)return -1;
+  for(const [polygon,set] of parity)if(set.has(0)&&set.size===1)return polygon;
+  return -1;
  };
+ const inside=(p,spend=noop)=>componentAt(p,spend)>=0;
  const clear=(a,b,spend=noop)=>inside(a,spend)&&inside(b,spend)&&!visit(tree,[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])],e=>intersects(a,b,e.a,e.b),spend);
- const shore=(p,spend=noop)=>nearest(tree,p,Infinity,spend);
+ const shore=(p,spend=noop)=>nearest(shoreTree,p,Infinity,spend);
  const clearWithMargin=(a,b,margin,spend=noop)=>{
   if(!Number.isFinite(margin)||margin<0||margin>100)throw Error('Invalid modeled margin');
   if(!clear(a,b,spend))return false;
   if(!margin)return true;
   const box=[Math.min(a[0],b[0])-margin,Math.min(a[1],b[1])-margin,Math.max(a[0],b[0])+margin,Math.max(a[1],b[1])+margin];
-  // For disjoint 2-D segments their minimum separation occurs at an endpoint.
-  // The original boundary intersection predicate above handles crossings.
-  return !visit(tree,box,e=>Math.min(pointSegment(a,e.a,e.b),pointSegment(b,e.a,e.b),pointSegment(e.a,a,b),pointSegment(e.b,a,b))<margin,spend);
+  return !visit(shoreTree,box,e=>Math.min(pointSegment(a,e.a,e.b),pointSegment(b,e.a,e.b),pointSegment(e.a,a,b),pointSegment(e.b,a,b))<margin,spend);
  };
- return {revision:input.revision,evidenceId:input.evidenceId,bounds,inside,clear,clearWithMargin,shore,edgeCount:edges.length,indexed:true};
+ return {revision:input.revision,evidenceId:input.evidenceId,bounds,inside,componentAt,clear,clearWithMargin,shore,edgeCount:edges.length,indexed:true,polygonCount:polygons.length,shoreEdgeCount:shoreEdges.length,artificialEdgeCount:artificial.size};
 }
 class Queue{
  constructor(){this.a=[];}

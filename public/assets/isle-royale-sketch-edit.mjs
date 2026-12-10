@@ -1,0 +1,69 @@
+import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,restDay,dayExtensions} from './isle-royale-trip-editor.mjs';
+import {paddleBetween,crossPortage} from './isle-royale-paddle-network.mjs';
+export const NOTICE='Planning estimate, not a navigation route';
+const same=(a,b)=>a?.id===b?.id&&a?.waterId===b?.waterId&&a?.point?.[0]===b?.point?.[0]&&a?.point?.[1]===b?.point?.[1];
+const rawPoint=p=>({id:p.id,waterId:p.waterId,point:[...p.point]});
+const copy=x=>structuredClone(x);
+export function candidateIntent(trip,revision){
+ if(!trip.sketch&&!trip.rehearsal)throw Error('Not a candidate planning trip');
+ return {format:'isle-royale-candidate-plan',version:1,notice:NOTICE,networkRevision:revision,mode:trip.rehearsal?'rehearsal':'live-sketch',prefs:copy(trip.prefs),start:trip.days.length?rawPoint(trip.days[0].waypoints[0]):null,days:trip.days.map(d=>{
+  const extensions=dayExtensions(d,{rehearsal:true});
+  return {ended:d.ended,restDay:d.restDay===true,steps:d.waypoints.slice(1).map((to,i)=>{
+   const carries=extensions[i].filter(l=>l.mode==='portage');
+   if(carries.length>1)throw Error('Explicit carry sequence required');
+   return {to:rawPoint(to),...(carries.length?{portageId:carries[0].officialPortageId}:{})};
+  })};
+ }),finished:trip.finished};
+}
+export function editCandidateIntent(doc,dayIndex,index,action){
+ const v=copy(doc),finalEnded=doc.days.at(-1)?.ended===true,d=v.days[dayIndex];if(!d)throw Error('Day not found');
+ if(action==='day-up'||action==='day-down'){const i=dayIndex+(action==='day-up'?-1:1);if(i<0||i>=v.days.length)throw Error('Day cannot move further');[v.days[dayIndex],v.days[i]]=[v.days[i],v.days[dayIndex]];}
+ else if(action==='day-remove'){v.days.splice(dayIndex,1);}
+ else if(action==='remove'){if(!d.steps[index])throw Error('Waypoint not found');d.steps.splice(index,1);}
+ else if(action==='up'||action==='down'){const j=index+(action==='up'?-1:1);if(!d.steps[index]||!d.steps[j])throw Error('Waypoint cannot move further');[d.steps[index],d.steps[j]]=[d.steps[j],d.steps[index]];}
+ else throw Error('Unknown edit');
+ if(!v.days.length){v.finished=false;v.days.push({ended:false,restDay:false,steps:[]});return v;}
+ for(let i=0;i<v.days.length;i++){const day=v.days[i];day.ended=i<v.days.length-1||v.finished||finalEnded||day.restDay;if(!day.steps.length&&!day.restDay&&day.ended)throw Error('An empty travel day cannot be closed; remove the day instead.');}
+ return v;
+}
+export function rebuildCandidateTrip(network,doc,options={}){
+ if(!(network.sketch||network.rehearsal)||doc?.format!=='isle-royale-candidate-plan'||doc.version!==1||doc.notice!==NOTICE||doc.networkRevision!==network.revision||doc.mode!==(network.rehearsal?'rehearsal':'live-sketch')||!Array.isArray(doc.days)||doc.days.length>60||typeof doc.finished!=='boolean')throw Error('Candidate plan or evidence revision mismatch');
+ let trip=newTrip(doc.prefs,{sketch:network.sketch,rehearsal:network.rehearsal});
+ if(!doc.start){if(doc.days.length||doc.finished)throw Error('Missing trip start');return trip;}
+ if(!doc.days.length)throw Error('Missing travel day');
+ const known=new Map(network.places);for(const p of network.ports.values())for(const q of [p.entry,p.exit])known.set(q.id,q);
+ const resolve=p=>{const q=known.get(p?.id);if(q){if(!same(q,p))throw Error('Source anchor changed');return q;}return network.point(p);};
+ trip=startTrip(trip,resolve(doc.start));let count=0;
+ for(const [i,d] of doc.days.entries()){
+  if(i)trip=nextDay(trip);
+  if(!Array.isArray(d.steps)||typeof d.ended!=='boolean'||typeof d.restDay!=='boolean'||(count+=d.steps.length)>200)throw Error('Invalid or excessive day steps');
+  for(const step of d.steps){
+   const to=resolve(step.to),from=trip.days.at(-1).waypoints.at(-1);
+   let r;
+   if(step.portageId){
+    const port=network.ports.get(step.portageId);
+    if(!port)throw Error('Excluded or unavailable official portage');
+    const entry=same(to,port.exit)?port.entry:same(to,port.entry)?port.exit:null;
+    if(!entry)throw Error('Carry exit differs from source anchor');
+    r=crossPortage(network,from,step.portageId,{...options,entryId:entry.id});
+   }else r=paddleBetween(network,from,to,options);
+   if(r.status!=='ok')throw Error('Cannot connect requested waypoint: '+r.status);
+   const a=appendExtension(trip,requestExtension(trip,to),r);if(a.status!=='ok')throw Error('Invalid route continuity: '+a.status);trip=a.trip;
+  }
+  if(d.restDay){if(!d.ended||d.steps.length||i===doc.days.length-1&&doc.finished)throw Error('Invalid rest day');trip=restDay(trip);}
+  else if(d.ended){if(!d.steps.length)throw Error('Empty travel day');const p=trip.days.at(-1).waypoints.at(-1);trip=endDay(trip,{overnightCandidate:p.kind==='campground'&&p.overnightCandidate===true,finish:doc.finished&&i===doc.days.length-1});}
+  else if(i!==doc.days.length-1||doc.finished)throw Error('Invalid day boundary');
+ }
+ return trip;
+}
+function requireSketch(trip){if(trip.rehearsal||!trip.sketch||!trip.days.some(d=>d.legs.length))throw Error('Only non-rehearsal live planning sketches can export');}
+const xml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+export function sketchGeoJSON(trip,revision){
+ requireSketch(trip);
+ return {type:'FeatureCollection',properties:{notice:NOTICE,networkRevision:revision,geography:'candidate-only',navigationGrade:false},features:trip.days.flatMap((d,i)=>d.legs.map(l=>({type:'Feature',properties:{notice:NOTICE,day:i+1,mode:l.mode,miles:l.miles,distanceBasis:l.mode==='portage'?'official published carry distance; alignment and approaches candidate-only':'modeled water distance',evidenceId:l.evidenceId,officialPortageId:l.officialPortageId??null,accessGapsMeters:l.accessGapsMeters??null,geography:'candidate-only',navigationGrade:false},geometry:{type:'LineString',coordinates:l.geometry.map(p=>[p[1],p[0]])}})))};
+}
+export function sketchGPX(trip,revision){
+ requireSketch(trip);
+ const tracks=trip.days.flatMap((d,i)=>d.legs.map((l,j)=>'<trk><name>Planning estimate · day '+(i+1)+' '+xml(l.mode)+' '+(j+1)+'</name><desc>'+xml(NOTICE+'; candidate-only geometry. '+(l.mode==='portage'?'Official carry '+l.officialPortageId+'; approach gaps omitted: '+l.accessGapsMeters?.join(', ')+' m.':'Modeled water leg.'))+'</desc><trkseg>'+l.geometry.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"></trkpt>').join('')+'</trkseg></trk>')).join('');
+ return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Isle Royale planning sketch" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>'+xml(NOTICE+'; candidate-only source geometry; '+revision)+'</desc></metadata>'+tracks+'</gpx>';
+}

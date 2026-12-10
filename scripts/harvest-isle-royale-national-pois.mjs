@@ -1,4 +1,4 @@
-import {getJSON} from '../public/assets/isle-royale-water-source.mjs';
+import {getSourceJSON as getJSON} from './isle-royale-source-fetch.mjs';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const dir=process.argv[2]??'routing-evidence';await mkdir(dir,{recursive:true});

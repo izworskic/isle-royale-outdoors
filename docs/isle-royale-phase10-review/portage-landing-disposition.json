@@ -1,0 +1,167 @@
+{
+  "reviewedImplementationCommit": "d31cf510d7d013fcf80876af9baa15b34097d353",
+  "routeLegCount": 9,
+  "routeMode": "paddle-only",
+  "acceptedPortages": [],
+  "acceptedLandings": [],
+  "portages": [
+    {
+      "number": 1,
+      "label": "Malone Bay - Siskiwit Lake",
+      "officialMiles": 0.3,
+      "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+      "evidence": "Candidate trail 0.518 mi; rejected object 7552 corresponds to P2, candidate object 9010 exceeds NPS 0.3 mi; no verified carry endpoints."
+    },
+    {
+      "number": 2,
+      "label": "Siskiwit Lake - Intermediate Lake",
+      "officialMiles": 0.4,
+      "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+      "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+    },
+    {
+      "number": 3,
+      "label": "Intermediate Lake - Lake Richie",
+      "officialMiles": 0.6,
+      "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+      "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+    },
+    {
+      "number": 4,
+      "label": "Wood Lake - Lake Whittlesey",
+      "officialMiles": 0.6,
+      "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+      "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+    },
+    {
+      "number": 5,
+      "label": "Lake Whittlesey - Chippewa Harbor",
+      "officialMiles": 0.6,
+      "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+      "evidence": "Candidate 0.5573 mi is named-area proximity only; exact landing pair and water approach unresolved."
+    },
+    {
+      "number": 6,
+      "label": "Chippewa Harbor - Lake Richie",
+      "officialMiles": 1.2,
+      "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+      "evidence": "Candidate mainline 2.1634 mi plus 0.023 mi access = 2.1864 mi, versus NPS 1.2 mi; neither mapped alignment nor creek approved."
+    },
+    {
+      "number": 7,
+      "label": "Moskey Basin - Lake Richie",
+      "officialMiles": 2,
+      "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+      "evidence": "Candidate combined 2.3004 mi; nearest water gap 7.75 m is not an identified carry landing; access unresolved."
+    },
+    {
+      "number": 8,
+      "label": "Lake Richie - Lake LeSage",
+      "officialMiles": 0.6,
+      "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+      "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+    },
+    {
+      "number": 9,
+      "label": "Lake LeSage - Lake Livermore",
+      "officialMiles": 0.4,
+      "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+      "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+    },
+    {
+      "number": 10,
+      "label": "Lake Livermore - Chickenbone Lake",
+      "officialMiles": 0.2,
+      "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+      "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+    },
+    {
+      "number": 11,
+      "label": "Chickenbone Lake - McCargoe Cove",
+      "officialMiles": 1.2,
+      "disposition": "NOT_USED_IN_COASTAL_CYCLE_PRESERVED_INTERIOR",
+      "evidence": "Interior-water connector; none of the nine returned coastal legs is a portage. Preserve in interior implementation; not proposed as coastal carry."
+    },
+    {
+      "number": 12,
+      "label": "Pickerel Cove",
+      "officialMiles": 0.1,
+      "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+      "evidence": "No defensible source-linked trail with two corroborated landing endpoints among 71 enumerated trail parts; NPS label alone does not establish mapped geometry."
+    },
+    {
+      "number": 13,
+      "label": "Lane Cove - Stockly Bay",
+      "officialMiles": 0.1,
+      "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+      "evidence": "Candidate 0.0483 mi not independently tied to two landings; 2.3334 mi Lane Cove hiking trail is unrelated and its inland end is not a portage landing."
+    },
+    {
+      "number": 14,
+      "label": "Five Finger Bay - Duncan Bay",
+      "officialMiles": 0.2,
+      "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+      "evidence": "Candidate 0.1036 mi; both named zones corroborated, but exact landing access was not reviewed."
+    },
+    {
+      "number": 15,
+      "label": "Duncan Bay - Tobin Harbor",
+      "officialMiles": 0.8,
+      "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+      "evidence": "Candidate 0.7406 mi; named zones corroborated, but physical landing access remains unverified."
+    },
+    {
+      "number": 16,
+      "label": "Tobin Harbor - Rock Harbor",
+      "officialMiles": 0.2,
+      "disposition": "EXCLUDED_FROM_COASTAL_CYCLE",
+      "evidence": "Candidate 0.2325 mi; ENC US4MI2VG OBSTRN LNAM 02262B37A2991552 is 11.471 m from candidate centerline and intersects the 50 m diagnostic buffer. It does not directly intersect the centerline; do not characterize as a demonstrated collision or whole-corridor exclusion."
+    }
+  ],
+  "routeStops": [
+    {
+      "id": "start-finish",
+      "region": "north-shore",
+      "coordinates": [
+        48.09131792433391,
+        -88.75087272465926
+      ],
+      "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+      "reason": "In-water route start/finish waypoint; no source-linked shore access or campground ID."
+    },
+    {
+      "id": "western-stop",
+      "region": "western",
+      "coordinates": [
+        47.87535992368036,
+        -89.26863345331049
+      ],
+      "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+      "reason": "In-water diagnostic waypoint; no source-linked shore access or campground ID."
+    },
+    {
+      "id": "south-shore-stop",
+      "region": "south-shore",
+      "coordinates": [
+        47.952754289099005,
+        -88.80777612047429
+      ],
+      "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+      "reason": "In-water diagnostic waypoint; no source-linked shore access or campground ID."
+    },
+    {
+      "id": "northeastern-stop",
+      "region": "northeastern",
+      "coordinates": [
+        48.16657620488947,
+        -88.40913061564602
+      ],
+      "disposition": "EXCLUDED_FROM_LANDING_ACCEPTANCE",
+      "reason": "In-water diagnostic waypoint; no source-linked shore access or campground ID."
+    }
+  ],
+  "landingDisposition": "No landing pair occurs in the corrected nine-leg route. All nine legs are paddle legs; the four named regional stops are in-water routing waypoints, not shore landings or campgrounds.",
+  "status": "DISPOSITIONS_COMPLETE_ACCEPTANCE_WITHHELD",
+  "scopeNote": "EXCLUDED_FROM_COASTAL_CYCLE does not invalidate an official NPS portage. P2/P3/P4/P8/P9/P10/P11 remain preserved in the interior implementation and are simply not used by this coastal route.",
+  "overnightNote": "No designated overnight campground, dock, anchorage or permit arrangement is linked to these waypoints. NPS requires permits for overnight stays. The route is therefore not an accepted multi-day expedition itinerary."
+}

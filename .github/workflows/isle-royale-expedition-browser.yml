@@ -3,29 +3,38 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'scripts/isle-royale-browser-flow.mjs'
       - 'public/isle-royale-map/expedition-preview/**'
       - 'public/assets/isle-royale-*'
+      - 'docs/isle-royale-phase10-review/**'
       - 'scripts/test-isle-royale-expedition-browser.mjs'
+      - 'scripts/test-isle-royale-live-sketch-browser.mjs'
+      - 'scripts/stage-coastal-preview.mjs'
       - '.github/workflows/isle-royale-expedition-browser.yml'
 permissions:
   contents: read
 concurrency:
   group: isle-royale-browser-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund playwright@1.56.1 leaflet@1.9.4
       - run: npx playwright install --with-deps chromium
       - run: node scripts/test-isle-royale-expedition-browser.mjs
+      - name: Stage exact preview evidence
+        run: node scripts/stage-coastal-preview.mjs
+      - name: Build and edit live sketch in four browser widths
+        run: node scripts/test-isle-royale-live-sketch-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
