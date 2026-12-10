@@ -80,34 +80,32 @@ function cacheLeg(network,key,leg){
  cache.set(key,structuredClone(leg));network.cacheVertices+=geometry.length;
 }
 export function paddleBetween(network,from,to,options={}){
- const a=network.point(from),b=network.point(to);
+ const a=network.point(from),b=network.point(to),debug=options.diagnostics===true;
  if(a.waterId!==b.waterId)return a.waterBodyId===b.waterBodyId?paddleAcrossRegions(network,a,b,options):{status:'select-portage',legs:[]};
  if(same(a.point,b.point))return {status:a.id===b.id?'same-point':'coincident-waypoints',legs:[]};
  const w=network.waters.get(a.waterId);
- // Geometry cache belongs to one immutable compiled network. Key includes exact endpoints
- // and every supported search option; pace and waypoint IDs are deliberately not geometry inputs.
- const key=cacheKey(a,b,options);
- const cache=network.routeCache;
+ const key=cacheKey(a,b,options),cache=network.routeCache;
  if(cache.has(key)){
   const hit=cache.get(key);cache.delete(key);cache.set(key,hit);network.cacheHits++;
-  return {status:'ok',revision:network.revision,legs:[{...structuredClone(hit),from:a.id,to:b.id}]};
+  return {status:'ok',revision:network.revision,legs:[{...structuredClone(hit),from:a.id,to:b.id}],...(debug?{diagnostics:{waterId:a.waterId,from:a.id,to:b.id,cacheHit:true,method:'cache',returnedMiles:hit.miles,vertices:hit.geometry.length}}:{})};
  }
  const start=w.projection.forward(lonlat(a.point)),end=w.projection.forward(lonlat(b.point));
- // An accepted mesh is optional and can resolve narrow channels the grid misses.
- // Both methods have independent bounded work; exact original-mask verification follows.
- let r=w.mesh?meshWaterRoute(w.compiled,w.mesh,start,end,options):shoreRoute(w.compiled,start,end,options);
- if(w.mesh&&['no-mesh-attachment','no-mesh-path','budget-exceeded'].includes(r.status))r=shoreRoute(w.compiled,start,end,options);
- if(r.status!=='ok'||r.geometry.length<2||!r.geometry.every((p,i)=>!i||w.compiled.clear(r.geometry[i-1],p)))return {status:r.status==='ok'?'invalid-geometry':r.status,legs:[]};
- const raw=r.geometry.map(w.projection.inverse);const geometry=raw.map(lonlat);geometry[0]=a.point;geometry[geometry.length-1]=b.point;
- // Recheck the exact returned endpoint coordinates after inverse projection.
- if(!geometry.every((p,i)=>!i||w.compiled.clear(w.projection.forward(lonlat(geometry[i-1])),w.projection.forward(lonlat(p)))))return {status:'invalid-geometry',legs:[]};
+ let meshResult=null,fallbackResult=null,method=w.mesh?'mesh':'shore-grid';
+ let r=w.mesh?(meshResult=meshWaterRoute(w.compiled,w.mesh,start,end,options)):shoreRoute(w.compiled,start,end,options);
+ if(w.mesh&&['no-mesh-attachment','no-mesh-path','budget-exceeded'].includes(r.status)){
+  method='shore-grid-fallback';fallbackResult=shoreRoute(w.compiled,start,end,options);r=fallbackResult;
+ }
+ const diagnostics=debug?{waterId:a.waterId,from:a.id,to:b.id,method,meshStatus:meshResult?.status??null,meshExpanded:meshResult?.expanded??null,meshChecks:meshResult?.checks??null,meshRawVertices:meshResult?.rawVertices??null,meshShortcutAttempts:meshResult?.shortcutAttempts??null,fallbackStatus:fallbackResult?.status??null,fallbackExpanded:fallbackResult?.expanded??null,fallbackChecks:fallbackResult?.checks??null,gridExpanded:r.expanded??null,gridChecks:r.checks??null}:null;
+ if(r.status!=='ok'||r.geometry.length<2||!r.geometry.every((p,i)=>!i||w.compiled.clear(r.geometry[i-1],p)))return {status:r.status==='ok'?'invalid-geometry':r.status,legs:[],...(debug?{diagnostics}:{})};
+ const raw=r.geometry.map(w.projection.inverse),geometry=raw.map(lonlat);geometry[0]=a.point;geometry[geometry.length-1]=b.point;
+ if(!geometry.every((p,i)=>!i||w.compiled.clear(w.projection.forward(lonlat(geometry[i-1])),w.projection.forward(lonlat(p)))))return {status:'invalid-geometry',legs:[],...(debug?{diagnostics:{...diagnostics,postProjection:'failed'}}:{})};
  const miles=geometry.reduce((n,p,i)=>n+(i?distanceMiles(lonlat(geometry[i-1]),lonlat(p)):0),0);
  const leg={mode:'paddle',from:a.id,to:b.id,miles,geometry,evidenceId:w.evidenceId};
  cacheLeg(network,key,leg);
- return {status:'ok',revision:network.revision,legs:[leg]};
+ return {status:'ok',revision:network.revision,legs:[leg],...(debug?{diagnostics:{...diagnostics,returnedMiles:miles,vertices:geometry.length}}:{})};
 }
 function paddleAcrossRegions(network,from,to,options={}){
- const a=network.point(from),b=network.point(to);
+ const a=network.point(from),b=network.point(to),debug=options.diagnostics===true;
  if(a.waterId===b.waterId)return paddleBetween(network,a,b,options);
  if(a.waterBodyId!==b.waterBodyId)return {status:'select-portage',legs:[]};
  const best=new Map([[a.waterId,0]]),anchor=new Map([[a.waterId,a.point]]),previous=new Map(),done=new Set();
@@ -128,34 +126,31 @@ function paddleAcrossRegions(network,from,to,options={}){
  const path=[];let region=b.waterId,guard=0;
  while(region!==a.waterId&&guard++<=network.seams.size){const step=previous.get(region);if(!step)return {status:'no-water-region-connection',legs:[]};path.unshift(step);region=step.entry.waterId;}
  if(region!==a.waterId)return {status:'no-water-region-connection',legs:[]};
- const legs=[];let cursor=a;
+ const legs=[],steps=[];let cursor=a;
  for(const step of path){
+  const detail={fromRegion:cursor.waterId,toRegion:step.exit.waterId,seamEntry:step.entry.point,seamExit:step.exit.point};
   if(!same(cursor.point,step.entry.point)){
    const r=paddleBetween(network,cursor,step.entry,options);
-   if(r.status!=='ok')return r;
+   detail.routeStatus=r.status;detail.routeDiagnostics=r.diagnostics??null;detail.returnedMiles=r.legs?.reduce((n,l)=>n+(l.miles??0),0)??null;
+   if(r.status!=='ok')return {...r,...(debug?{diagnostics:{regionPath:[a.waterId,...path.map(x=>x.exit.waterId)],steps:[...steps,detail]}}:{})};
    if(r.legs.length){
     const last=r.legs.at(-1);
-    if(!same(last.geometry.at(-1),step.exit.point))return {status:'invalid-water-region-seam',legs:[]};
-    last.to=step.exit.id;
-    legs.push(...r.legs);
+    if(!same(last.geometry.at(-1),step.exit.point))return {status:'invalid-water-region-seam',legs:[],...(debug?{diagnostics:{regionPath:[a.waterId,...path.map(x=>x.exit.waterId)],steps:[...steps,detail]}}:{})};
+    last.to=step.exit.id;legs.push(...r.legs);
    }
   }else if(legs.length){
    const last=legs.at(-1);
-   if(!same(last.geometry.at(-1),step.exit.point))return {status:'invalid-water-region-seam',legs:[]};
+   if(!same(last.geometry.at(-1),step.exit.point))return {status:'invalid-water-region-seam',legs:[],...(debug?{diagnostics:{regionPath:[a.waterId,...path.map(x=>x.exit.waterId)],steps:[...steps,detail]}}:{})};
    last.to=step.exit.id;
-  }else{
-   // Starting exactly on a seam: retain the original trip waypoint ID on the outgoing leg.
-   cursor={...step.exit,id:a.id};
-   continue;
-  }
-  cursor=step.exit;
+  }else{cursor={...step.exit,id:a.id};steps.push(detail);continue;}
+  steps.push(detail);cursor=step.exit;
  }
  if(!same(cursor.point,b.point)){
-  const r=paddleBetween(network,cursor,b,options);
-  if(r.status!=='ok')return r;
-  legs.push(...r.legs);
+  const r=paddleBetween(network,cursor,b,options),detail={fromRegion:cursor.waterId,toRegion:b.waterId,routeStatus:r.status,routeDiagnostics:r.diagnostics??null,returnedMiles:r.legs?.reduce((n,l)=>n+(l.miles??0),0)??null};
+  if(r.status!=='ok')return {...r,...(debug?{diagnostics:{regionPath:[a.waterId,...path.map(x=>x.exit.waterId)],steps:[...steps,detail]}}:{})};
+  legs.push(...r.legs);steps.push(detail);
  }
- return {status:'ok',revision:network.revision,legs,coverage:'evaluated-region-seams'};
+ return {status:'ok',revision:network.revision,legs,coverage:'evaluated-region-seams',...(debug?{diagnostics:{regionPath:[a.waterId,...path.map(x=>x.exit.waterId),b.waterId],estimatedStraightLineMiles:best.get(b.waterId),steps,actualMiles:legs.reduce((n,l)=>n+(l.miles??0),0)}}:{})};
 }
 export function crossWaterSeam(network,from,id,options={}){
  const seam=network.seams.get(id);if(!seam)return {status:'unreviewed-water-seam',legs:[]};
