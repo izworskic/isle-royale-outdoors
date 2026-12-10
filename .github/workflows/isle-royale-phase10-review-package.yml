@@ -17,13 +17,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      GH_TOKEN: \${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
       REVIEWED_HEAD: d31cf510d7d013fcf80876af9baa15b34097d353
       RELEASE_TAG: phase10-independent-review-d31cf510
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Download exact reviewed evidence archives and verify their hashes
         run: |

@@ -431,5 +431,13 @@
     "gpx": false,
     "geojson": false
   },
-  "safetyClassifications": "none assigned to unreviewed coastline"
+  "safetyClassifications": "none assigned to unreviewed coastline",
+  "durablePackagePublication": {
+    "releaseTag": "phase10-independent-review-d31cf510",
+    "assetName": "phase10-review-package.zip",
+    "targetImplementationCommit": "d31cf510d7d013fcf80876af9baa15b34097d353",
+    "releaseUrl": "https://github.com/izworskic/isle-royale-outdoors/releases/tag/phase10-independent-review-d31cf510",
+    "assetUrl": "https://github.com/izworskic/isle-royale-outdoors/releases/download/phase10-independent-review-d31cf510/phase10-review-package.zip",
+    "publicationWorkflow": ".github/workflows/isle-royale-phase10-review-package.yml"
+  }
 }
