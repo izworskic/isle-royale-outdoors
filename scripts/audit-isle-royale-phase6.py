@@ -17,7 +17,8 @@ from pyproj import Transformer
 from shapely.geometry import Point, LineString, Polygon, shape
 from shapely.ops import transform, unary_union, nearest_points
 from shapely.strtree import STRtree
-from shapely import make_valid
+from shapely import make_valid, constrained_delaunay_triangles
+from shapely.prepared import prep
 
 root=pathlib.Path(sys.argv[1]); out=pathlib.Path(sys.argv[2]); out.mkdir(parents=True,exist_ok=True)
 def read(p): return json.loads(p.read_text())
@@ -136,6 +137,26 @@ if mode=="prepare":
             options.append((q.distance(ap),q,z))
     if not options:raise RuntimeError("No real overlap portal and outside-water approach")
     _,q,z=min(options,key=lambda r:r[0])
+    # Candidate-only acceleration; exact original water mask remains the validator.
+    inner=cg.buffer(-1,quad_segs=1)
+    parts=list(inner.geoms) if inner.geom_type=="MultiPolygon" else [inner]
+    tris=[t for part in parts for t in constrained_delaunay_triangles(part).geoms]
+    assert 0<len(tris)<=25000
+    nodes=[(t.centroid.x,t.centroid.y) for t in tris];edges=[];portals={}
+    for i,t in enumerate(tris):
+        v=list(t.exterior.coords)[:3]
+        for j in range(3):
+            key=tuple(sorted((v[j],v[(j+1)%3])))
+            if key in portals:
+                k=portals[key];mid=tuple((a+b)/2 for a,b in zip(*key));n=len(nodes)
+                nodes.append(mid);edges.extend([[i,n],[k,n]])
+            else:portals[key]=i
+    water=prep(cg)
+    assert len(nodes)<=50000 and len(edges)<=150000
+    assert all(water.contains(Point(p)) for p in nodes)
+    assert all(water.contains(LineString([nodes[a],nodes[b]])) for a,b in edges)
+    cove["mesh"]={"schemaVersion":1,"waterId":cove["id"],"review":"candidate-only","evidenceId":cove["evidenceId"],"modeledMarginMeters":0,"nodes":[list(inv(*p)) for p in nodes],"edges":edges}
+    print("MESH "+json.dumps({"nodes":len(nodes),"edges":len(edges),"portalToArrivalM":d(q,ap)}),flush=True)
     ll=lambda p:list(reversed(inv(p.x,p.y)))
     seam={"id":"north-mccargoe-overlap",**review,"from":{"id":"north-mccargoe-source",**review,"waterId":reg["id"],"point":ll(q)},"to":{"id":"mccargoe-north-source",**review,"waterId":cove["id"],"point":ll(q)}}
     b["water"].append(reg);b["seams"]=[seam]
@@ -145,22 +166,27 @@ if mode=="prepare":
     targets["mixed-overlap-approach"]=LineString([z,q]).buffer(50)
 else:
     legs={};viewport_counts={}
+    compiled=read(out/"mixed-candidate-network.json")
+    coastal_ids={w["evidenceId"] for w in compiled["water"] if w["id"] in {"mccargoe-cove","superior-north-shore"}}
+    source_disagreement=[]
     for f in sorted(out.glob("mixed-trace-*.json")):
         t=read(f);viewport_counts[str(t["width"])]=len(t["legs"])
         for leg in t["legs"]:
             g=transform(fw,LineString([list(reversed(p)) for p in leg["geometry"]]))
             if g.length<=0:continue
-            co=tuple(tuple(p) for p in leg["geometry"]);key=(leg["mode"],min(co,tuple(reversed(co))))
+            co=tuple(tuple(p) for p in leg["geometry"]);key=(leg["mode"],leg.get("evidenceId"),min(co,tuple(reversed(co))))
             if key not in legs:legs[key]=g
     groups={"mixed-coastal-water":[],"mixed-interior-water":[],"mixed-portage-traces":[],"mixed-landing-areas":[]}
-    for (kind,co),g in legs.items():
+    for (kind,evidence,co),g in legs.items():
         if kind=="portage":
             groups["mixed-portage-traces"].append(g);groups["mixed-landing-areas"].extend(endpoints(g))
-        elif superior.buffer(.05).covers(g):groups["mixed-coastal-water"].append(g)
+        elif evidence in coastal_ids:
+            groups["mixed-coastal-water"].append(g)
+            if not superior.buffer(.05).covers(g):source_disagreement.append({"evidenceId":evidence,"outsideSourceMeters":round(g.difference(superior.buffer(.05)).length,3)})
         else:groups["mixed-interior-water"].append(g)
     targets={k:unary_union(v).buffer(50) for k,v in groups.items() if v}
     coastlegs={f"coastal-leg-{i+1}":g.buffer(50) for i,g in enumerate(groups["mixed-coastal-water"])}
-    write(out/"mixed-trace-inventory.json",{"viewports":viewport_counts,"uniqueLegs":len(legs),"groupCounts":{k:len(v) for k,v in groups.items()},"scope":"actual worker-returned routes, not synthetic fixtures or safety classification"})
+    write(out/"mixed-trace-inventory.json",{"viewports":viewport_counts,"uniqueLegs":len(legs),"coastalSourceDisagreement":source_disagreement,"groupCounts":{k:len(v) for k,v in groups.items()},"scope":"actual worker-returned routes, not synthetic fixtures or safety classification"})
     print("TRACE_INVENTORY "+json.dumps(read(out/"mixed-trace-inventory.json")))
 write(out/"portage-dispositions.json",portages)
 print("PORTAGE_DISPOSITIONS "+json.dumps(portages,default=str))
@@ -231,6 +257,30 @@ if mode=="prepare":
         naip={"url":query,"sha256":hashlib.sha256(body).hexdigest(),"featureCount":len(data.get("features",[])),"error":data.get("error"),"status":"catalog-probe-only-no-image-coverage-claim"}
     except Exception as e:naip={"url":query,"status":"unavailable","error":str(e)[:300]}
     print("LANE_COVE_NAIP "+json.dumps(naip));write(out/"lane-cove-naip-catalog-receipt.json",naip)
+    # Request only a primary source raster, locked to its catalog ID. This is
+    # a supplemental resampled image, not original NOAA native coverage.
+    supplement={"status":"unavailable"}
+    try:
+        data=read(out/"lane-cove-naip-catalog.json")
+        primary=[f["attributes"] for f in data["features"] if str(f["attributes"].get("Category"))=="1"]
+        assert primary,"no primary source"
+        chosen=max(primary,key=lambda a:(int(a.get("Year") or 0),int(a["OBJECTID"])))
+        g=endpoint.buffer(50);bbox=",".join(str(x) for x in g.bounds)
+        params={"bbox":bbox,"bboxSR":"32616","imageSR":"32616","size":"200,200","format":"tiff","mosaicRule":json.dumps({"mosaicMethod":"esriMosaicLockRaster","lockRasterIds":[chosen["OBJECTID"]],"mosaicOperation":"MT_FIRST"}),"f":"image"}
+        url=server+"/exportImage?"+urllib.parse.urlencode(params)
+        with urllib.request.urlopen(url,timeout=45) as r:body=r.read(8_000_001)
+        assert len(body)<=8_000_000
+        with rasterio.MemoryFile(body) as mf:
+            with mf.open() as ds:
+                assert ds.crs.to_epsg()==32616 and ds.count>=3
+                assert box(*ds.bounds).buffer(.1).covers(g)
+                mask=rasterize([(g,1)],out_shape=(ds.height,ds.width),transform=ds.transform).astype(bool)
+                validmask=ds.dataset_mask()==255
+                nonzero=np.any(ds.read(list(range(1,min(ds.count,3)+1)))!=0,axis=0)
+                supplement={"status":"returned-locked-raster-context-not-native-acceptance","source":chosen,"url":url,"sha256":hashlib.sha256(body).hexdigest(),"pixelSize":list(ds.res),"targetPixels":int(mask.sum()),"validNonzeroPixels":int((mask&validmask&nonzero).sum()),"maskFlags":[[str(x) for x in fs] for fs in ds.mask_flag_enums]}
+        (out/"lane-cove-naip-locked-window.tif").write_bytes(body)
+    except Exception as e:supplement={"status":"unavailable","error":str(e)[:300]}
+    print("LANE_COVE_SUPPLEMENT "+json.dumps(supplement,default=str));write(out/"lane-cove-naip-supplement.json",supplement)
 chart_targets={k:g.intersection(superior) for k,g in targets.items() if not g.intersection(superior).is_empty}
 if mode=="audit":chart_targets.update({k:g.intersection(superior) for k,g in coastlegs.items()})
 # Re-open source S-57 cells and updates. Full geometry (not representative points).
@@ -275,3 +325,7 @@ for k,g in chart_targets.items():
     enc_rows[k]["superiorWaterCoverage"]={"waterSqM":round(water.area,2),"allChartSqM":round(water.intersection(all_cov).area,2),"detailedChartSqM":round(water.intersection(detail_cov).area,2)}
 write(out/("enc-continuous-"+mode+".json"),{"status":"HOLD-diagnostics-not-clearance","targets":enc_rows,"cells":cell_report})
 print("CONTINUOUS_ENC "+json.dumps({k:{l:({a:b for a,b in v.items() if a!="sourceFeatureIds"}) for l,v in row.items()} for k,row in enc_rows.items()}))
+
+if mode=="audit":
+    assert set(viewport_counts)=={"360","390","768","1440"},"Missing completed mixed-route traces"
+    assert not source_disagreement,"Actual coastal route differs from full source water"
