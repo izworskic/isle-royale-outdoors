@@ -31,3 +31,18 @@ test('chart obstacle buffers block mesh shortcuts and preserve an alternate sour
  const pointSegmentDistance=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;if(!l)return Math.hypot(p[0]-a[0],p[1]-a[1]);const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);};
  assert.ok(route.geometry.every((p,i)=>!i||pointSegmentDistance([100,100],route.geometry[i-1],p)>30));
 });
+
+
+test('bounded mesh recovery connects visible fragments without bypassing a chart obstacle',async()=>{
+ const s=await shore,m=await mesh,w=s.compileWaterMask({schemaVersion:1,units:'meters',revision:'fragmented',evidenceId:'synthetic',rings:[[[0,0],[2000,0],[2000,300],[0,300],[0,0]]]});
+ const nodes=[...Array.from({length:81},(_,i)=>[100+i*10,250]),...Array.from({length:81},(_,i)=>[1100+i*10,250])],edges=[];
+ for(let i=1;i<nodes.length;i++)if(i!==81)edges.push([i-1,i]);
+ const artifact={schemaVersion:1,waterId:'fragmented',nodes,edges,obstacles:[{id:'rock',center:[1000,150],radiusMeters:80,layer:'UWTROC',cell:'TEST'}]};
+ const g=m.compileWaterMesh(w,artifact,p=>p),a=[100,150],b=[1900,150];
+ assert.equal(m.meshWaterRoute(w,g,a,b,{shoreWeight:0}).status,'no-mesh-path');
+ const r=m.meshWaterRoute(w,g,a,b,{shoreWeight:0,repairDisconnected:true});
+ assert.equal(r.status,'ok');assert.ok(r.geometry.every((p,i)=>!i||w.clear(r.geometry[i-1],p)));
+ const blocked=m.compileWaterMesh(w,{...artifact,obstacles:[{...artifact.obstacles[0],radiusMeters:155}]},p=>p);
+ assert.notEqual(m.meshWaterRoute(w,blocked,a,b,{shoreWeight:0,repairDisconnected:true}).status,'ok');
+ assert.equal(m.meshWaterRoute(w,g,a,b,{shoreWeight:0,repairDisconnected:true,maxChecks:1}).status,'budget-exceeded');
+});

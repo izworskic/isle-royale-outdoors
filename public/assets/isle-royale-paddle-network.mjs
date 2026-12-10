@@ -80,7 +80,7 @@ function cacheLeg(network,key,leg){
  }
  cache.set(key,structuredClone(leg));network.cacheVertices+=geometry.length;
 }
-export function paddleBetween(network,from,to,options={}){
+function paddleBetweenRaw(network,from,to,options={}){
  const a=network.point(from),b=network.point(to),debug=options.diagnostics===true;
  if(a.waterId!==b.waterId)return a.waterBodyId===b.waterBodyId?paddleAcrossRegions(network,a,b,options):{status:'select-portage',legs:[]};
  if(same(a.point,b.point))return {status:a.id===b.id?'same-point':'coincident-waypoints',legs:[]};
@@ -96,6 +96,9 @@ export function paddleBetween(network,from,to,options={}){
  if(startComponent!==endComponent)return {status:'no-water-component-connection',legs:[],...(debug?{diagnostics:{waterId:a.waterId,from:a.id,to:b.id,startComponent,endComponent,reason:'endpoints lie in separate source polygon components'}}:{})};
  let meshResult=null,fallbackResult=null,method=w.mesh?'mesh':'shore-grid';
  let r=w.mesh?(meshResult=meshWaterRoute(w.compiled,w.mesh,start,end,options)):shoreRoute(w.compiled,start,end,options);
+ if(network.sketch&&w.mesh&&['no-mesh-attachment','no-mesh-path'].includes(r.status)){
+  method='mesh-visibility-recovery';fallbackResult=meshWaterRoute(w.compiled,w.mesh,start,end,{...options,repairDisconnected:true});r=fallbackResult;
+ }
  if(w.mesh&&!(w.mesh.obstacles?.length)&&['no-mesh-attachment','no-mesh-path','budget-exceeded'].includes(r.status)){
   method='shore-grid-fallback';fallbackResult=shoreRoute(w.compiled,start,end,options);r=fallbackResult;
  }
@@ -108,9 +111,35 @@ export function paddleBetween(network,from,to,options={}){
  cacheLeg(network,key,leg);
  return {status:'ok',revision:network.revision,legs:[leg],...(debug?{diagnostics:{...diagnostics,returnedMiles:miles,vertices:geometry.length}}:{})};
 }
+// A clicked coordinate can legitimately belong to more than one candidate
+// coastal partition. Region membership is search state, not visitor intent.
+// Preserve the actual requested coordinates/IDs and only compare routes
+// wholly validated by the existing source masks and chart buffers.
+export function paddleBetween(network,from,to,options={}){
+ const a=network.point(from),b=network.point(to);
+ if(!network.sketch||a.waterBodyId!=='lake-superior'||b.waterBodyId!==a.waterBodyId||same(a.point,b.point))return paddleBetweenRaw(network,a,b,options);
+ const aliases=p=>{
+  if(!p.id.startsWith('waypoint-'))return [p];
+  return [p,...[...network.waters.values()].filter(w=>w.id!==p.waterId&&(w.waterBodyId??w.id)===p.waterBodyId&&w.compiled.inside(w.projection.forward(lonlat(p.point)))).map(w=>network.point({...p,waterId:w.id}))];
+ };
+ const origins=aliases(a),targets=aliases(b),lower=distanceMiles(lonlat(a.point),lonlat(b.point));
+ const pairs=origins.flatMap(x=>targets.map(y=>[x,y])).sort((x,y)=>Number(y[0].waterId===y[1].waterId)-Number(x[0].waterId===x[1].waterId));
+ let best=null,firstFailure=null,bestMiles=Infinity;
+ for(const [x,y] of pairs){
+  const r=paddleBetweenRaw(network,x,y,options);
+  if(r.status!=='ok'||!r.legs.length){firstFailure??=r;continue;}
+  const miles=r.legs.reduce((n,l)=>n+l.miles,0);
+  if(miles<bestMiles){best=r;bestMiles=miles;}
+  // The unweighted geodesic is a lower bound; no seam search can improve a direct result.
+  if((options.shoreWeight??1.5)===0&&bestMiles<=lower+1e-6)break;
+ }
+ if(!best)return firstFailure??{status:'no-water-region-connection',legs:[]};
+ const legs=structuredClone(best.legs);legs[0].from=a.id;legs.at(-1).to=b.id;
+ return {...best,legs};
+}
 function paddleAcrossRegions(network,from,to,options={}){
  const a=network.point(from),b=network.point(to),debug=options.diagnostics===true;
- if(a.waterId===b.waterId)return paddleBetween(network,a,b,options);
+ if(a.waterId===b.waterId)return paddleBetweenRaw(network,a,b,options);
  if(a.waterBodyId!==b.waterBodyId)return {status:'select-portage',legs:[]};
  // Search the seam graph using actual, source-validated in-region paddle costs.
  // A straight-line seam heuristic can select a seam in a disconnected polygon.
@@ -152,7 +181,7 @@ function paddleAcrossRegions(network,from,to,options={}){
     continue;
    }
    routeAttempts++;
-   const r=paddleBetween(network,current.point,next.point,options);
+   const r=paddleBetweenRaw(network,current.point,next.point,options);
    if(r.status!=='ok'){
     failures.push({from:current.point.id,to:next.point.id,waterId:current.point.waterId,status:r.status,diagnostics:r.diagnostics??null});
     continue;
@@ -194,7 +223,7 @@ function paddleAcrossRegions(network,from,to,options={}){
  }
  if(!legs.length&& !currentPoint.point.every((v,i)=>v===b.point[i]))return {status:'invalid-region-route-chain',legs:[]};
  if(legs.length&& !legs.at(-1).geometry.at(-1).every((v,i)=>v===b.point[i]))return {status:'invalid-region-route-chain',legs:[]};
- if(legs.length)legs.at(-1).to=b.id;
+ if(legs.length){legs[0].from=a.id;for(let i=1;i<legs.length;i++){if(!same(legs[i-1].geometry.at(-1),legs[i].geometry[0]))return {status:'invalid-region-route-chain',legs:[]};legs[i].from=legs[i-1].to;}legs.at(-1).to=b.id;}
  return {status:'ok',revision:network.revision,legs,coverage:'evaluated-region-seams',...(debug?{diagnostics:{regionPath,routeAttempts,seamHops,routeFailures:failures,steps,actualMiles:legs.reduce((n,l)=>n+(l.miles??0),0)}}:{})};
 }
 export function crossWaterSeam(network,from,id,options={}){

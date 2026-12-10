@@ -3,12 +3,17 @@ import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {compilePaddleNetwork} from '../public/assets/isle-royale-paddle-network.mjs';
+import {compilePaddleNetwork,paddleBetween} from '../public/assets/isle-royale-paddle-network.mjs';
 import {openControl,choosePlace,connectCarry,waitExtended} from './isle-royale-browser-flow.mjs';
 const root=path.resolve('public'),out='expedition-browser-evidence';await mkdir(out,{recursive:true});
 const dir=root+'/isle-royale-map/expedition-preview/';
 const bundle=JSON.parse(await readFile(dir+'coastal-preview-network.json','utf8')),official=JSON.parse(await readFile(root+'/isle-royale-map/data/official-portages-2026.json','utf8'));
 const net=compilePaddleNetwork(bundle,official,{sketch:true}),place=net.places.get('richie-canoe'),water=net.waters.get(place.waterId);
+// Archived source-mask overlap regression: same coordinates, different partition labels.
+const detourFrom={id:'fixed-source',waterId:'superior-north-shore',point:[48.12,-88.5]},detourTo={id:'fixed-destination',waterId:'superior-northeastern',point:[48.14,-88.46]};
+const routeOpts={step:20,shoreWeight:0,maxChecks:100000000,maxExpanded:20000};
+const forced=paddleBetween(net,detourFrom,detourTo,routeOpts),corrected=paddleBetween(net,{...detourFrom,id:'waypoint-overlap-a'},{...detourTo,id:'waypoint-overlap-b'},routeOpts);
+assert.equal(corrected.status,'ok');const sum=r=>r.legs.reduce((n,l)=>n+l.miles,0);assert.ok(sum(corrected)<2.5);assert.equal(forced.status,'ok');assert.ok(sum(corrected)<sum(forced)*.75);console.log(JSON.stringify({case:'source-water-overlap-detour',forcedMiles:sum(forced),correctedMiles:sum(corrected)}));
 const center=water.projection.forward([place.point[1],place.point[0]]),pts=[];
 for(const r of [120,200,280,400,600])for(let angle=0;angle<Math.PI*2;angle+=Math.PI/6){
  const p=[center[0]+r*Math.cos(angle),center[1]+r*Math.sin(angle)];if(!water.compiled.inside(p)||!water.compiled.clear(center,p)||pts.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<80))continue;pts.push(p);
@@ -72,6 +77,35 @@ try{
   }catch(e){results.push({width,status:'fail',error:String(e.stack??e),plannerStatus:await page.locator('#status').innerText().catch(()=>null),errors});await page.screenshot({path:out+'/live-sketch-fail-'+width+'.png',fullPage:true}).catch(()=>{});}
   finally{await page.close();console.log(JSON.stringify(results.at(-1)));}
  }
+
+ // Independent itinerary from a blank live sketch, not the Load suggestion action.
+ // P11 ends inland; crossing it twice is necessary to return to Superior by the same carry.
+ const loopPage=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+ try{
+  await setup(loopPage);await loopPage.goto(base+'?sketch=1');await waitStatus(loopPage,'set your start');
+  const rock=[48.144,-88.485];await clickWater(loopPage,rock);await waitStatus(loopPage,'Start set');
+  await clickWater(loopPage,[48.16657620488947,-88.40913061564602]);await countSteps(loopPage,0,1);
+  await clickWater(loopPage,[48.16537958647343,-88.60816387773606]);await countSteps(loopPage,0,2);
+  await clickWater(loopPage,[48.09131792433391,-88.75087272465926]);await countSteps(loopPage,0,3);
+  const beforeCarry=await loopPage.locator('#summary').innerText();
+  await connectCarry(loopPage,'chickenbone-lake-mccargoe-cove');await countSteps(loopPage,0,4);
+  await connectCarry(loopPage,'chickenbone-lake-mccargoe-cove');await countSteps(loopPage,0,5);
+  const afterCarry=await loopPage.locator('#summary').innerText();
+  await clickWater(loopPage,[47.87535992368036,-89.26863345331049]);await countSteps(loopPage,0,6);
+  await clickWater(loopPage,[47.952754289099005,-88.80777612047429]);await countSteps(loopPage,0,7);
+  await clickWater(loopPage,[48.12,-88.5]);await countSteps(loopPage,0,8);
+  await loopPage.locator('#map-loop').click();await countSteps(loopPage,0,9);
+  const doc=await saved(loopPage);assert.deepEqual(doc.days[0].steps.at(-1).to.point,doc.start.point);
+  const gpx=await download(loopPage,'export-gpx'),geo=JSON.parse(await download(loopPage,'export-geojson'));
+  assert.match(gpx,/Planning estimate, not a navigation route/);assert.equal(geo.features.filter(f=>f.properties.mode==='portage').length,2);
+  const paddle=geo.features.filter(f=>f.properties.mode==='paddle').reduce((s,f)=>s+f.properties.miles,0),carry=geo.features.filter(f=>f.properties.mode==='portage').reduce((s,f)=>s+f.properties.miles,0);
+  const total=await loopPage.locator('#summary').innerText();assert.ok(Math.abs(parseFloat(total)-paddle-carry)<.02);
+  await clickWater(loopPage,[48.33,-88.9]);await waitStatus(loopPage,'Outside the modeled nearshore corridor');assert.equal((await saved(loopPage)).days[0].steps.length,9);
+  await loopPage.locator('#fit-route').click();await loopPage.screenshot({path:out+'/custom-rock-harbor-loop.png',fullPage:true});await writeFile(out+'/custom-rock-harbor-loop.geojson',JSON.stringify(geo,null,2));await writeFile(out+'/custom-rock-harbor-loop.gpx',gpx);
+  results.push({mode:'custom-rock-harbor-loop',status:'pass',paddleMiles:paddle,carryMiles:carry,total,beforeCarry,afterCarry,suggestedReferenceMiles:103.70,closed:true,save:true,gpx:true,offshoreRejected:true});
+ }catch(e){results.push({mode:'custom-rock-harbor-loop',status:'fail',error:String(e.stack??e),plannerStatus:await loopPage.locator('#status').innerText().catch(()=>null)});await loopPage.screenshot({path:out+'/custom-rock-harbor-loop-failure.png',fullPage:true}).catch(()=>{});}
+ finally{await loopPage.close();console.log(JSON.stringify(results.at(-1)));}
+
  const page=await browser.newPage({viewport:{width:390,height:844}});try{await setup(page);await page.goto(base+'?rehearsal=1&demo=1');await waitStatus(page,'set your start');await page.locator('#load-suggested').click();await waitStatus(page,'Suggested circuit loaded',180000);assert.ok(Math.abs(parseFloat(await page.locator('#summary').innerText())-103.7)<.1);for(const id of ['export-trip','export-gpx','export-geojson','export-field'])assert.ok(await page.locator('#'+id).isDisabled());assert.equal(await page.evaluate(()=>localStorage.getItem('isle-royale-expedition-v1')),null);results.push({mode:'owner-rehearsal',status:'pass',suggestion:true,exportsDisabled:true});}catch(e){results.push({mode:'owner-rehearsal',status:'fail',error:String(e.stack??e),plannerStatus:await page.locator('#status').innerText().catch(()=>null)});}finally{await page.close();console.log(JSON.stringify(results.at(-1)));}
 }finally{await browser.close();await new Promise(r=>server.close(r));await writeFile(out+'/live-sketch-results.json',JSON.stringify(results,null,2));}
-if(results.length!==5||results.some(r=>r.status!=='pass'))process.exitCode=1;
+if(results.length!==6||results.some(r=>r.status!=='pass'))process.exitCode=1;
