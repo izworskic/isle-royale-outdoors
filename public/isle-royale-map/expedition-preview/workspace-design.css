@@ -55,3 +55,5 @@ body[data-concept=gateway] #map{height:clamp(350px,60dvh,680px)}
 .sketch-controls{margin:8px 0 12px;padding:10px;border:1px solid #b5c5c8;border-radius:10px;display:grid;gap:6px}.sketch-controls[hidden]{display:none}.sketch-controls p{margin:0}.sketch-controls a{display:inline-block;padding:8px 0;font-weight:600}.sketch-edits{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.sketch-edits button{min-height:40px;flex:1 1 auto}.sketch-step{border-top:1px solid #d9e2e3;padding-top:5px}.sketch-step p{margin:4px 0;font-size:.9rem}
 
 #mobile-suggestion-controls{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-items:center}#mobile-suggestion-controls[hidden]{display:none}#mobile-estimate{font-size:12px}#mobile-suggestion-controls button{font-size:11px;min-height:36px}#mobile-live-link{grid-column:1/-1;font-size:12px;font-weight:650}.sketch-step button{min-height:44px}
+
+#open-live-sketch[hidden],#mobile-live-link[hidden]{display:none!important}

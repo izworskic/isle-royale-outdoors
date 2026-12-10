@@ -44,9 +44,9 @@ try{
   const page=await browser.newPage({viewport:{width,height:width===1440?900:844},acceptDownloads:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   try{
    await setup(page);await page.goto(base+'?sketch=1');await waitStatus(page,'set your start');assert.match(await page.locator('#suggested-controls').innerText(),/No independently verified landing records/);
-   assert.match(await page.locator('#summary').innerText(),/^0\.00 mi/);
+   assert.match(await page.locator('#summary').innerText(),/^0\.00 mi/);assert.ok(await page.locator('#open-live-sketch').isHidden());
    await clickWater(page,clickPts[0]);await waitStatus(page,'Start set');
-   await choosePlace(page,'richie-canoe');await waitExtended(page);await countSteps(page,0,1);
+   await page.locator('#map').scrollIntoViewIfNeeded();await page.evaluate(p=>window.__diagnosticMap.setView(p,16,{animate:false}),place.point);await page.locator('[data-place-id="richie-canoe"]').click();await waitExtended(page);await countSteps(page,0,1);
    await clickWater(page,clickPts[1]);await countSteps(page,0,2);
    await clickWater(page,clickPts[2]);await countSteps(page,0,3);
    const first=await saved(page),before=await page.locator('#summary').innerText();
@@ -64,11 +64,11 @@ try{
    assert.equal(geo.properties.notice,notice);assert.equal(geo.properties.navigationGrade,false);assert.ok(geo.features.every(x=>x.properties.geography==='candidate-only'&&x.properties.notice===notice));
    const carry=geo.features.find(x=>x.properties.mode==='portage');assert.equal(carry.properties.miles,.6);assert.ok(carry.properties.accessGapsMeters.length===2);assert.match(gpx,/Planning estimate, not a navigation route/);assert.match(gpx,/candidate-only/);assert.equal(json.notice,notice);
    const summary=await page.locator('#summary').innerText();await page.reload();await waitStatus(page,'set your start');await openControl(page,'#restore');await page.locator('#restore').click();await waitStatus(page,'Saved planning sketch restored');assert.equal(await page.locator('#summary').innerText(),summary);
-   await page.screenshot({path:out+'/live-sketch-'+width+'.png',fullPage:true});
+   await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:out+'/live-sketch-'+width+'.png',fullPage:true});await page.screenshot({path:out+'/live-sketch-viewport-'+width+'.png'});
    await page.locator('#load-suggested').click();await waitStatus(page,'Suggested circuit loaded',180000);
-   const miles=parseFloat(await page.locator('#summary').innerText());assert.ok(Math.abs(miles-103.70)<.1,'suggested mileage '+miles);assert.equal((await saved(page)).days[0].steps.length,4);
-   await page.screenshot({path:out+'/live-sketch-suggestion-'+width+'.png',fullPage:true});
-   assert.deepEqual(errors,[]);results.push({width,status:'pass',start:'water click',place:'candidate marker selector',waypoints:true,reorder:true,remove:true,dayReorder:true,dayRemove:true,portage:'P8',saveRestore:true,gpx:true,geojson:true,suggestedMiles:miles,exportFeatures:geo.features.length});
+   const miles=parseFloat(await page.locator('#summary').innerText());assert.ok(Math.abs(miles-103.70)<.1,'suggested mileage '+miles);assert.equal((await saved(page)).days[0].steps.length,4);const suggestedGeo=JSON.parse(await download(page,'export-geojson'));assert.equal(suggestedGeo.features.length,9);assert.ok(suggestedGeo.features.every(f=>f.properties.mode==='paddle'&&f.properties.navigationGrade===false));
+   await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:out+'/live-sketch-suggestion-'+width+'.png',fullPage:true});await page.screenshot({path:out+'/live-sketch-suggestion-viewport-'+width+'.png'});
+   assert.deepEqual(errors,[]);results.push({width,status:'pass',start:'water click',place:'candidate map marker',waypoints:true,reorder:true,remove:true,dayReorder:true,dayRemove:true,portage:'P8',saveRestore:true,gpx:true,geojson:true,suggestedMiles:miles,exportFeatures:geo.features.length});
   }catch(e){results.push({width,status:'fail',error:String(e.stack??e),plannerStatus:await page.locator('#status').innerText().catch(()=>null),errors});await page.screenshot({path:out+'/live-sketch-fail-'+width+'.png',fullPage:true}).catch(()=>{});}
   finally{await page.close();console.log(JSON.stringify(results.at(-1)));}
  }
