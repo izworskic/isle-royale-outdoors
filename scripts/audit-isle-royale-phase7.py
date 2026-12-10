@@ -137,6 +137,10 @@ def clean(v):
     if isinstance(v,(list,tuple,np.ndarray)):return [clean(x) for x in v]
     if isinstance(v,(int,float,str,bool)):return v
     return str(v)
+
+def has_code(value,code):
+    if isinstance(value,(list,tuple,np.ndarray)):return any(str(x)==str(code) for x in value)
+    return str(value)==str(code)
 with tempfile.TemporaryDirectory() as td:
     temp=pathlib.Path(td)
     with zipfile.ZipFile(root/"noaa-enc-mi.zip") as z:
@@ -182,7 +186,19 @@ for l,features in enc.items():
         rows[k][l]={"intersectingRecords":len(entries),"agreement":True,"records":entries}
 for k,t in chart_targets.items():
     rows[k]["coverage"]={"waterSqM":round(t.area,3),"allChartSqM":round(t.intersection(allcov).area,3),"detailedChartSqM":round(t.intersection(detailed).area,3),"centerlineM":round(lines[k].length,2),"outsideFullSourceWaterM":round(lines[k].difference(local_source_tolerance(lines[k])).length,3)}
-summary={"mode":mode,"status":"HOLD-not-clearance","targets":len(chart_targets),"comparisons":len(chart_targets)*len(layers),"viewports":counts,"hazards":hazards,"coverage":{k:v["coverage"] for k,v in rows.items()}}
+blocking_hazards=[]
+for h in hazards:
+    if not h["target"].startswith("phase7-coastal-leg-"):continue
+    a=h["attributes"];q=a.get("QUASOU",[])
+    if h["layer"]=="UWTROC" and has_code(q,2):blocking_hazards.append(h)
+    elif h["layer"]=="WRECKS" and has_code(q,2) and a.get("CATWRK")==2:blocking_hazards.append(h)
+    elif h["layer"]=="OBSTRN" and a.get("CATOBS")==6:blocking_hazards.append(h)
+if mode=="audit":
+    assert not blocking_hazards,{"unresolved_charted_hazards":blocking_hazards}
+    for k,v in rows.items():
+        if k.startswith("phase7-coastal-leg-"):
+            assert abs(v["coverage"]["allChartSqM"]-v["coverage"]["waterSqM"])<1.0,(k,v["coverage"])
+summary={"mode":mode,"status":"PASS-charted-feature-screening" if mode=="audit" and not blocking_hazards else "HOLD-not-clearance","releaseAcceptance":"HOLD-independent-geographic-receipt-and-owner-confirmation","targets":len(chart_targets),"comparisons":len(chart_targets)*len(layers),"viewports":counts,"hazards":hazards,"blockingHazards":blocking_hazards,"coverage":{k:v["coverage"] for k,v in rows.items()}}
 write(out/("enc-full-"+mode+".json"),{"summary":summary,"cells":cell_report,"targets":rows})
 print("ENC_SUMMARY "+json.dumps(summary,default=str),flush=True)
 if mode=="prepare":
@@ -198,6 +214,36 @@ if mode=="prepare":
     # Every graph edge and node is checked against the original full mask.
     b=bundle;b["revision"]="phase7-four-region-candidate";b["precomputed"]["networkRevision"]=b["revision"]
     by_region={};scaffold={};mesh_stats={}
+    # Chart-derived conservative route exclusions. 55 m is the existing 50 m
+    # corridor screen plus a 5 m numerical guard, not a safety clearance.
+    def has_code(value,code):
+        if isinstance(value,(list,tuple,np.ndarray)):return any(str(x)==str(code) for x in value)
+        return str(value)==str(code)
+    chart_obstacles=[]
+    with tempfile.TemporaryDirectory() as obstacle_td:
+        obstacle_dir=pathlib.Path(obstacle_td)
+        with zipfile.ZipFile(root/"noaa-enc-mi.zip") as z:
+            for name in z.namelist():
+                if any(name.startswith("ENC_ROOT/"+cell+"/") for cell in cells) and not name.endswith("/"):
+                    (obstacle_dir/pathlib.Path(name).name).write_bytes(z.read(name))
+        for cell in cells:
+            base=obstacle_dir/(cell+".000")
+            for layer in ("UWTROC","WRECKS"):
+                available={l for l,_ in pyogrio.list_layers(base)}
+                if layer not in available:continue
+                frame=pyogrio.read_dataframe(base,layer=layer,UPDATES="APPLY").to_crs(32616)
+                for _,row in frame.iterrows():
+                    values={k:clean(row.get(k)) for k in attrs if clean(row.get(k)) is not None}
+                    unknown=has_code(values.get("QUASOU"),2)
+                    dangerous_wreck=layer=="WRECKS" and values.get("CATWRK")==2 and unknown
+                    blocking_rock=layer=="UWTROC" and unknown
+                    geom=row.geometry
+                    if not (blocking_rock or dangerous_wreck) or geom is None or geom.is_empty:continue
+                    if geom.geom_type!="Point":raise RuntimeError("Blocking ENC feature needs non-point exclusion handling: "+str(values.get("LNAM")))
+                    chart_obstacles.append({"id":str(values.get("LNAM") or f"{cell}:{layer}:{row.name}"),"center":[float(geom.x),float(geom.y)],"radiusMeters":55.0,"layer":layer,"cell":cell,"sourceDate":values.get("SORDAT"),"sourceReference":values.get("SORIND"),"attributes":values})
+    chart_obstacles.sort(key=lambda o:(o["cell"],o["layer"],o["id"]))
+    write(out/"chart-obstacle-inventory.json",chart_obstacles)
+
     oldnorth=next(w for w in b["water"] if w["id"]=="superior-north-shore")
     source_partition_changes=[]
     b["water"]=[w for w in b["water"] if w["id"]!="superior-north-shore"]
@@ -242,7 +288,8 @@ if mode=="prepare":
         edges=[(i,j) for i,j in edges if good[i] and good[j] and water.contains(LineString([nodes[i],nodes[j]]))]
         active=sorted({i for e in edges for i in e});remap={i:j for j,i in enumerate(active)}
         assert 2<=len(active)<=50000 and len(edges)<=150000
-        w["mesh"]={"schemaVersion":1,"waterId":w["revision"],"review":"candidate-only","evidenceId":w["evidenceId"],"modeledMarginMeters":0,"nodes":[list(inv(*nodes[i])) for i in active],"edges":[[remap[i],remap[j]] for i,j in edges]}
+        region_obstacles=[o for o in chart_obstacles if g.distance(Point(o["center"]))<=500]
+        w["mesh"]={"schemaVersion":1,"waterId":w["revision"],"review":"candidate-only","evidenceId":w["evidenceId"],"modeledMarginMeters":0,"nodes":[list(inv(*nodes[i])) for i in active],"edges":[[remap[i],remap[j]] for i,j in edges],"obstacles":[{k:o[k] for k in ("id","center","radiusMeters","layer","cell","sourceDate","sourceReference")} for o in region_obstacles]}
         b["water"].append(w);by_region[region]=g;scaffold[region]=inner
         mesh_stats[region]={"triangles":len(tris),"nodes":len(active),"edges":len(edges)}
     # Keep the proven McCargoe overlap; select only neighboring cycle seams.

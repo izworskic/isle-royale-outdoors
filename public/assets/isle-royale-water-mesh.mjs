@@ -3,6 +3,7 @@
 // can authorize a land crossing. Input provenance and review remain separate.
 const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
 const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const pointSegmentDistance=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;if(!l)return d(p,a);const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l));return d(p,[a[0]+t*dx,a[1]+t*dy]);};
 class Heap{
  constructor(){this.a=[];}
  push(x){let i=this.a.length;this.a.push(x);while(i){let p=(i-1)>>1;if(this.a[p].f<=x.f)break;this.a[i]=this.a[p];i=p;}this.a[i]=x;}
@@ -11,17 +12,21 @@ class Heap{
 export function compileWaterMesh(mask,artifact,project,{maxChecks=100000000}={}){
  if(artifact?.schemaVersion!==1||artifact.waterId!==mask.revision||!Array.isArray(artifact.nodes)||!Array.isArray(artifact.edges)||artifact.nodes.length<2||artifact.nodes.length>50000||artifact.edges.length>150000)throw Error('Invalid water mesh contract');
  const margin=artifact.modeledMarginMeters??0;if(!Number.isFinite(margin)||margin<0||margin>20)throw Error('Invalid mesh margin');
+ const rawObstacles=artifact.obstacles??[];if(!Array.isArray(rawObstacles)||rawObstacles.length>5000)throw Error('Invalid mesh obstacle contract');
+ const obstacles=rawObstacles.map(o=>{if(!o||!valid(o.center)||!Number.isFinite(o.radiusMeters)||o.radiusMeters<=0||o.radiusMeters>1000||typeof o.id!=='string'||!o.id||typeof o.layer!=='string'||!o.layer||typeof o.cell!=='string'||!o.cell)throw Error('Invalid chart obstacle');return {id:o.id,center:[...o.center],radiusMeters:o.radiusMeters,layer:o.layer,cell:o.cell,sourceDate:o.sourceDate??null,sourceReference:o.sourceReference??null};});
  let checks=0;const spend=()=>{if(++checks>maxChecks)throw Error('Mesh validation budget exceeded');};
  const nodes=artifact.nodes.map(p=>{if(!valid(p))throw Error('Invalid mesh point');const q=project(p);if(!mask.inside(q,spend))throw Error('Mesh point outside water');return q;});
- const adj=nodes.map(()=>[]),seen=new Set();
+ const blockedNode=nodes.map(p=>obstacles.some(o=>d(p,o.center)<=o.radiusMeters+margin));
+ const adj=nodes.map(()=>[]),seen=new Set();let blockedEdges=0;
  for(const edge of artifact.edges){
   if(!Array.isArray(edge)||edge.length!==2||!edge.every(i=>Number.isInteger(i)&&i>=0&&i<nodes.length)||edge[0]===edge[1])throw Error('Invalid mesh edge');
   const [a,b]=edge,k=Math.min(a,b)+':'+Math.max(a,b);
   if(seen.has(k))throw Error('Duplicate mesh edge');seen.add(k);
   if(!mask.clearWithMargin(nodes[a],nodes[b],margin,spend))throw Error('Mesh edge crosses water boundary');
+  if(blockedNode[a]||blockedNode[b]||obstacles.some(o=>pointSegmentDistance(o.center,nodes[a],nodes[b])<=o.radiusMeters+margin)){blockedEdges++;continue;}
   adj[a].push(b);adj[b].push(a);
  }
- return {nodes,adj,revision:mask.revision,checks,margin};
+ return {nodes,adj,obstacles,blockedEdges,revision:mask.revision,checks,margin};
 }
 export function meshWaterRoute(mask,mesh,start,end,{shoreWeight=1.5,preferredShore=80,maxChecks=20000000,maxExpanded=20000}={}){
  if(mesh.revision!==mask.revision||!valid(start)||!valid(end)||!Number.isFinite(shoreWeight)||shoreWeight<0||shoreWeight>10||!Number.isFinite(preferredShore)||preferredShore<0||preferredShore>1000||!Number.isInteger(maxExpanded)||maxExpanded<1||maxExpanded>100000||!Number.isInteger(maxChecks)||maxChecks<1||maxChecks>100000000)throw Error('Invalid mesh route request');
@@ -31,7 +36,7 @@ export function meshWaterRoute(mask,mesh,start,end,{shoreWeight=1.5,preferredSho
   if(!mask.inside(start,spend)||!mask.inside(end,spend))return fail('outside-water');
   const boundaryDistances=new Map();
   const shore=p=>{if(!boundaryDistances.has(p))boundaryDistances.set(p,mask.shore(p,spend));return boundaryDistances.get(p);};
-  const clear=(a,b)=>mask.clearWithMargin(a,b,mesh.margin?Math.max(0,Math.min(mesh.margin,shore(a)-.01,shore(b)-.01)):0,spend);
+  const clear=(a,b)=>mask.clearWithMargin(a,b,mesh.margin?Math.max(0,Math.min(mesh.margin,shore(a)-.01,shore(b)-.01)):0,spend)&&!(mesh.obstacles??[]).some(o=>pointSegmentDistance(o.center,a,b)<=o.radiusMeters+mesh.margin);
   const n=mesh.nodes.length,points=[...mesh.nodes,start,end],s=n,t=n+1;
   // The original mask must validate every arbitrary-click attachment. Limit
   // candidates and retain explicit incomplete-search status if none are visible.

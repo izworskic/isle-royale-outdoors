@@ -95,10 +95,10 @@ export function paddleBetween(network,from,to,options={}){
  if(startComponent!==endComponent)return {status:'no-water-component-connection',legs:[],...(debug?{diagnostics:{waterId:a.waterId,from:a.id,to:b.id,startComponent,endComponent,reason:'endpoints lie in separate source polygon components'}}:{})};
  let meshResult=null,fallbackResult=null,method=w.mesh?'mesh':'shore-grid';
  let r=w.mesh?(meshResult=meshWaterRoute(w.compiled,w.mesh,start,end,options)):shoreRoute(w.compiled,start,end,options);
- if(w.mesh&&['no-mesh-attachment','no-mesh-path','budget-exceeded'].includes(r.status)){
+ if(w.mesh&&!(w.mesh.obstacles?.length)&&['no-mesh-attachment','no-mesh-path','budget-exceeded'].includes(r.status)){
   method='shore-grid-fallback';fallbackResult=shoreRoute(w.compiled,start,end,options);r=fallbackResult;
  }
- const diagnostics=debug?{waterId:a.waterId,from:a.id,to:b.id,method,meshStatus:meshResult?.status??null,meshExpanded:meshResult?.expanded??null,meshChecks:meshResult?.checks??null,meshRawVertices:meshResult?.rawVertices??null,meshShortcutAttempts:meshResult?.shortcutAttempts??null,fallbackStatus:fallbackResult?.status??null,fallbackExpanded:fallbackResult?.expanded??null,fallbackChecks:fallbackResult?.checks??null,gridExpanded:r.expanded??null,gridChecks:r.checks??null}:null;
+ const diagnostics=debug?{waterId:a.waterId,from:a.id,to:b.id,method,meshStatus:meshResult?.status??null,meshExpanded:meshResult?.expanded??null,meshChecks:meshResult?.checks??null,meshRawVertices:meshResult?.rawVertices??null,meshShortcutAttempts:meshResult?.shortcutAttempts??null,meshObstacleCount:w.mesh?.obstacles?.length??0,meshBlockedEdges:w.mesh?.blockedEdges??0,fallbackStatus:fallbackResult?.status??null,fallbackExpanded:fallbackResult?.expanded??null,fallbackChecks:fallbackResult?.checks??null,gridExpanded:r.expanded??null,gridChecks:r.checks??null}:null;
  if(r.status!=='ok'||r.geometry.length<2||!r.geometry.every((p,i)=>!i||w.compiled.clear(r.geometry[i-1],p)))return {status:r.status==='ok'?'invalid-geometry':r.status,legs:[],...(debug?{diagnostics}:{})};
  const raw=r.geometry.map(w.projection.inverse),geometry=raw.map(lonlat);geometry[0]=a.point;geometry[geometry.length-1]=b.point;
  if(!geometry.every((p,i)=>!i||w.compiled.clear(w.projection.forward(lonlat(geometry[i-1])),w.projection.forward(lonlat(p)))))return {status:'invalid-geometry',legs:[],...(debug?{diagnostics:{...diagnostics,postProjection:'failed'}}:{})};

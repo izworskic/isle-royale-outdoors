@@ -21,3 +21,13 @@ test('modeled clearance prevents shortcuts grazing a mapped shoreline',async()=>
  assert.equal(route.status,'ok');assert.ok(route.geometry.every((v,i)=>!i||w.clearWithMargin(route.geometry[i-1],v,3)));
  const bad=structuredClone(fixture);bad.nodes[2]=[290,81];assert.throws(()=>m.compileWaterMesh(w,{...bad,modeledMarginMeters:3},p=>p));
 });
+
+
+test('chart obstacle buffers block mesh shortcuts and preserve an alternate source-water path',async()=>{
+ const s=await shore,m=await mesh,ring=[[0,0],[200,0],[200,200],[0,200],[0,0]],w=s.compileWaterMask({schemaVersion:1,units:'meters',revision:'obstacle-channel',evidenceId:'synthetic',rings:[ring]});
+ const artifact={schemaVersion:1,waterId:'obstacle-channel',modeledMarginMeters:0,nodes:[[20,100],[100,100],[180,100],[100,20],[100,180]],edges:[[0,1],[1,2],[0,3],[3,2],[0,4],[4,2]],obstacles:[{id:'rock-1',center:[100,100],radiusMeters:30,layer:'UWTROC',cell:'TEST'}]};
+ const g=m.compileWaterMesh(w,artifact,p=>p);assert.equal(g.blockedEdges,2);
+ const route=m.meshWaterRoute(w,g,[20,100],[180,100],{shoreWeight:0});assert.equal(route.status,'ok');
+ const pointSegmentDistance=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;if(!l)return Math.hypot(p[0]-a[0],p[1]-a[1]);const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);};
+ assert.ok(route.geometry.every((p,i)=>!i||pointSegmentDistance([100,100],route.geometry[i-1],p)>30));
+});
