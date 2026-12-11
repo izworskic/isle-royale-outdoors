@@ -211,7 +211,7 @@ function showCamp(record,marker,point=null){
  L.popup({maxWidth:280,minWidth:210,autoPan:true,autoPanPadding:[12,12],maxHeight:Math.max(150,Math.min(300,map.getSize().y-100))}).setLatLng(marker.getLatLng()).setContent(box).openOn(map);
 }
 function drawNetwork(){
- planningSymbols?.dispose();base.clearLayers();landmarks?.setNetwork(network);
+ planningSymbols?.dispose();base.clearLayers();
  $('places-panel').querySelector('summary').textContent=network.sketch?'Choose a candidate campground or dock approach':'Choose a campground or dock';
  $('place-choice').replaceChildren(...[...network.places.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name+' · '+p.kind+(network.sketch?' · candidate approach':'');return o;}));
  for(const w of network.waters.values()){
@@ -234,6 +234,8 @@ function drawNetwork(){
    box.append(button);
    L.popup({maxWidth:280,autoPan:true}).setLatLng(marker.getLatLng()).setContent(box).openOn(map);
  }});
+ // Reference-layer labels must see the just-mounted candidate markers before collision placement.
+ landmarks?.setNetwork(network);
  const places=[...network.places.values()].map(p=>p.point);const carries=[...network.ports.values()].flatMap(p=>p.geometry);const focus=[...places,...carries];
  if(focus.length)map.fitBounds(L.latLngBounds(focus),{padding:[28,28],maxZoom:14,animate:false});
  else {
