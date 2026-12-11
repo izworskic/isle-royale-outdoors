@@ -3,7 +3,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 import {accessType,accessLabel,symbols} from './access-symbols.mjs';
 export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  const labelGroup=L.layerGroup().addTo(group),leaderGroup=L.layerGroup().addTo(group),portGroup=L.layerGroup().addTo(group);
- const places=[],portMarkers=[],coastalRehearsal=(network.rehearsal||network.sketch)&&[...network.waters.values()].some(w=>w.waterBodyId==='lake-superior');
+ const places=[],portMarkers=[],candidateRehearsal=!!(network.rehearsal||network.sketch);
  for(const p of network.places.values()){
   const candidate=(network.rehearsal||network.sketch),type=p.kind==='campground'?'camp':accessType(p.name,p.kind),icon=L.divIcon({className:'planning-place '+type+(candidate?' candidate':''),html:symbols[type],iconSize:[28,28],iconAnchor:[14,14]});
   const m=L.marker(p.point,{icon,keyboard:true,title:p.name+' · '+accessLabel(type)+(candidate?' · Unverified approach':''),alt:p.name,bubblingMouseEvents:false,zIndexOffset:1000}).addTo(group);
@@ -14,7 +14,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  // marker on moveend can discard an in-flight pointer/focus interaction.
  for(const port of network.ports.values())for(const side of ['entry','exit']){
   const p=port[side],title='Portage '+port.number+' · '+network.waters.get(p.waterId).name+((network.rehearsal||network.sketch)?' · candidate approach':' · entrance');
-  const m=L.marker(p.point,{keyboard:true,title,alt:title,bubblingMouseEvents:false,zIndexOffset:coastalRehearsal?1200:500,icon:L.divIcon({className:'planning-carry'+((network.rehearsal||network.sketch)?' candidate':''),html:'P'+port.number,iconSize:[27,24],iconAnchor:[13,12]})});
+  const m=L.marker(p.point,{keyboard:true,title,alt:title,bubblingMouseEvents:false,zIndexOffset:candidateRehearsal?1200:500,icon:L.divIcon({className:'planning-carry'+((network.rehearsal||network.sketch)?' candidate':''),html:'P'+port.number,iconSize:[27,24],iconAnchor:[13,12]})});
   m.on('add',()=>{const el=m.getElement();el.setAttribute('data-portage-id',port.officialPortageId);el.setAttribute('data-side',side);el.setAttribute('role','button');el.setAttribute('aria-label',title);});
   m.on('click',()=>onPortage(port,side,m));portMarkers.push({p,m});
  }
@@ -24,7 +24,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
   const size=map.getSize(),zoom=map.getZoom(),mapRect=map.getContainer().getBoundingClientRect();
   const visible=point=>map.getBounds().pad(-.015).contains(point);
   for(const el of map.getContainer().querySelectorAll('.atlas-landmark,.leaflet-tooltip.atlas-name')){const r=el.getBoundingClientRect();if(r.width&&r.height&&r.right>mapRect.left&&r.left<mapRect.right&&r.bottom>mapRect.top&&r.top<mapRect.bottom&&getComputedStyle(el).visibility!=='hidden')occupied.push([r.left-mapRect.left,r.top-mapRect.top,r.right-mapRect.left,r.bottom-mapRect.top]);}
-  for(const {p,m} of portMarkers){m.setLatLng(p.point);if(zoom>=(coastalRehearsal?8:12)&&visible(p.point)){const xy=map.latLngToContainerPoint(p.point),radius=coastalRehearsal?68:16;occupied.push([xy.x-radius,xy.y-radius,xy.x+radius,xy.y+radius]);}}
+  for(const {p,m} of portMarkers){m.setLatLng(p.point);if(zoom>=(candidateRehearsal?8:12)&&visible(p.point)){const xy=map.latLngToContainerPoint(p.point),radius=candidateRehearsal?68:16;occupied.push([xy.x-radius,xy.y-radius,xy.x+radius,xy.y+radius]);}}
   const collides=r=>occupied.some(b=>r[0]<b[2]+3&&r[2]>b[0]-3&&r[1]<b[3]+3&&r[3]>b[1]-3);
   for(const {p} of places.filter(({p})=>visible(p.point))){
    const xy=map.latLngToContainerPoint(p.point);occupied.push([xy.x-15,xy.y-15,xy.x+15,xy.y+15]);
@@ -41,12 +41,12 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
   for(const {p,m} of portMarkers){
    // Rehearsal portages are the primary interaction: never suppress their
    // candidate endpoints because nearby place labels happen to collide.
-   let show=zoom>=(coastalRehearsal?8:12)&&visible(p.point);
-   if(show&&!coastalRehearsal){const xy=map.latLngToContainerPoint(p.point),r=[xy.x-13,xy.y-13,xy.x+13,xy.y+13];show=!collides(r)||zoom>=14;if(show)occupied.push(r);}
+   let show=zoom>=(candidateRehearsal?8:12)&&visible(p.point);
+   if(show&&!candidateRehearsal){const xy=map.latLngToContainerPoint(p.point),r=[xy.x-13,xy.y-13,xy.x+13,xy.y+13];show=!collides(r)||zoom>=14;if(show)occupied.push(r);}
    if(show){visiblePorts.push({p,m,screen:map.latLngToContainerPoint(p.point)});if(!portGroup.hasLayer(m))portGroup.addLayer(m);}
    else{m.setLatLng(p.point);if(portGroup.hasLayer(m))portGroup.removeLayer(m);}
   }
-  if(coastalRehearsal){
+  if(candidateRehearsal){
    const remaining=new Set(visiblePorts);
    while(remaining.size){
     const seed=remaining.values().next().value;remaining.delete(seed);
