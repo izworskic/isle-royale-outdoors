@@ -43,3 +43,6 @@ The independent custom Rock Harbor loop exercises Return to start through the sa
 ## Collapsed day-edit browser regression
 
 On mobile, per-day stop reorder and day-order/remove actions live inside the collapsed `day-edit-disclosure`. Browser acceptance opens the relevant day's disclosure before interacting with these controls; it must not click hidden stop/day actions. This preserves the compact mobile first screen while exercising the full editing capability.
+
+
+The Plan B isolation regression also opens the active Plan B day-edit disclosure before removing a stop; the control remains discoverable but intentionally collapsed until requested on mobile.
