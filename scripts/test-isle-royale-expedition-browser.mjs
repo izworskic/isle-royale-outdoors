@@ -291,6 +291,7 @@ try{
    assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=844);
    assert.match(await page.locator('#mobile-day-title').innerText(),/Day \d+ · Planning/);
    assert.ok(mapBounds&&mapBounds.y<=520);
+   if(width<=390){const hint=await page.locator('#route-hint').boundingBox(),scale=await page.locator('.leaflet-control-scale').boundingBox();assert.ok(hint&&scale,'map hint and scale control render');assert.ok(hint.y+hint.height<=scale.y||scale.y+scale.height<=hint.y,'map instruction does not overlap the scale control');}
    assert.ok(await page.locator('#mobile-planner-action').isHidden());
    await page.locator('#mobile-day-details').press('Enter');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-days-title');
