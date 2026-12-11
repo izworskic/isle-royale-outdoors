@@ -101,7 +101,7 @@ try{
   await clickWater(loopPage,[47.87535992368036,-89.26863345331049]);await waitExtended(loopPage);await countSteps(loopPage,0,7);
   await clickWater(loopPage,[47.952754289099005,-88.80777612047429]);await waitExtended(loopPage);await countSteps(loopPage,0,8);
   await clickWater(loopPage,[48.12,-88.5]);await waitExtended(loopPage);await countSteps(loopPage,0,9);
-  await loopPage.locator('#map-loop').click();await waitExtended(loopPage);await countSteps(loopPage,0,10);
+  await openControl(loopPage,'#map-loop');await loopPage.locator('#map-loop').click();await waitExtended(loopPage);await countSteps(loopPage,0,10);
   const doc=await saved(loopPage);assert.deepEqual(doc.days[0].steps.at(-1).to.point,doc.start.point);
   const gpx=await download(loopPage,'export-gpx'),geo=JSON.parse(await download(loopPage,'export-geojson'));
   assert.match(gpx,/Planning estimate, not a navigation route/);assert.equal(geo.features.filter(f=>f.properties.mode==='portage').length,2);

@@ -33,3 +33,8 @@ Fresh browser acceptance must exercise the actual 360 / 390 / 768 / 1440 px view
 - The mobile logistics strip is short; the full boat/arrival/pickup form remains one tap away. The aerial disclosure summary is one line and retains the exact 73.03% historical label.
 - At 360/390, the browser acceptance asserts that the complete current-day card is in the first viewport and the map starts no lower than 520 px. It also checks no horizontal overflow, 44 px controls, and that More opens the original day actions.
 - The first-screen screenshots at 360/390 show the map beginning at approximately 496 px, with roughly 348 px of the 388 px map viewport visible in the 844 px screen. This is a measured layout result, not an EVS score.
+
+
+## Desktop secondary map action regression
+
+The independent custom Rock Harbor loop exercises Return to start through the same collapsed Day actions disclosure used on mobile. The browser test must open the disclosure with the shared `openControl` helper before activating `#map-loop`; directly clicking the hidden action is invalid. This keeps the route-control contract consistent at desktop and mobile widths.
