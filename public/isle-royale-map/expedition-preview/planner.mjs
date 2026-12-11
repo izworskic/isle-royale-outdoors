@@ -297,7 +297,7 @@ $('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','
 
  $('print-plan').disabled=!active||!d||network?.rehearsal===true;$('check-transport').disabled=!active||!d||network?.rehearsal===true||!!selectedPortage;$('restore').disabled=!active||!readSaved()||network?.rehearsal===true||!!selectedPortage;$('import-trip').disabled=!active||network?.rehearsal===true||!!selectedPortage;
  for(const id of ['export-trip','export-gpx','export-geojson','export-field'])$(id).disabled=!active||!d||network?.rehearsal===true||((network?.planning===true||publicMode)&&['export-gpx','export-geojson'].includes(id))||(network?.sketch===true&&(id==='export-field'||(['export-gpx','export-geojson'].includes(id)&&!trip.days.some(day=>day.legs.length))));
- $('load-suggested').disabled=!!pending;$('mobile-suggested').disabled=!!pending;$('sketch-start-over').disabled=!active||!d;
+ $('load-suggested').disabled=!!pending;$('sketch-start-over').disabled=!active||!d;
  for(const k of ['paddle','walk','carries','handling'])$(k).disabled=!!pending||!!editing||comparing;
  const selected=lines?renderDayRoutes(L,lines,trip,colors,dayFocus,editMap&&active?{onLine:routeLineEdit,onMove:moveOnMap,canMove:canMoveVia}:{}):-1;
  $('route-focus').textContent=selected<0?'Full expedition':selected===trip.days.length-1&&!trip.finished?'Active day · '+(selected+1):'Viewing day '+(selected+1);
@@ -325,7 +325,7 @@ $('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','
  }
  if(network?.sketch){const controls=document.createElement('div');controls.className='sketch-edits';const control=(label,action,index,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=!active||disabled;b.onclick=()=>editCandidate(row.day-1,index,action);controls.append(b);};control('Day up','day-up',0,row.day===1);control('Day down','day-down',0,row.day===trip.days.length);control('Remove day','day-remove',0);editBody.append(controls);for(let i=1;i<day.waypoints.length;i++){const block=document.createElement('div');block.className='sketch-step';const name=document.createElement('p');const carries=extensions[i-1].filter(l=>l.mode==='portage');name.textContent='Stop '+i+' · '+(carries.length?'Official carry '+carries[0].officialPortageId+' (candidate approach)':day.waypoints[i].name??'Water waypoint')+' · estimate';block.append(name);const buttons=document.createElement('div');buttons.className='sketch-edits';for(const [label,action,disabled] of [['Up','up',i===1],['Down','down',i===day.waypoints.length-1],['Remove','remove',false]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',label+' stop '+i+' day '+row.day);b.disabled=!active||disabled;b.onclick=()=>editCandidate(row.day-1,i-1,action);buttons.append(b);}block.append(buttons);editBody.append(block);}}
  if(editBody.childElementCount)a.append(editDisclosure);
- return a;}));$('summary').textContent=total.toFixed(2)+' mi · '+duration(hours);$('mobile-estimate').textContent=(candidateMode()?'Estimate: ':'')+$('summary').textContent;
+ return a;}));$('summary').textContent=total.toFixed(2)+' mi · '+duration(hours);
 }
 try{
  for(const el of document.querySelectorAll('[data-symbol]'))el.innerHTML=symbols[el.dataset.symbol]??'';
