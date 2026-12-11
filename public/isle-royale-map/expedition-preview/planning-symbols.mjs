@@ -21,15 +21,17 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  function labels(){
   if(!map.hasLayer(group))return;
   labelGroup.clearLayers();const occupied=[];
-  const size=map.getSize(),zoom=map.getZoom();
+  const size=map.getSize(),zoom=map.getZoom(),mapRect=map.getContainer().getBoundingClientRect();
   const visible=point=>map.getBounds().pad(-.015).contains(point);
+  for(const el of map.getContainer().querySelectorAll('.atlas-landmark,.leaflet-tooltip.atlas-name')){const r=el.getBoundingClientRect();if(r.width&&r.height&&r.right>mapRect.left&&r.left<mapRect.right&&r.bottom>mapRect.top&&r.top<mapRect.bottom&&getComputedStyle(el).visibility!=='hidden')occupied.push([r.left-mapRect.left,r.top-mapRect.top,r.right-mapRect.left,r.bottom-mapRect.top]);}
+  for(const {p,m} of portMarkers){m.setLatLng(p.point);if(zoom>=(coastalRehearsal?8:12)&&visible(p.point)){const xy=map.latLngToContainerPoint(p.point),radius=coastalRehearsal?68:16;occupied.push([xy.x-radius,xy.y-radius,xy.x+radius,xy.y+radius]);}}
   const collides=r=>occupied.some(b=>r[0]<b[2]+3&&r[2]>b[0]-3&&r[1]<b[3]+3&&r[3]>b[1]-3);
   for(const {p} of places.filter(({p})=>visible(p.point))){
    const xy=map.latLngToContainerPoint(p.point);occupied.push([xy.x-15,xy.y-15,xy.x+15,xy.y+15]);
   }
   for(const {p} of places.filter(({p})=>visible(p.point)).sort((a,b)=>Number(b.p.kind!=='campground')-Number(a.p.kind!=='campground')||a.p.name.localeCompare(b.p.name))){
    const xy=map.latLngToContainerPoint(p.point),name=p.name.replace(/ \(candidate\)$/,'').replace(/ area$/,''),w=Math.min(150,name.length*6.5+14);
-   const choices=[[16,-10],[-w-16,-10],[-w/2,17],[-w/2,-37]];
+   const choices=[[16,-10],[-w-16,-10],[-w/2,17],[-w/2,-37],[16,14],[-w-16,14],[-w/2,40],[-w/2,-60]];
    const offset=choices.find(([x,y])=>{const r=[xy.x+x,xy.y+y,xy.x+x+w,xy.y+y+20];if(r[0]<2||r[1]<2||r[2]>size.x-2||r[3]>size.y-2||collides(r))return false;occupied.push(r);return true;});
    if(!offset)continue;
    L.marker(p.point,{interactive:false,keyboard:false,zIndexOffset:900,icon:L.divIcon({className:'planning-place-label',html:esc(name),iconSize:[w,20],iconAnchor:[-offset[0],-offset[1]]})}).addTo(labelGroup);

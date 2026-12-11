@@ -29,7 +29,7 @@ const carrySources=Object.freeze({
  'chickenbone-lake-mccargoe-cove':'portage-from-mccargoe-cove-to-chickenbone-lake'
 });
 function carrySourceLink(id){const link=document.createElement('a');link.href=carrySources[id]?'https://www.nps.gov/thingstodo/'+carrySources[id]+'.htm':'https://www.nps.gov/isro/greenstone-newspaper.htm';link.textContent='NPS published carry';link.target='_blank';link.rel='noopener noreferrer';return link;}
-function renderBooking(){const el=$('booking-check');if(!el)return;el.textContent=pickupCheck({service:$('pickup-service').value,dock:$('pickup-dock').value,date:$('depart-date').value,boat:$('trip-boat').value,reservation:$('pickup-reservation').value,endpointId:last()?.id??null}).join(' ');}
+function renderBooking(){const el=$('booking-check');if(!el)return;const selected=id=>$(id).selectedOptions?.[0]?.textContent?.trim()??'Not selected';const dateLabel=value=>{if(!value)return'not set';const [y,m,d]=value.split('-').map(Number);return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'}).format(new Date(y,m-1,d,12));};const dateTime=(date,time)=>date?dateLabel(date)+(time?' '+time:''):'not set';const pickup=[selected('pickup-service'),selected('pickup-dock')].filter(v=>v!=='Not selected').join(' · ')||'not selected';$('transport-summary-main').textContent='Boat: '+selected('trip-boat')+' · Pickup: '+pickup+' · '+selected('pickup-reservation');$('transport-summary-time').textContent='Arrival '+dateTime($('arrive-date').value,$('arrive-time').value)+' · pickup '+dateTime($('depart-date').value,$('depart-time').value)+' · final day '+($('depart-start').value||'not set')+' · '+($('check-in').value||'0')+' min buffer';el.textContent=pickupCheck({service:$('pickup-service').value,dock:$('pickup-dock').value,date:$('depart-date').value,boat:$('trip-boat').value,reservation:$('pickup-reservation').value,endpointId:last()?.id??null}).join(' ');}
 
 if(['atlas','daybook','gateway'].includes(concept))document.body.dataset.concept=concept;
 if(concept==='gateway')$('transport-panel').open=true;
@@ -41,7 +41,7 @@ const duration=hours=>{const m=Math.round(hours*60),h=Math.floor(m/60);return h?
 const routeOptions=()=>({step:20,shoreWeight:candidateMode()?0:1.5,maxChecks:100000000,maxExpanded:20000});
 const prefs=()=>Object.fromEntries(['paddle','walk','carries','handling'].map(k=>[k,Number($(k).value)]));
 function clearComparison(){comparing=false;$('comparison').replaceChildren();comparisonLayer?.clearLayers();}
-function clearTransport(){transport=null;$('transport-result').replaceChildren();}
+function clearTransport(){transport=null;$('transport-result').replaceChildren();renderBooking();}
 function clearCamps(){$('camp-results').replaceChildren();clearComparison();clearTransport();}
 function readSaved(slot=activePlan){try{return localStorage.getItem(slotKey(slot));}catch{return null;}}
 function saveDraft(){
@@ -273,15 +273,15 @@ function render(){
  $('active-plan').textContent='Active: Plan '+activePlan;$('alternative-plans').hidden=!network?.sketch;$('copy-plan-b').disabled=!active||!network?.sketch||!d||activePlan!=='A'||!!selectedPortage;$('switch-plan').disabled=!active||!network?.sketch||!readSaved(activePlan==='A'?'B':'A')||!!selectedPortage;$('switch-plan').textContent='Open Plan '+(activePlan==='A'?'B':'A');
  renderBooking();
  $('day-indicator').textContent=d?'Day '+trip.days.length+' · '+(trip.finished?'Trip complete':d.ended?'Day complete':'Planning'):'Your expedition';
- $('trip-heading').textContent=trip.finished?'Your expedition is ready to review':d?.ended?'Ready for the next day':d?'Build your day':'Start on the map';
- $('map-prompt').textContent=pending?'Calculating…':editing?'Choose the new waypoint':comparing?'Choose a destination to compare':trip.finished?'Review your route':d?.ended?'Start the next day':d?'Click to add your next waypoint':'Choose your starting water or dock';
+ $('trip-heading').textContent=trip.finished?'Your expedition is ready to review':d?.ended?'Ready for the next day':d?'Your day':'Your expedition';
+ $('map-prompt').textContent=pending?'Calculating…':editing?'Waypoint edit':comparing?'Route comparison':trip.finished?'Trip review':d?.ended?'Day '+trip.days.length+' complete':d?'Day '+trip.days.length:'Plan on the map';
  $('pace-chip').textContent=trip.prefs.paddle+' mph · '+(['','single','double','triple'][trip.prefs.carries]??'')+' carry';
  $('fit-route').disabled=!loaded;
  $('place-choice').disabled=!ready||!network?.places.size||!!editing||!!trip.finished||!!d?.ended||!!selectedPortage;
  $('go-place').disabled=$('place-choice').disabled;
  updateMobilePlanner(d?'days':loaded?'start':'load',{hasPlaces:!$('place-choice').disabled});
  $('mobile-planner-action').disabled=!d&&Boolean(pending);
- $('route-hint').textContent=pending?'Calculating route…':!loaded?'Load a reviewed network to begin.':selectedPortage?'Portage '+selectedPortage.number+' selected: click its opposite endpoint marker to connect the carry.':editMap?'Edit mode: tap a blue route line to add a via point, then drag its handle.':!routeMode?'Explore mode: inspect the map without changing your trip.':!d?network.sketch?'Tap modeled nearshore water or an inland lake to start. Campground icons show information first; offshore water is not modeled.':'Tap water, a campground or dock to start.':d.ended?'Start the next day or review the route.':network.sketch?'Tap modeled water to extend your trip. Tap a campground for details; routing to an approach requires a separate choice.':'Tap water or a place to extend the route; select both ends of a portage to connect it.';
+ $('route-hint').textContent=pending?'Calculating route…':selectedPortage?'Select the opposite portage endpoint.':editMap?'Tap a paddle line to add a via point.':!routeMode?'Explore mode · trip unchanged.':!d?'Tap modeled water to start; candidate places open information first.':d.ended?'Choose a new day or review this route.':'Tap modeled water to add a waypoint.';
  $('route-mode').setAttribute('aria-pressed',String(routeMode));$('explore-mode').setAttribute('aria-pressed',String(!routeMode&&!editMap));$('edit-mode').setAttribute('aria-pressed',String(editMap));$('edit-mode').disabled=!ready||!trip.days.some(day=>day.legs.some(l=>l.mode==='paddle'))||!!editing||comparing||!!selectedPortage;
  const available=p&&network?[...network.ports.values()].filter(x=>[x.entry.waterId,x.exit.waterId].includes(p.waterId)):[];
  const prior=$('portage').value;$('portage').replaceChildren(...available.map(x=>{const o=document.createElement('option');o.value=x.officialPortageId;o.textContent='P'+x.number+' · '+(x.entry.waterId===p.waterId?network.waters.get(x.exit.waterId).name:network.waters.get(x.entry.waterId).name)+' · '+x.miles.toFixed(1)+' mi';return o;}));if(available.some(x=>x.officialPortageId===prior))$('portage').value=prior;
@@ -297,7 +297,7 @@ $('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','
 
  $('print-plan').disabled=!active||!d||network?.rehearsal===true;$('check-transport').disabled=!active||!d||network?.rehearsal===true||!!selectedPortage;$('restore').disabled=!active||!readSaved()||network?.rehearsal===true||!!selectedPortage;$('import-trip').disabled=!active||network?.rehearsal===true||!!selectedPortage;
  for(const id of ['export-trip','export-gpx','export-geojson','export-field'])$(id).disabled=!active||!d||network?.rehearsal===true||((network?.planning===true||publicMode)&&['export-gpx','export-geojson'].includes(id))||(network?.sketch===true&&(id==='export-field'||(['export-gpx','export-geojson'].includes(id)&&!trip.days.some(day=>day.legs.length))));
- $('load-suggested').disabled=!!pending;$('sketch-start-over').disabled=!active||!d;
+ $('load-suggested').disabled=!!pending;$('sketch-start-over').disabled=!active||!d;$('sketch-start-over').hidden=$('sketch-start-over').disabled;$('load-suggested').hidden=$('load-suggested').disabled;$('fit-route').hidden=$('fit-route').disabled;$('edit-mode').hidden=$('edit-mode').disabled;for(const [row,ids] of [['primary-actions',['end','next','finish']],['trip-actions',['rest-day','return-start']],['edit-actions',['undo','redo','cancel']]]){$(row).hidden=ids.every(id=>$(id).disabled);for(const id of ids)$(id).hidden=$(id).disabled;}$('find-camps').hidden=$('find-camps').disabled;$('compare').hidden=$('compare').disabled;$('discovery-actions').hidden=$('find-camps').disabled&&$('compare').disabled;$('action-guidance').textContent=!loaded?'Load the reviewed network to begin.':!d?'Tap modeled water to place your first waypoint. Day, reset and history actions appear only when available.':!d.legs.length?'Add a route leg to enable day completion. Undo appears after an edit.':d.ended?'Day complete. Start another day or review the route.':'End the day or finish when ready. Undo and redo appear only when history is available.';
  for(const k of ['paddle','walk','carries','handling'])$(k).disabled=!!pending||!!editing||comparing;
  const selected=lines?renderDayRoutes(L,lines,trip,colors,dayFocus,editMap&&active?{onLine:routeLineEdit,onMove:moveOnMap,canMove:canMoveVia}:{}):-1;
  $('route-focus').textContent=selected<0?'Full expedition':selected===trip.days.length-1&&!trip.finished?'Active day · '+(selected+1):'Viewing day '+(selected+1);
@@ -431,11 +431,11 @@ $('cancel').onclick=()=>{editing=null;selectedPortage=null;clearComparison();if(
   }catch(e){if(token===weatherRequest)box.textContent='Regional forecast unavailable. Use the official forecast links; no calm-water assumption has been made.';}
   finally{if(token===weatherRequest)$('weather-load').disabled=false;}
  };
- $('mobile-logistics').onclick=()=>{$('transport-panel').open=true;focusPlannerTarget($('trip-boat'));};
+ $('mobile-logistics').onclick=()=>{$('transport-panel').open=true;focusPlannerTarget($('transport-edit').querySelector('summary'));};
  $('mobile-day-details').onclick=()=>focusPlannerTarget($('trip-days-title'));
  for(const id of ['pickup-service','pickup-dock','depart-date'])$(id).addEventListener('input',()=>{$('pickup-reservation').value='unknown';renderBooking();});
  for(const id of ['trip-boat','pickup-reservation'])$(id).addEventListener('input',renderBooking);
- $('print-plan').onclick=()=>{if(!$('print-plan').disabled){$('transport-panel').open=true;window.print();}};
+ $('print-plan').onclick=()=>{if(!$('print-plan').disabled){$('transport-panel').open=true;$('transport-edit').open=true;window.print();}};
  $('copy-plan-b').onclick=()=>{try{if($('copy-plan-b').disabled)return;if(readSaved('B')&&!window.confirm('Replace the saved Plan B with a copy of Plan A?'))return;const doc=JSON.stringify(candidateIntent(trip,network.revision));if(doc.length>2500000)throw Error('Large draft');localStorage.setItem(slotKey('B'),doc);say('Plan B saved separately. Open it to try an alternative without changing Plan A.');render();}catch(e){say('Plan B could not be saved: '+e.message);}};
  $('switch-plan').onclick=()=>{try{if($('switch-plan').disabled)return;const slot=activePlan==='A'?'B':'A',raw=readSaved(slot);if(!raw||raw.length>2500000)throw Error('Saved plan unavailable');requestCandidateRebuild(JSON.parse(raw),'Plan '+slot+' opened. Reconfirm boat and pickup details.',slot);}catch(e){say(e.message);}};
  renderBooking();

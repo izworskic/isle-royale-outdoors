@@ -115,3 +115,55 @@ body[data-concept=gateway] #map{height:clamp(350px,60dvh,680px)}
  .day-edit-disclosure>summary,.carry-disclosure>summary{display:none}
  .day-edit-body{display:block}
 }
+
+
+/* Experience OS visual iteration · 2026-12-11: compact Atlas hierarchy. */
+.masthead{padding:8px 18px;min-height:60px;gap:14px}
+h1{font-size:clamp(27px,2.5vw,34px)}
+.map-stage{isolation:isolate}
+.map-feedback{top:54px}
+.route-hint{position:absolute;z-index:690;top:8px;right:8px;left:auto;bottom:auto;max-width:min(330px,calc(100% - 16px));margin:0;padding:6px 8px!important;border:1px solid #c8d2c7;border-radius:7px;background:#fffdf5f2;box-shadow:0 1px 5px #183a3026;font-size:11px;line-height:1.3;text-align:right}
+.imagery-evidence{position:absolute;z-index:730;top:8px;left:8px;width:min(380px,calc(100% - 16px));max-height:68%;overflow:auto;margin:0;padding:0;border:1px solid #8c6428;border-radius:8px;background:#fff4d9;color:#39270e;box-shadow:0 2px 8px #183a3030;font-size:12px;line-height:1.4}
+.imagery-evidence summary{display:block;min-height:42px;padding:9px 11px;border-radius:7px;background:#f0c979;color:#34220c;font-size:12px;font-weight:800;line-height:1.25;cursor:pointer;list-style:none}
+.imagery-evidence summary::-webkit-details-marker{display:none}
+.imagery-evidence[open] summary{border-radius:7px 7px 0 0;border-bottom:1px solid #d6ad5b}
+.imagery-evidence p{margin:8px 10px}
+.legend{position:absolute;z-index:660;left:8px;bottom:8px;max-width:calc(100% - 112px);margin:0;padding:6px 8px;display:flex;flex-wrap:wrap;gap:4px 10px;border:1px solid #b8c5b9;border-radius:8px;background:#fffdf5f2;box-shadow:0 2px 7px #183a3028;color:#263d32;font-size:11px;line-height:1.25;pointer-events:none}
+.legend span{white-space:nowrap}
+.legend .legend-note{display:none}
+.legend-notes{margin:0 10px 8px;padding:6px 9px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.legend-notes summary{min-height:36px;padding:7px 0;font-weight:700;cursor:pointer}
+.legend-notes p{margin:5px 0}
+.transport-summary{margin:8px 0;padding:8px 10px;border:1px solid #cbd7c9;border-radius:8px;background:#f0f4ec}
+.transport-summary-main{font-size:12px;font-weight:750;line-height:1.35;color:#203d30}
+.transport-summary-time{font-size:11px;line-height:1.35;color:#455c50;overflow-wrap:anywhere}
+.transport-summary .fine{margin:5px 0 0;font-size:11px}
+.transport-summary .booking-check{margin:7px 0 0;padding:7px 8px;font-size:12px}
+.transport-edit{margin-top:8px;border-top:1px solid #d5ded3;padding-top:5px}
+.transport-edit>summary{min-height:44px;padding:8px 9px;border:1px solid #c3d0c3;border-radius:7px;background:#f8faf5;font-size:12px;font-weight:750;cursor:pointer;list-style-position:inside}
+.transport-edit[open]>summary{margin-bottom:8px;background:#edf2e9}
+.transport-fields{padding:0 2px 3px}
+.action-guidance{margin:5px 0 7px;padding:6px 8px;border-left:3px solid #748b79;border-radius:0 6px 6px 0;background:#f0f3ec;color:#40574a;font-size:11px;line-height:1.35}
+.primary-actions button[hidden],.trip-actions button[hidden],.edit-actions button[hidden],.discovery-actions button[hidden],.route-toolbar button[hidden],.map-heading button[hidden]{display:none!important}
+@media(max-width:800px){
+ .masthead{padding:6px 10px;min-height:50px;gap:8px}
+ .masthead .eyebrow{font-size:9px}
+ .back{font-size:11px}
+ .route-toolbar{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}
+ .route-hint{top:8px;right:8px;left:auto;bottom:auto;max-width:45%;padding:5px 6px!important;font-size:10px;line-height:1.25;text-align:right}
+ .imagery-evidence{top:8px;left:8px;width:min(165px,calc(100% - 16px));max-height:68%;font-size:10px}
+ .imagery-evidence summary{min-height:42px;padding:7px 8px;font-size:10.5px;line-height:1.2}
+ .imagery-evidence p{margin:7px 8px}
+ .legend{left:6px;bottom:6px;max-width:calc(100% - 96px);padding:5px 6px;gap:4px 7px;font-size:10px}
+ .legend span{font-size:10px;gap:4px}
+ .legend i.legend-place,.legend i.legend-port{height:17px}
+ .legend i.legend-place{width:17px}
+ .map-feedback{top:54px;max-width:calc(100% - 72px)}
+ .transport-summary{padding:7px 8px}
+ .transport-edit>summary{min-height:44px}
+ .action-guidance{font-size:10.5px}
+}
+@media print{
+ .imagery-evidence,.legend,.route-hint,.legend-notes{display:none!important}
+ .transport-edit[open] .transport-fields{display:block}
+}
