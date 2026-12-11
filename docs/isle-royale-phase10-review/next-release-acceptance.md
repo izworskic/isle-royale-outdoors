@@ -15,3 +15,41 @@ Evidence: phase 7 artifact 16524931546, implementation 7f9d3b31e8e34b99db6b651cb
 At the subsequent 0491dcf49b17c2132e3bd33ddcac62c8fbd8f553 audit (artifact 16524987183), native coverage was 73.05552% of its actual 50 m diagnostic buffer, 72,427,427 unconfirmed pixels (43,141,688 masked/partial, 29,285,739 outside read footprint). This is a different rendered buffer, not a demonstrated improvement to the historical denominator. The 34 georeferenced context windows do not repair the native opacity denominator. The national export response was not a usable georeferenced RGB raster. Original NAIP download options are recorded separately; no native scene is counted without byte-level evidence and a matching grid. The fallback remains mandatory, with historic coverage clearly labeled. Exact-head artifacts supersede these intermediate measurements for review.
 
 Independent signer: examine exact-head source hashes, route traces, candidate endpoint imagery and explicit unresolved gaps, record accepted/rejected approaches and segments, and authenticate the decision on the exact implementation head. Do not sign a claim of current navigability or campsite availability. The owner must separately inspect the preview and explicitly authorize release. Neither signature nor activation is implied by this document.
+
+
+## PR #37 four-item release disposition — fallback alternative selected
+
+1. **Production build: CLOSED.** The build writes to a disposable output tree, leaves the public source tree intact, excludes rehearsal assets and is exercised twice in one CI run with output-hash equality and source immutability checks. The production activation pin remains null pending the other release gates.
+2. **Imagery product acceptance: CLOSED via the honest-fallback alternative.** This is not a claim of full native imagery coverage. The original NOAA 2022 audit is 73.03073% opaque in the suggested circuit's 50 m corridor; 26.96927% is unconfirmed (72,316,408 pixels: 43,086,776 masked/partial and 29,229,632 outside the read footprint). The missing coverage is associated with legs 1–7 on the north, west, south and northeast shores. The figure is historical and is not a coverage claim for a user-built route. The interface says aerial imagery is partial, keeps the historical figure and named gap locations, explicitly distinguishes map-tile delivery from opaque imagery coverage, and degrades to Topo where aerial imagery is absent. No interpolation, resampling, map tile or contextual image is counted as native opaque coverage. The alternative closes the product acceptance item; it does **not** claim the original native-coverage acquisition objective succeeded.
+3. **Landing/portage acceptance: OPEN — 0/4 pairs accepted.** P8/P9 are proposed for independent review only. P10/P11 remain unresolved candidates; P6 remains excluded because its mapped trail length conflicts with the NPS-published distance.
+4. **Independent geographic receipt: OPEN — unsigned.** The exact-head CI manifest and source package are evidence for the signer, not the signature. No implementer self-signing or owner waiver.
+
+### Native imagery acquisition: exact residual blocker and unblocker
+
+The optional full-coverage acquisition improvement remains uncompleted. Six USGS NAIP original-scene download options redirected to EarthExplorer authentication rather than returning original raster bytes; one supplementary export request returned HTTP 502. The national MapServer response was not usable georeferenced RGB. Thirty-three returned georeferenced context windows help inspect shorelines but are not original source scenes and are not unioned into the native opacity denominator.
+
+Unblock this with an official source-native NAIP/orthophoto download that CI can retrieve without an interactive EarthExplorer login, or an owner-authorized official retrieval mechanism made available securely to CI (credentials must not be committed). The source must return original raster bytes plus scene ID/date, license/rights, CRS, geotransform, pixel dimensions and nodata/alpha semantics. Record SHA-256, validate the exact target-grid overlap and rerun the same native-pixel opacity audit against the same corridor denominator. An HTTP 502 requires a successful retry or a second official endpoint/mirror returning those verifiable original bytes. Until then, native coverage stays partial; the honest-fallback product gate remains closed.
+
+### Unambiguous independent P8/P9 acceptance test
+
+The signer must make a separate decision for each of the four water-to-trail approaches and then for each complete pair. These are source-coordinate comparisons, not measured physical gaps or claims that the shoreline is currently traversable.
+
+| Pair / end | Modeled water approach (lat, lon) | NPS trail endpoint (lat, lon) | Omitted offset |
+|---|---|---|---:|
+| P8 Richie | 48.04827057, -88.69988414 | 48.04849376, -88.69994152 | 25.178 m |
+| P8 LeSage | 48.05492230, -88.70733353 | 48.05480926, -88.70717492 | 17.253 m |
+| P9 LeSage | 48.05519563, -88.71899859 | 48.05527386, -88.71915041 | 14.272 m |
+| P9 Livermore | 48.06089677, -88.71632083 | 48.06068076, -88.71641841 | 25.090 m |
+
+The exact-head geographic artifact carries the full-precision coordinates, candidate evidence IDs (`NPS-carry-candidate:8` / `:9`), nearest NPS trail feature/part attributes, source hashes, USGS 3DHP and retained NHD-lineage water-mask tests, locked USGS NAIP imagery windows and chart-screening results. NPS's published carry lengths remain authoritative: P8 0.6 mi; P9 0.4 mi. Mapped trail lengths are not substituted for those figures. The eight water approaches lie within both examined water masks; all four trail lines match NPS trail geometry within 2 m.
+
+**Accept a P8/P9 pair only if all of the following are recorded:**
+- The signer independently confirms the exact NPS portage description and published distance, NPS trail feature/part identity, and the correct named waterbody at each end from the source archive and current manifest.
+- For each of the two ends, the signer inspects the georeferenced NAIP image and NOAA chart/shoreline context with the water point and trail endpoint overlaid. The signer must explain whether the 14–25 m offset is a source-representation/centerline offset and identify the continuous, unambiguous planning-grade shore approach supported by the independent evidence. A trail overlay or a water-mask containment test alone is insufficient.
+- The signer records accepted coordinates for both the water approach and trail endpoint, measured offset, source versions/hashes, positional uncertainty, and an explicit reason the offset is acceptable under the repository's existing planning-grade standard. If the aerial image is obscured by canopy or the shoreline transition remains ambiguous, obtain an authoritative NPS landing/endpoint coordinate or georeferenced field observation with visible water/trail junction. Do not infer access from a nearby dock, campground pin or map tile.
+- The signer accepts or rejects each endpoint separately. The complete pair is accepted only when **both** ends pass. If either end remains unresolved, reject the pair and retain both endpoints as unresolved.
+- No straight connector is drawn, no omitted approach distance is silently added to paddle/carry mileage, and no claim of current navigability or safety is made. This is planning-grade source reconciliation, not a current-condition survey.
+
+P8's Richie shore is wooded and its LeSage shore is narrow; P9's LeSage approach is near the shore and its Livermore approach is wooded. The imagery supports context, not by itself a traversable path. This is why the signer must either substantiate the source-representation offsets or reject the pair. P10/P11 and P6 are not implicitly accepted by a P8/P9 decision.
+
+The signer must authenticate identity and role, confirm the exact implementation commit and source/artifact hashes, record all endpoint and pair decisions plus limitations, and provide a review permalink, timestamp and signature/attestation. The production pin stays null until all required gates pass and Chris separately authorizes release.

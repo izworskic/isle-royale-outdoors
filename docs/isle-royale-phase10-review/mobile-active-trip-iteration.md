@@ -24,3 +24,12 @@ Fresh browser acceptance must exercise the actual 360 / 390 / 768 / 1440 px view
 - Imagery: honest-fallback alternative is eligible for closure only if the exact-head release documentation precisely describes the measured 73.03% historical denominator, missing legs/regions, tile-vs-opaque distinction, non-equivalent custom route, graceful Topo fallback, and original-scene acquisition blocker. This does not close a native-coverage acquisition objective unless owner/release contract accepts fallback.
 - Landings: independent acceptance is per endpoint pair, not inferred from a published carry ID or trail overlay. P8/P9 signer must record source IDs/URLs and versions, exact coordinates for both water approaches and trail approaches, independently inspect imagery/chart/shoreline context, account for 17–25 m modeled offsets, state whether those offsets are acceptable under planning-grade tolerance, demonstrate no gap is connected or silently counted, and explicitly accept/reject each end and pair. Any unresolved physical transition means reject that pair. Do not require a current-day navigability or safety guarantee; do require traceable source-representation reconciliation and no contradictory approach.
 - Independent authenticated geographic receipt, exact-head CI, independent creative and engineering review, and owner authorization remain separate.
+
+
+## Final mobile composition refinements
+
+- The three primary map actions and a compact **More** disclosure share one 44 px-tall toolbar row. More exposes End day, Next day, Undo and Return to start; the summary's accessible label reports how many actions are available. The disclosure is hidden only when no secondary action is available.
+- The current-day card uses three compact lines: active day and trip-to-date estimate; start → current endpoint; separate paddle / carry / walking estimates. Day details remains a 44 px control.
+- The mobile logistics strip is short; the full boat/arrival/pickup form remains one tap away. The aerial disclosure summary is one line and retains the exact 73.03% historical label.
+- At 360/390, the browser acceptance asserts that the complete current-day card is in the first viewport and the map starts no lower than 520 px. It also checks no horizontal overflow, 44 px controls, and that More opens the original day actions.
+- The first-screen screenshots at 360/390 show the map beginning at approximately 496 px, with roughly 348 px of the 388 px map viewport visible in the 844 px screen. This is a measured layout result, not an EVS score.
