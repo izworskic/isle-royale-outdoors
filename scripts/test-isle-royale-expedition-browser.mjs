@@ -289,7 +289,7 @@ try{
   if(concept==='atlas'&&width<=800){
    const card=page.locator('#mobile-day-status'),bounds=await card.boundingBox(),mapBounds=await page.locator('#map').boundingBox();
    assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=844);
-   assert.match(await page.locator('#mobile-day-title').innerText(),/Day \\d+ · Planning/);
+   assert.match(await page.locator('#mobile-day-title').innerText(),/Day \d+ · Planning/);
    assert.ok(mapBounds&&mapBounds.y<=520);
    assert.ok(await page.locator('#mobile-planner-action').isHidden());
    await page.locator('#mobile-day-details').press('Enter');
