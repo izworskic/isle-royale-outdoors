@@ -248,7 +248,8 @@ function drawNetwork(){
 function focusPlannerTarget(target){
  target.focus({preventScroll:true});
  target.scrollIntoView({block:'start',behavior:'instant'});
- const planner=$('.mobile-planner'),nav=$('mobile-section-nav');
+ const planner=document.querySelector('.mobile-planner'),nav=$('mobile-section-nav');
+ if(!planner||!nav)throw new Error('Mobile planner navigation landmarks are missing');
  const box=target.getBoundingClientRect(),bar=planner.getBoundingClientRect(),bottom=nav.getBoundingClientRect();
  const topClearance=bar.bottom+16,bottomClearance=bottom.top-16;
  const visibleHeight=Math.min(box.height,44),maxTop=bottomClearance-visibleHeight;

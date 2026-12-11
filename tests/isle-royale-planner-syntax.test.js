@@ -77,3 +77,10 @@ test('browser fixtures distinguish normal start-ready and planning rehearsal-rea
  assert.ok(source.includes("textContent.includes('Planning network ready')"));
  assert.match(source,/scenario\('candidate-tamper'/);
 });
+
+test('mobile sticky-summary lookup uses a CSS class selector, not the ID helper',async()=>{
+ const source=await readFile(path.resolve('public/isle-royale-map/expedition-preview/planner.mjs'),'utf8');
+ assert.ok(source.includes("const planner=document.querySelector('.mobile-planner'),nav=$('mobile-section-nav');"));
+ assert.ok(!source.includes("const planner=$('.mobile-planner'),nav=$('mobile-section-nav');"));
+ assert.ok(source.includes("if(!planner||!nav)throw new Error('Mobile planner navigation landmarks are missing');"));
+});
