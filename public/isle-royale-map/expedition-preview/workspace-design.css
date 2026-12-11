@@ -192,8 +192,8 @@ h1{font-size:clamp(27px,2.5vw,34px)}
 /* One-line mobile identity header: preserve park context while returning the first screen to the map. */
 @media(max-width:800px){
  .masthead{padding:5px 10px;gap:6px;min-height:0;align-items:center}
- .masthead>div{min-width:0;flex:1}
+ .masthead>div{min-width:0;flex:1 1 0;max-width:calc(100% - 58px)}
  .masthead .eyebrow{font-size:8px;line-height:1.1;letter-spacing:.06em;margin-bottom:2px;white-space:nowrap}
- .masthead h1{font-size:19px;line-height:1.05;white-space:nowrap;letter-spacing:-.04em}
- .masthead .back{font-size:10px;line-height:1.1;max-width:52px;white-space:normal}
+ .masthead h1{width:100%;max-width:100%;overflow:hidden;font-size:18px;line-height:1.05;white-space:nowrap;letter-spacing:-.04em}
+ .masthead .back{font-size:10px;line-height:1.1;flex:0 0 52px;max-width:52px;white-space:normal}
 }
