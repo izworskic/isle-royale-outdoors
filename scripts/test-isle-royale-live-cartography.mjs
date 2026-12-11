@@ -92,7 +92,7 @@ try{
    await page.locator('#fit-island').click();
    if(pilot){
     await page.locator('#network').setInputFiles({name:'candidate-rehearsal.json',mimeType:'application/json',buffer:candidate});
-    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Planning network ready'),{},{timeout:60000});
     await inspect(page,'topo','pilot-topo',width,responses);
     await choosePlace(page,'arrival');assert.match(await page.locator('#status').innerText(),/Start set/);
     const days=interiorDays.slice(0,5);

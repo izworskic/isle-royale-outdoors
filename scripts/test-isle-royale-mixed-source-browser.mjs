@@ -25,7 +25,7 @@ try {
    await page.waitForFunction(()=>window.__diagnosticMap&&document.querySelector('#network'),null,{timeout:30000});
    await page.waitForFunction(()=>{const el=document.querySelector('#basemap-state');return el&&(el.hidden||el.dataset.state!=='loading');},null,{timeout:30000});
    await page.locator('#network').setInputFiles({name:'archive-candidate.json',mimeType:'application/json',buffer:bundle});
-   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),null,{timeout:90000});
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Planning network ready'),null,{timeout:90000});
    assert.match(await page.locator('#rehearsal-warning').innerText(),/No public route or export/);
    assert.equal(await page.locator('#place-choice option[value="chippewa-area"]').count(),0);
    assert.equal(await page.locator('#place-choice option').count(),5);

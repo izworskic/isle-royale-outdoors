@@ -24,7 +24,7 @@ test('planning-tier browser checks wait for the planning-ready status',async()=>
   readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8'),
   readFile(path.resolve('scripts/render-isle-royale-pilot-evidence.mjs'),'utf8')
  ]);
- for(const source of [live,preview,render])assert.match(source,/set your start/);
+ for(const source of [live,preview,render])assert.match(source,/Planning network ready/);
 });
 
 
@@ -73,7 +73,7 @@ test('camp search selects the intended campground when multiple candidates exist
 
 test('browser fixtures distinguish normal start-ready and planning rehearsal-ready states',async()=>{
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
- assert.ok(source.includes('/set your start|Network not accepted:|Routing network did not load:|Official portage table unavailable/'));
- assert.ok(source.includes("textContent.includes('set your start')"));
+ assert.ok(source.includes('/Planning network ready|Network not accepted:|Routing network did not load:|Official portage table unavailable/'));
+ assert.ok(source.includes("textContent.includes('Planning network ready')"));
  assert.match(source,/scenario\('candidate-tamper'/);
 });

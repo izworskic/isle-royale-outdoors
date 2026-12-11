@@ -63,13 +63,13 @@ async function configure(page){
 }
 async function loadFixture(page){
  await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
- await page.waitForFunction(()=>/set your start|Network not accepted:|Routing network did not load:|Official portage table unavailable/.test(document.querySelector('#status').textContent));
- assert.match(await page.locator('#status').innerText(),/set your start/);
+ await page.waitForFunction(()=>/Planning network ready|Network not accepted:|Routing network did not load:|Official portage table unavailable/.test(document.querySelector('#status').textContent));
+ assert.match(await page.locator('#status').innerText(),/Planning network ready/);
 }
 async function loadCoastalFixture(page){
  await page.locator('#network').setInputFiles({name:'coastal-fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(coastalBundle))});
- await page.waitForFunction(()=>/set your start/.test(document.querySelector('#status').textContent));
- assert.match(await page.locator('#status').innerText(),/set your start/);
+ await page.waitForFunction(()=>/Planning network ready/.test(document.querySelector('#status').textContent));
+ assert.match(await page.locator('#status').innerText(),/Planning network ready/);
 }
 
 async function scenario(name,viewport,run){
@@ -304,7 +304,7 @@ try{
  const actual=await readFile(root+'/isle-royale-map/expedition-preview/interactive-rehearsal-network.json');
  await scenario('candidate-seven-day',mobile,async page=>{
   await page.goto(url+'?rehearsal=1&demo=1');
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Planning network ready'),{},{timeout:60000});
   assert.equal(await page.locator('#place-choice option[value="chippewa-area"]').count(),0);
   assert.match(await page.locator('#rehearsal-warning').innerText(),/Chippewa connector and pickup excluded/);
   await choosePlace(page,'arrival');assert.match(await page.locator('#status').innerText(),/Start set/);
