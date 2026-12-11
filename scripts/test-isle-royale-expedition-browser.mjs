@@ -189,7 +189,7 @@ try{
   assert.match(portagePopup,/synthetic-portage-fixture:10/);
   assert.match(portagePopup,/entry \d+\.\d m \+ exit \d+\.\d m/);
   await page.getByRole('button',{name:'Select this portage end'}).click();
-  assert.match(await page.locator('#route-hint').innerText(),/opposite endpoint marker/);
+  assert.match(await page.locator('#route-hint').innerText(),/opposite portage endpoint/);
   await exitMarker.waitFor({state:'visible'});await exitMarker.click();
   await page.getByRole('button',{name:'Connect selected portage ends'}).click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));

@@ -249,7 +249,7 @@ function focusPlannerTarget(target){
 }
 function updateMobilePlanner(phase,{hasPlaces=false}={}){
  const button=$('mobile-planner-action');
- button.hidden=phase==='evidence'||phase==='days'||phase==='start'||(publicMode&&phase==='load');
+ button.hidden=phase==='evidence'||phase==='days'||(publicMode&&phase==='load');
  $('mobile-day-status').hidden=phase!=='days';
  $('trip-days-title').hidden=phase!=='days';
  if(phase==='evidence')return;
