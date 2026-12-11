@@ -18,10 +18,10 @@ Baseline implementation: 32ba7f6bd9430ffe0047d1aa5710ce819a8765f9. The exact-hea
 
 ## Implemented iteration
 
-- Shortened the masthead while retaining the park identity and page title.
-- Replaced the always-expanding logistics wall with a live summary of boat, service, dock, reservation state, arrival/pickup times, final-day start and check-in buffer. The full form is intentionally nested under Edit boat, arrival and pickup details. The pickup warning remains visible in the compact state. Changing service, dock or pickup date still resets reservation state to Not confirmed; a user-marked reservation is never represented as operator-verified.
+- Shortened the masthead to a measured sub-70 px first-screen header while retaining the park identity and page title.
+- Replaced the always-expanding logistics wall with a live summary of boat, service, dock, reservation state, arrival/pickup times, final-day start and check-in buffer. The compact summary is visible on first render; the full form is intentionally nested under Edit boat, arrival and pickup details. The pickup warning remains visible in the compact state. Changing service, dock or pickup date still resets reservation state to Not confirmed; a user-marked reservation is never represented as operator-verified.
 - Removed disabled actions from the first-screen hierarchy until their preconditions are met and added one concise explanation of when trip/history actions appear. The blank-trip reset appears only after a route exists.
-- Reduced the start instruction to one map hint; the map heading and trip heading now identify the workspace rather than repeat the instruction.
+- Reduced the start instruction to one map hint; the status reports network readiness, the map heading and trip heading identify the workspace, the redundant action-guidance panel is removed, and the mobile duplicate start button stays hidden until a network needs loading.
 - Moved the existing 73.03073% historical imagery disclosure into a non-flow map overlay and placed the compact legend directly above the map, in the first viewport. Opening the disclosure no longer changes the map position. Long access/evidence notes remain available in a separate disclosure below the map.
 - Reserved actual campground/reference tooltips and candidate portage marker areas before placing map labels; added alternative label positions. Colliding labels are omitted rather than drawn over critical markers.
 

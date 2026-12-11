@@ -181,3 +181,9 @@ h1{font-size:clamp(27px,2.5vw,34px)}
  .legend{max-width:100%;padding:5px 8px;gap:4px 8px;font-size:10px}
  .legend span{font-size:10px}
 }
+
+
+/* Final first-screen compression: retain identity without a tall empty masthead. */
+.masthead{padding:5px 16px;min-height:0}
+.masthead h1{font-size:clamp(25px,2.1vw,31px);line-height:1.12}
+@media(max-width:800px){.masthead{padding:5px 10px;min-height:0}.masthead h1{font-size:25px}}
