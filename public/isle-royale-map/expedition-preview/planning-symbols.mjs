@@ -152,7 +152,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
   }
  }
  let labelsScheduled=false;
- const scheduleLabels=()=>{if(labelsScheduled)return;labelsScheduled=true;requestAnimationFrame(()=>{labelsScheduled=false;labels();});};
+ const scheduleLabels=()=>{if(labelsScheduled)return;labelsScheduled=true;requestAnimationFrame(()=>requestAnimationFrame(()=>{labelsScheduled=false;labels();}));};
  map.on('zoomend moveend resize',scheduleLabels);labels();
  return {dispose(){map.off('zoomend moveend resize',scheduleLabels);}};
 }
