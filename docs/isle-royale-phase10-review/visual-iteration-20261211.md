@@ -12,7 +12,7 @@ Baseline implementation: 32ba7f6bd9430ffe0047d1aa5710ce819a8765f9. The exact-hea
 
 ## Composition alternatives
 
-1. **Atlas / map-first (selected):** keep the map as the primary workspace; expose a compact logistics summary and reservation warning; place the full editor behind a second, deliberate disclosure; float evidence and legend overlays inside the map viewport. This preserves the chosen Atlas information architecture and makes map, booking state, and route-start guidance simultaneously legible.
+1. **Atlas / map-first (selected):** keep the map as the primary workspace; expose a compact logistics summary and reservation warning; place the full editor behind a second, deliberate disclosure; float the imagery disclosure inside the map viewport and place the compact legend immediately above the map. This preserves the chosen Atlas information architecture and makes map, booking state, and route-start guidance simultaneously legible.
 2. **Gateway / booking-first (rejected):** move the logistics form above the map. It gives transport more room but recreates the first-screen form wall and delays the map action.
 3. **Daybook / itinerary-first (rejected):** place the day ledger ahead of the map. It helps review a completed plan but weakens the defining map-first start and repeats route detail beside the map.
 
@@ -22,7 +22,7 @@ Baseline implementation: 32ba7f6bd9430ffe0047d1aa5710ce819a8765f9. The exact-hea
 - Replaced the always-expanding logistics wall with a live summary of boat, service, dock, reservation state, arrival/pickup times, final-day start and check-in buffer. The full form is intentionally nested under Edit boat, arrival and pickup details. The pickup warning remains visible in the compact state. Changing service, dock or pickup date still resets reservation state to Not confirmed; a user-marked reservation is never represented as operator-verified.
 - Removed disabled actions from the first-screen hierarchy until their preconditions are met and added one concise explanation of when trip/history actions appear. The blank-trip reset appears only after a route exists.
 - Reduced the start instruction to one map hint; the map heading and trip heading now identify the workspace rather than repeat the instruction.
-- Moved the existing 73.03073% historical imagery disclosure and compact legend into non-flow map overlays. Opening the disclosure no longer changes the map position. Long access/evidence notes remain available in a separate disclosure below the map.
+- Moved the existing 73.03073% historical imagery disclosure into a non-flow map overlay and placed the compact legend directly above the map, in the first viewport. Opening the disclosure no longer changes the map position. Long access/evidence notes remain available in a separate disclosure below the map.
 - Reserved actual campground/reference tooltips and candidate portage marker areas before placing map labels; added alternative label positions. Colliding labels are omitted rather than drawn over critical markers.
 
 ## Preserved invariants
