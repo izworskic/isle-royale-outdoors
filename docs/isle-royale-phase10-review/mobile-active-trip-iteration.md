@@ -38,3 +38,8 @@ Fresh browser acceptance must exercise the actual 360 / 390 / 768 / 1440 px view
 ## Desktop secondary map action regression
 
 The independent custom Rock Harbor loop exercises Return to start through the same collapsed Day actions disclosure used on mobile. The browser test must open the disclosure with the shared `openControl` helper before activating `#map-loop`; directly clicking the hidden action is invalid. This keeps the route-control contract consistent at desktop and mobile widths.
+
+
+## Collapsed day-edit browser regression
+
+On mobile, per-day stop reorder and day-order/remove actions live inside the collapsed `day-edit-disclosure`. Browser acceptance opens the relevant day's disclosure before interacting with these controls; it must not click hidden stop/day actions. This preserves the compact mobile first screen while exercising the full editing capability.
