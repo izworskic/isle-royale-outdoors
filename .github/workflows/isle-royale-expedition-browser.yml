@@ -9,6 +9,7 @@ on:
       - 'docs/isle-royale-phase10-review/**'
       - 'scripts/test-isle-royale-expedition-browser.mjs'
       - 'scripts/test-isle-royale-live-sketch-browser.mjs'
+      - 'scripts/create-isle-royale-unsigned-evidence-manifest.mjs'
       - 'scripts/stage-coastal-preview.mjs'
       - '.github/workflows/isle-royale-expedition-browser.yml'
 permissions:
@@ -35,10 +36,19 @@ jobs:
         run: node scripts/stage-coastal-preview.mjs
       - name: Build and edit live sketch in four browser widths
         run: node scripts/test-isle-royale-live-sketch-browser.mjs
+      - name: Generate unsigned exact-head geographic and visual evidence manifest
+        if: success()
+        run: node scripts/create-isle-royale-unsigned-evidence-manifest.mjs
+      - name: Record exact-head browser evidence hashes
+        if: always()
+        run: |
+          mkdir -p expedition-browser-evidence
+          git rev-parse HEAD > expedition-browser-evidence/implementation-head.txt
+          (cd expedition-browser-evidence && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: expedition-browser-evidence
           path: expedition-browser-evidence/
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: warn

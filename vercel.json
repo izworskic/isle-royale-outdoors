@@ -35,5 +35,5 @@
     }
   ],
   "buildCommand": "npm run vercel-build",
-  "outputDirectory": "public"
+  "outputDirectory": "dist"
 }

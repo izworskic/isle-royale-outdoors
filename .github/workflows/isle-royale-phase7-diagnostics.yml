@@ -16,7 +16,7 @@ permissions:
 jobs:
   diagnostics:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -57,6 +57,10 @@ jobs:
         run: python scripts/audit-isle-royale-phase7.py coastal-source-archive phase7-evidence audit phase6-input
       - name: Measure native imagery across actual complete cycle
         run: python scripts/audit-isle-royale-phase9-imagery.py coastal-source-archive phase7-evidence
+      - name: Stage actual preview network for endpoint comparison
+        run: node scripts/stage-coastal-preview.mjs
+      - name: Reconcile scoped portage endpoints and acquire free imagery
+        run: python scripts/audit-isle-royale-landing-acceptance.py coastal-source-archive phase7-evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:

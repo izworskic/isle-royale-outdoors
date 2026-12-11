@@ -40,8 +40,8 @@ body[data-concept=gateway] #map{height:clamp(350px,60dvh,680px)}
 @media(max-width:800px){.legend{gap:5px 9px}.legend i.legend-place,.legend i.legend-port{height:18px}.legend i.legend-place{width:18px}.legend .legend-note{font-size:10px}}
 .mobile-planner{display:none}.trip-days-title{margin:14px 0 6px;font-size:15px;scroll-margin-block-start:12px}.trip-days-title:focus{outline:3px solid #217da1;outline-offset:3px}
 @media(max-width:800px){
- body[data-concept=atlas] .work{grid-template-areas:"quick" "map" "side"}
- body[data-concept=atlas] .mobile-planner{grid-area:quick;display:grid;gap:6px;min-width:0;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ body[data-concept=atlas] .work{grid-template-areas:"map" "side"}
+ body[data-concept=atlas] .mobile-planner{display:grid;position:sticky;top:0;z-index:1200;margin:0 8px 8px;gap:6px;min-width:0;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 3px 12px #183a3020}
  .mobile-planner p{margin:0;font-size:12px;color:var(--ink)}
  .mobile-planner button{min-height:44px;width:100%}
 }
@@ -60,3 +60,173 @@ body[data-concept=gateway] #map{height:clamp(350px,60dvh,680px)}
 
 /* Campground reference information, separate from route geometry. */
 .campground-directory{margin:8px 12px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}.campground-directory summary{cursor:pointer;min-height:32px;padding:5px 0;font-weight:650}.campground-directory .atlas-directory{max-height:220px}.campground-directory a,.campground-info a{color:#155d77;text-decoration:underline}.campground-info{font-size:13px;line-height:1.4;overflow-wrap:anywhere}.campground-info-title{display:block;font-size:15px;color:#183a30}.campground-info-note{font-size:12px;margin:5px 0;color:#43584e}.campground-facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;margin:8px 0}.campground-facts dt{font-weight:650}.campground-facts dd{margin:0;text-align:right}.campground-info button{width:100%;min-height:44px;margin-top:8px}.endpoint-camp{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:6px;background:#f7f8f2}.endpoint-camp summary{font-weight:650;cursor:pointer;margin-bottom:6px}.atlas-landmark[data-campground-id]{cursor:pointer}.atlas-landmark[data-campground-id]:focus-visible{outline:3px solid #217da1;outline-offset:2px}.leaflet-popup-content .campground-info p{margin:5px 0}
+
+.imagery-evidence{margin:0 12px 8px;padding:7px 9px;border:1px solid #a98a57;border-radius:6px;background:#fff7e5;color:#483516;font-size:12px;line-height:1.45}.imagery-evidence summary{cursor:pointer;font-weight:650}.imagery-evidence p{margin:5px 0}.imagery-evidence a{color:#155d77}.booking-check{padding:8px;border-left:3px solid #a98a57;background:#fff7e5;color:#483516;font-size:13px;line-height:1.4}.booking-check:empty{display:none}
+@media print{.masthead .back,.map-wrap,.mobile-planner,.trip-core button,.trip-core .tool,.trip-tools button,.trip-tools details:not(#transport-panel),.trip-tools>p.eyebrow,.sketch-controls,.edit-actions,.sketch-edits{display:none!important}.work,.sidebar{display:block!important;width:auto!important;max-width:none!important}.day{break-inside:avoid}.trip-tools{break-inside:avoid}}
+
+#alternative-plans[hidden]{display:none!important}.water-evidence{margin:7px 0;font-size:12px;overflow-wrap:anywhere}.water-evidence summary{cursor:pointer;font-weight:650}.water-evidence ul,.carry-disclosures{padding-left:18px;overflow-wrap:anywhere}#transport-panel{margin-top:10px}#mobile-logistics{background:#e6ede4;color:#183a30;border-color:#a7b7ac}
+@media(max-width:800px){body[data-trip-started=false] .route-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-trip-started=false] .route-toolbar button:disabled{display:none}.imagery-evidence{margin:0 6px 6px;font-size:10px}.imagery-evidence summary{font-size:10px;white-space:nowrap}body[data-concept=atlas] .mobile-planner{gap:5px}.mobile-planner #mobile-logistics{min-height:40px}}
+@media print{.trip-core .tool#transport-panel{display:block!important}.day-ledger{max-height:none!important;overflow:visible!important}.water-evidence{display:none}.trip-tools{display:none!important}.trip-core{border:0}.booking-check{color:#000;background:none}}
+
+.print-notice{display:none}@media print{.print-notice{display:block;margin:0 0 12px}.trip-core .water-evidence{display:block}.trip-core .water-evidence[open]>summary{display:block}}
+
+/* Active trip: map and today's decision lead; secondary actions remain one tap away. */
+.mobile-day-status{grid-column:1/-1;min-width:0;padding:7px 9px;border:1px solid #b9c8bb;border-left:3px solid #3b725b;border-radius:7px;background:#eef2e9;display:grid;gap:2px}
+.mobile-day-status[hidden]{display:none!important}
+.mobile-day-top{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;align-items:center;gap:5px}
+.mobile-day-top strong{font-size:11px;letter-spacing:.01em;white-space:nowrap}
+.mobile-day-top button{width:auto;min-height:44px;padding:4px 7px;font-size:10px;white-space:nowrap}
+.mobile-day-route{font-size:11px;font-weight:650;overflow-wrap:anywhere}
+.mobile-day-metrics{font-size:10.5px;line-height:1.3;color:#43584e;margin:0}
+.mobile-day-total{font-size:9px;line-height:1.2;color:#43584e;margin:0;text-align:right;white-space:normal;overflow-wrap:anywhere;min-width:0;font-weight:650}
+.map-actions{flex:0 0 auto;min-width:104px}
+.map-actions>summary{list-style:none;cursor:pointer;min-height:40px;padding:7px 10px;border:1px solid #a7b7ac;border-radius:7px;background:#fff;color:var(--ink);font-size:12px;font-weight:650;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.map-actions>summary::-webkit-details-marker{display:none}
+.map-actions[open]{flex-basis:100%}
+.map-actions-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px 0 2px}
+.map-actions-grid button{min-width:0}
+.route-hint{margin:0}
+.day-edit-disclosure,.carry-disclosure{margin:6px 0;border-top:1px solid #d9e2d8;padding-top:5px}
+.day-edit-disclosure>summary,.carry-disclosure>summary{cursor:pointer;min-height:36px;padding:7px 8px;border-radius:6px;background:#f0f3ec;font-size:12px;font-weight:650}
+.day-edit-body{padding:3px 0}
+.carry-disclosure-list{padding-left:19px;margin:6px 0;font-size:12px;line-height:1.4}
+.carry-disclosure-list li{margin:5px 0}
+@media(max-width:800px){
+ body[data-concept=atlas] .mobile-planner{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"coverage logistics" "day day";align-items:center;gap:5px 7px;padding:7px 9px}
+ .mobile-planner #mobile-coverage{grid-area:coverage;font-size:10.5px;line-height:1.25}
+ .mobile-planner #mobile-logistics{grid-area:logistics;width:auto;min-width:0;min-height:44px;padding:5px 8px;font-size:11px;white-space:normal}
+ .mobile-planner #mobile-day-status{grid-area:day}
+ .mobile-planner #mobile-planner-action{grid-column:1/-1;min-height:44px}
+ .mobile-day-status{padding:5px 7px;gap:1px}
+ .mobile-day-top button{min-height:44px}
+ .route-toolbar{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+ .route-toolbar>.map-actions{grid-column:auto;min-width:0;width:100%}
+ .map-actions[open]{grid-column:1/-1}
+ .map-actions>summary{min-height:44px;padding:5px 2px;font-size:10px}
+ .map-actions-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:5px 0 0}
+ .map-actions-grid button{min-height:44px}
+ .route-hint{position:absolute;z-index:600;left:60px;right:8px;top:8px;bottom:auto;max-width:calc(100% - 68px);padding:5px 7px!important;border:1px solid #d0d9ce;border-radius:6px;background:#fffdf5ed;box-shadow:0 1px 4px #1a382522;font-size:10px;line-height:1.3}
+ .day-edit-disclosure>summary,.carry-disclosure>summary{min-height:44px}
+ .day-edit-body .sketch-edits button,.day-edit-body>button{min-height:44px}
+}
+@media print{
+ .mobile-day-status{display:none!important}
+ .day-edit-disclosure,.carry-disclosure{display:block}
+ .day-edit-disclosure>summary,.carry-disclosure>summary{display:none}
+ .day-edit-body{display:block}
+}
+
+
+/* Experience OS visual iteration · 2026-12-11: compact Atlas hierarchy. */
+.masthead{padding:8px 18px;min-height:60px;gap:14px}
+h1{font-size:clamp(27px,2.5vw,34px)}
+.map-stage{isolation:isolate}
+.map-feedback{top:54px}
+.route-hint{position:absolute;z-index:690;top:8px;right:8px;left:auto;bottom:auto;max-width:min(330px,calc(100% - 16px));margin:0;padding:6px 8px!important;border:1px solid #c8d2c7;border-radius:7px;background:#fffdf5f2;box-shadow:0 1px 5px #183a3026;font-size:11px;line-height:1.3;text-align:right}
+.imagery-evidence{position:absolute;z-index:730;top:8px;left:8px;width:min(380px,calc(100% - 16px));max-height:68%;overflow:auto;margin:0;padding:0;border:1px solid #8c6428;border-radius:8px;background:#fff4d9;color:#39270e;box-shadow:0 2px 8px #183a3030;font-size:12px;line-height:1.4}
+.imagery-evidence summary{display:block;min-height:42px;padding:9px 11px;border-radius:7px;background:#f0c979;color:#34220c;font-size:12px;font-weight:800;line-height:1.25;cursor:pointer;list-style:none}
+.imagery-evidence summary::-webkit-details-marker{display:none}
+.imagery-evidence[open] summary{border-radius:7px 7px 0 0;border-bottom:1px solid #d6ad5b}
+.imagery-evidence p{margin:8px 10px}
+.legend{position:absolute;z-index:660;left:8px;bottom:8px;max-width:calc(100% - 112px);margin:0;padding:6px 8px;display:flex;flex-wrap:wrap;gap:4px 10px;border:1px solid #b8c5b9;border-radius:8px;background:#fffdf5f2;box-shadow:0 2px 7px #183a3028;color:#263d32;font-size:11px;line-height:1.25;pointer-events:none}
+.legend span{white-space:nowrap}
+.legend .legend-note{display:none}
+.legend-notes{margin:0 10px 8px;padding:6px 9px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.legend-notes summary{min-height:36px;padding:7px 0;font-weight:700;cursor:pointer}
+.legend-notes p{margin:5px 0}
+.transport-summary{margin:8px 0;padding:8px 10px;border:1px solid #cbd7c9;border-radius:8px;background:#f0f4ec}
+.transport-summary-main{font-size:12px;font-weight:750;line-height:1.35;color:#203d30}
+.transport-summary-time{font-size:11px;line-height:1.35;color:#455c50;overflow-wrap:anywhere}
+.transport-summary .fine{margin:5px 0 0;font-size:11px}
+.transport-summary .booking-check{margin:7px 0 0;padding:7px 8px;font-size:12px}
+.transport-edit{margin-top:8px;border-top:1px solid #d5ded3;padding-top:5px}
+.transport-edit>summary{min-height:44px;padding:8px 9px;border:1px solid #c3d0c3;border-radius:7px;background:#f8faf5;font-size:12px;font-weight:750;cursor:pointer;list-style-position:inside}
+.transport-edit[open]>summary{margin-bottom:8px;background:#edf2e9}
+.transport-fields{padding:0 2px 3px}
+.action-guidance{margin:5px 0 7px;padding:6px 8px;border-left:3px solid #748b79;border-radius:0 6px 6px 0;background:#f0f3ec;color:#40574a;font-size:11px;line-height:1.35}
+.primary-actions button[hidden],.trip-actions button[hidden],.edit-actions button[hidden],.discovery-actions button[hidden],.route-toolbar button[hidden],.map-heading button[hidden]{display:none!important}
+@media(max-width:800px){
+ .masthead{padding:6px 10px;min-height:50px;gap:8px}
+ .masthead .eyebrow{font-size:9px}
+ .back{font-size:11px}
+ .route-toolbar{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}
+ .route-hint{top:8px;right:8px;left:auto;bottom:auto;max-width:45%;padding:5px 6px!important;font-size:10px;line-height:1.25;text-align:right}
+ .imagery-evidence{top:8px;left:8px;width:min(165px,calc(100% - 16px));max-height:68%;font-size:10px}
+ .imagery-evidence summary{min-height:42px;padding:7px 8px;font-size:10.5px;line-height:1.2}
+ .imagery-evidence p{margin:7px 8px}
+ .legend{left:6px;bottom:6px;max-width:calc(100% - 96px);padding:5px 6px;gap:4px 7px;font-size:10px}
+ .legend span{font-size:10px;gap:4px}
+ .legend i.legend-place,.legend i.legend-port{height:17px}
+ .legend i.legend-place{width:17px}
+ .map-feedback{top:54px;max-width:calc(100% - 72px)}
+ .transport-summary{padding:7px 8px}
+ .transport-edit>summary{min-height:44px}
+ .action-guidance{font-size:10.5px}
+}
+@media print{
+ .imagery-evidence,.legend,.route-hint,.legend-notes{display:none!important}
+ .transport-edit[open] .transport-fields{display:block}
+}
+
+
+/* Map controls remain clear of the floating evidence disclosure. */
+.imagery-evidence summary{white-space:normal;overflow-wrap:anywhere}
+.leaflet-top.leaflet-left{top:auto;bottom:48px;left:auto;right:8px;margin:0}
+.leaflet-top.leaflet-left .leaflet-control{margin:0}
+.legend{position:relative;z-index:auto;left:auto;bottom:auto;max-width:100%;margin:0;padding:6px 10px;gap:4px 10px;border:0;border-top:1px solid #e0e5dc;border-bottom:1px solid #e0e5dc;border-radius:0;background:#f5f7f0;box-shadow:none;color:#263d32;font-size:11px;line-height:1.25;pointer-events:none}
+.legend span{white-space:nowrap}
+@media(max-width:800px){
+ .imagery-evidence summary{white-space:normal;overflow-wrap:anywhere}
+ .leaflet-top.leaflet-left{top:auto;bottom:46px;left:auto;right:6px}
+ .legend{max-width:100%;padding:5px 8px;gap:4px 8px;font-size:10px}
+ .legend span{font-size:10px}
+}
+
+
+/* Final first-screen compression: retain identity without a tall empty masthead. */
+.masthead{padding:5px 16px;min-height:0}
+.masthead h1{font-size:clamp(25px,2.1vw,31px);line-height:1.12}
+@media(max-width:800px){.masthead{padding:5px 10px;min-height:0}.masthead h1{font-size:25px}}
+
+
+/* One-line mobile identity header: preserve park context while returning the first screen to the map. */
+@media(max-width:800px){
+ .masthead{padding:5px 10px;gap:6px;min-height:0;align-items:center}
+ .masthead>div{min-width:0;flex:1 1 0;max-width:calc(100% - 58px)}
+ .masthead .eyebrow{font-size:8px;line-height:1.1;letter-spacing:.06em;margin-bottom:2px;white-space:nowrap}
+ .masthead h1{width:100%;max-width:100%;overflow:hidden;font-size:18px;line-height:1.05;white-space:nowrap;letter-spacing:-.04em}
+ .masthead .back{font-size:10px;line-height:1.1;flex:0 0 52px;max-width:52px;white-space:normal}
+}
+
+
+/* Experience OS second iteration: keep the active trip context and section
+   navigation available while the paddler moves through the long planner. */
+.mobile-section-nav{display:none}
+@media(max-width:800px){
+ body[data-concept=atlas]{padding-bottom:76px}
+ body[data-concept=atlas] .mobile-section-nav{
+  position:fixed;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+  left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:auto;max-width:720px;
+  margin:0 auto;padding:6px;z-index:1400;border:1px solid #c7d2c6;border-radius:11px;
+  background:#fffdf7f5;box-shadow:0 3px 14px #183a3033;backdrop-filter:blur(8px)
+ }
+ body[data-concept=atlas] .mobile-section-nav button{
+  min-width:0;min-height:44px;padding:6px 4px;font-size:11px;white-space:nowrap
+ }
+ body[data-concept=atlas] .mobile-section-nav button[aria-current=location]{
+  background:#e6eee3;border-color:#547961;color:#183a30
+ }
+ body[data-concept=atlas] #transport-edit>summary,
+ body[data-concept=atlas] #route-toolbar,
+ body[data-concept=atlas] #places-panel>summary,
+ body[data-concept=atlas] #trip-tools{scroll-margin-top:190px}
+}
+@media(min-width:801px){
+ body[data-concept=atlas] .map-wrap{
+  height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);
+  display:flex;flex-direction:column
+ }
+ body[data-concept=atlas] .map-wrap>.map-stage{flex:1 1 0;min-height:320px}
+ body[data-concept=atlas] .map-wrap>.map-stage #map{height:100%;min-height:320px}
+}
+@media print{.mobile-section-nav{display:none!important}}
