@@ -40,8 +40,8 @@ body[data-concept=gateway] #map{height:clamp(350px,60dvh,680px)}
 @media(max-width:800px){.legend{gap:5px 9px}.legend i.legend-place,.legend i.legend-port{height:18px}.legend i.legend-place{width:18px}.legend .legend-note{font-size:10px}}
 .mobile-planner{display:none}.trip-days-title{margin:14px 0 6px;font-size:15px;scroll-margin-block-start:12px}.trip-days-title:focus{outline:3px solid #217da1;outline-offset:3px}
 @media(max-width:800px){
- body[data-concept=atlas] .work{grid-template-areas:"quick" "map" "side"}
- body[data-concept=atlas] .mobile-planner{grid-area:quick;display:grid;gap:6px;min-width:0;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ body[data-concept=atlas] .work{grid-template-areas:"map" "side"}
+ body[data-concept=atlas] .mobile-planner{display:grid;position:sticky;top:0;z-index:1200;margin:0 8px 8px;gap:6px;min-width:0;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 3px 12px #183a3020}
  .mobile-planner p{margin:0;font-size:12px;color:var(--ink)}
  .mobile-planner button{min-height:44px;width:100%}
 }
@@ -197,3 +197,36 @@ h1{font-size:clamp(27px,2.5vw,34px)}
  .masthead h1{width:100%;max-width:100%;overflow:hidden;font-size:18px;line-height:1.05;white-space:nowrap;letter-spacing:-.04em}
  .masthead .back{font-size:10px;line-height:1.1;flex:0 0 52px;max-width:52px;white-space:normal}
 }
+
+
+/* Experience OS second iteration: keep the active trip context and section
+   navigation available while the paddler moves through the long planner. */
+.mobile-section-nav{display:none}
+@media(max-width:800px){
+ body[data-concept=atlas]{padding-bottom:76px}
+ body[data-concept=atlas] .mobile-section-nav{
+  position:fixed;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+  left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:auto;max-width:720px;
+  margin:0 auto;padding:6px;z-index:1400;border:1px solid #c7d2c6;border-radius:11px;
+  background:#fffdf7f5;box-shadow:0 3px 14px #183a3033;backdrop-filter:blur(8px)
+ }
+ body[data-concept=atlas] .mobile-section-nav button{
+  min-width:0;min-height:44px;padding:6px 4px;font-size:11px;white-space:nowrap
+ }
+ body[data-concept=atlas] .mobile-section-nav button[aria-current=location]{
+  background:#e6eee3;border-color:#547961;color:#183a30
+ }
+ body[data-concept=atlas] #transport-edit>summary,
+ body[data-concept=atlas] #route-toolbar,
+ body[data-concept=atlas] #places-panel>summary,
+ body[data-concept=atlas] #trip-tools{scroll-margin-top:170px}
+}
+@media(min-width:801px){
+ body[data-concept=atlas] .map-wrap{
+  height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);
+  display:flex;flex-direction:column
+ }
+ body[data-concept=atlas] .map-wrap>.map-stage{flex:1 1 0;min-height:320px}
+ body[data-concept=atlas] .map-wrap>.map-stage #map{height:100%;min-height:320px}
+}
+@media print{.mobile-section-nav{display:none!important}}

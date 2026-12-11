@@ -249,6 +249,15 @@ function focusPlannerTarget(target){
  target.focus({preventScroll:true});
  target.scrollIntoView({block:'start',behavior:'instant'});
 }
+function markMobileSection(id){
+ for(const button of document.querySelectorAll('#mobile-section-nav button'))button.removeAttribute('aria-current');
+ $(id).setAttribute('aria-current','location');
+}
+function focusMobileBoat(){
+ $('transport-panel').open=true;
+ markMobileSection('mobile-nav-boat');
+ focusPlannerTarget($('transport-edit').querySelector('summary'));
+}
 function updateMobilePlanner(phase,{hasPlaces=false}={}){
  const button=$('mobile-planner-action');
  button.hidden=phase==='evidence'||phase==='days'||(publicMode&&phase==='load');
@@ -433,8 +442,12 @@ $('cancel').onclick=()=>{editing=null;selectedPortage=null;clearComparison();if(
   }catch(e){if(token===weatherRequest)box.textContent='Regional forecast unavailable. Use the official forecast links; no calm-water assumption has been made.';}
   finally{if(token===weatherRequest)$('weather-load').disabled=false;}
  };
- $('mobile-logistics').onclick=()=>{$('transport-panel').open=true;focusPlannerTarget($('transport-edit').querySelector('summary'));};
- $('mobile-day-details').onclick=()=>focusPlannerTarget($('trip-days-title'));
+ $('mobile-logistics').onclick=focusMobileBoat;
+ $('mobile-nav-boat').onclick=focusMobileBoat;
+ $('mobile-nav-route').onclick=()=>{markMobileSection('mobile-nav-route');focusPlannerTarget($('route-toolbar'));};
+ $('mobile-nav-camps').onclick=()=>{$('places-panel').open=true;markMobileSection('mobile-nav-camps');focusPlannerTarget($('places-panel').querySelector('summary'));};
+ $('mobile-nav-prepare').onclick=()=>{markMobileSection('mobile-nav-prepare');focusPlannerTarget($('trip-tools'));};
+ $('mobile-day-details').onclick=()=>{markMobileSection('mobile-nav-route');focusPlannerTarget($('trip-days-title'));};
  for(const id of ['pickup-service','pickup-dock','depart-date'])$(id).addEventListener('input',()=>{$('pickup-reservation').value='unknown';renderBooking();});
  for(const id of ['trip-boat','pickup-reservation'])$(id).addEventListener('input',renderBooking);
  $('print-plan').onclick=()=>{if(!$('print-plan').disabled){$('transport-panel').open=true;$('transport-edit').open=true;window.print();}};

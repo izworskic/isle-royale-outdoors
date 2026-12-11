@@ -62,6 +62,63 @@ async function assertFirstScreenHierarchy(page,width){
  const mapBox=await page.locator('#map').boundingBox(),hintBox=await page.locator('#route-hint').boundingBox();assert.ok(mapBox&&mapBox.y<viewportHeight&&mapBox.y+mapBox.height>0,'map-based route start must remain in the first screen at '+width+'px');assert.ok(hintBox&&hintBox.y>=0&&hintBox.y+hintBox.height<=viewportHeight,'the single route-start instruction must remain visible in the first screen at '+width+'px');
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);assert.equal(overflow,0,'no horizontal overflow at '+width+'px');
 }
+async function assertPersistentMobileNavigation(page,width){
+ const nav=page.locator('#mobile-section-nav');
+ if(width>800){assert.ok(await nav.isHidden(),'section navigation is mobile-only');return;}
+ assert.ok(await nav.isVisible(),'persistent section navigation is visible at '+width+'px');
+ assert.equal(await nav.evaluate(el=>getComputedStyle(el).position),'fixed','section navigation remains fixed while scrolling');
+ const navBox=await nav.boundingBox(),height=await page.evaluate(()=>innerHeight);
+ assert.ok(navBox&&navBox.height>=54&&navBox.y+navBox.height<=height&&navBox.y>=height-navBox.height-12,'fixed section navigation stays inside the bottom safe area');
+ for(const id of ['mobile-nav-boat','mobile-nav-route','mobile-nav-camps','mobile-nav-prepare']){
+  const box=await page.locator('#'+id).boundingBox();assert.ok(box&&box.height>=44,'44px section action '+id);
+ }
+ const planner=page.locator('.mobile-planner');
+ assert.equal(await planner.evaluate(el=>getComputedStyle(el).position),'sticky','compact trip/logistics summary is sticky');
+ assert.equal(await planner.evaluate(el=>getComputedStyle(el).top),'0px','compact summary sticks to the viewport top');
+ await page.evaluate(()=>window.scrollTo(0,320));
+ await page.waitForFunction(()=>Math.abs(document.querySelector('.mobile-planner').getBoundingClientRect().top)<1);
+ const stickyBox=await planner.boundingBox(),fixedNav=await nav.boundingBox();
+ assert.ok(stickyBox&&stickyBox.y>=0&&stickyBox.y<2,'trip summary remains at the top after scrolling');
+ assert.ok(fixedNav&&Math.abs(fixedNav.y-(height-fixedNav.height-8))<4,'section navigation remains at the bottom after scrolling');
+ const assertTargetVisible=async(target,label)=>{
+  const box=await target.boundingBox(),bar=await planner.boundingBox(),bottom=await nav.boundingBox();
+  assert.ok(box&&bar&&bottom&&box.y>=bar.y+bar.height-1&&box.y<bottom.y,label+' remains visible between persistent controls: '+JSON.stringify({box,bar,bottom}));
+ };
+ await page.locator('#mobile-nav-boat').click();
+ assert.equal(await page.locator('#transport-panel').evaluate(el=>el.open),true,'Boat jump opens the compact logistics summary');
+ assert.equal(await page.locator('#mobile-nav-boat').getAttribute('aria-current'),'location');
+ assert.ok(await page.locator('#transport-edit>summary').evaluate(el=>document.activeElement===el),'Boat jump focuses the nested edit disclosure without opening a form wall');
+ await assertTargetVisible(page.locator('#transport-edit>summary'),'Boat destination');
+ await page.locator('#mobile-nav-route').click();
+ assert.ok(await page.locator('#route-toolbar').evaluate(el=>document.activeElement===el),'Route jump focuses map controls');
+ assert.equal(await page.locator('#mobile-nav-route').getAttribute('aria-current'),'location');
+ await assertTargetVisible(page.locator('#route-toolbar'),'Route destination');
+ await page.locator('#mobile-nav-camps').click();
+ assert.equal(await page.locator('#places-panel').evaluate(el=>el.open),true,'Camps jump opens the campground chooser');
+ assert.ok(await page.locator('#places-panel>summary').evaluate(el=>document.activeElement===el),'Camps jump focuses its disclosure');
+ await assertTargetVisible(page.locator('#places-panel>summary'),'Camps destination');
+ await page.locator('#mobile-nav-prepare').click();
+ assert.ok(await page.locator('#trip-tools').evaluate(el=>document.activeElement===el),'Prepare jump focuses expedition preparation');
+ assert.equal(await page.locator('#mobile-nav-prepare').getAttribute('aria-current'),'location');
+ await assertTargetVisible(page.locator('#trip-tools'),'Prepare destination');
+ await page.locator('#places-panel').evaluate(el=>el.open=false);
+ await page.locator('#mobile-nav-boat').click();
+ await page.evaluate(()=>window.scrollTo(0,0));
+}
+async function assertDesktopMapWorkspace(page,width){
+ if(width!==1440)return;
+ const viewport=await page.evaluate(()=>innerHeight),workspace=page.locator('.map-wrap');
+ const initial=await workspace.boundingBox(),stage=await page.locator('.map-stage').boundingBox(),map=await page.locator('#map').boundingBox();
+ assert.equal(await workspace.evaluate(el=>getComputedStyle(el).position),'sticky','desktop map workspace remains sticky while the rail scrolls');
+ assert.ok(initial&&initial.height>=viewport-30,'desktop map column fills the available viewport height: '+JSON.stringify({initial,viewport}));
+ assert.ok(stage&&map&&stage.height>=320&&Math.abs(stage.height-map.height)<2,'map fills the flexible workspace rather than leaving a blank lower column: '+JSON.stringify({stage,map}));
+ await page.evaluate(()=>window.scrollTo(0,400));
+ await page.waitForFunction(()=>Math.abs(document.querySelector('.map-wrap').getBoundingClientRect().top-12)<2);
+ const pinned=await workspace.boundingBox(),rail=await page.locator('.sidebar').boundingBox();
+ assert.ok(pinned&&pinned.y>=10&&pinned.y<=14&&pinned.y+pinned.height<=viewport+1,'map workspace stays pinned within the viewport while the rail scrolls: '+JSON.stringify({pinned,viewport}));
+ assert.ok(rail&&rail.y<viewport&&rail.y+rail.height>0,'trip rail remains independently scrollable beside the map');
+ await page.evaluate(()=>window.scrollTo(0,0));
+}
 const saved=page=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
 async function countSteps(page,day,n){await page.waitForFunction(({key,day,n})=>{const d=JSON.parse(localStorage.getItem(key));return d?.days?.[day]?.steps?.length===n;},{key,day,n},{timeout:90000});}
 async function download(page,id){await openControl(page,'#'+id);const pending=page.waitForEvent('download');await page.locator('#'+id).click();const d=await pending;return await readFile(await d.path(),'utf8');}
@@ -70,7 +127,7 @@ try{
   const page=await browser.newPage({viewport:{width,height:width===1440?900:844},acceptDownloads:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   try{
    await setup(page);await page.goto(base+'?sketch=1');await waitStatus(page,'Planning network ready');assert.match(await page.locator('#suggested-controls').innerText(),/no independently verified landing records/i);
-   assert.match(await page.locator('#summary').innerText(),/^0\.00 mi/);await assertFirstScreenHierarchy(page,width);await assertMapLabelClearance(page,[...net.ports.values()].map(port=>'P'+port.number));
+   assert.match(await page.locator('#summary').innerText(),/^0\.00 mi/);await assertFirstScreenHierarchy(page,width);await assertPersistentMobileNavigation(page,width);await assertDesktopMapWorkspace(page,width);await assertMapLabelClearance(page,[...net.ports.values()].map(port=>'P'+port.number));
    const mapBefore=await page.locator('#map').evaluate(el=>el.getBoundingClientRect().top);await page.locator('#imagery-evidence summary').click();assert.match(await page.locator('#imagery-evidence').innerText(),/73\.03073% opaque/);assert.match(await page.locator('#imagery-evidence').innerText(),/do not verify imagery or landings/);const mapAfter=await page.locator('#map').evaluate(el=>el.getBoundingClientRect().top);assert.ok(Math.abs(mapAfter-mapBefore)<1,'expanding imagery evidence must not shift the map');assert.ok(await page.locator('.legend').isVisible(),'compact legend must be visible over the map');const legendBox=await page.locator('.legend').boundingBox(),mapBox=await page.locator('#map').boundingBox(),viewportHeight=await page.evaluate(()=>innerHeight);assert.ok(legendBox&&mapBox&&legendBox.y+legendBox.height<=mapBox.y+1&&legendBox.y+legendBox.height<=viewportHeight,'compact legend must sit immediately above the map and within the first viewport');const zoomBox=await page.locator('.leaflet-control-zoom').boundingBox(),imageryBox=await page.locator('#imagery-evidence summary').boundingBox();assert.ok(zoomBox&&imageryBox&&!(zoomBox.x<imageryBox.x+imageryBox.width&&zoomBox.x+zoomBox.width>imageryBox.x&&zoomBox.y<imageryBox.y+imageryBox.height&&zoomBox.y+zoomBox.height>imageryBox.y),'map zoom controls must remain clear of the imagery disclosure');const contrast=await page.locator('#imagery-evidence summary').evaluate(el=>{const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number),lum=s=>{const c=rgb(s).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2];},fg=lum(getComputedStyle(el).color),bg=lum(getComputedStyle(el).backgroundColor);return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);});assert.ok(contrast>=4.5,'imagery disclosure summary contrast must be at least 4.5:1');await page.locator('#imagery-evidence summary').click();
    if(width<=800){const logistics=page.locator('#mobile-logistics'),box=await logistics.boundingBox();assert.ok(box&&box.height>=44&&box.y>=0&&box.y+box.height<=844,'mobile boat/arrival/pickup shortcut must be visible and at least 44px tall');await logistics.click();assert.equal(await page.locator('#transport-panel').evaluate(el=>el.open),true,'mobile logistics shortcut must retain the compact summary');assert.equal(await page.locator('#transport-edit').evaluate(el=>el.open),false,'logistics shortcut must reveal the compact summary, not a form wall');assert.equal(await page.locator('#transport-edit summary').evaluate(el=>document.activeElement===el),true,'mobile logistics shortcut must focus the edit disclosure');}else{assert.equal(await page.locator('#transport-panel').evaluate(el=>el.open),true,'desktop compact logistics summary must already be open');}
    assert.ok(await page.locator('#transport-summary').isVisible());const summaryBox=await page.locator('#transport-summary').boundingBox(),maxSummaryHeight=width<=390?260:220;assert.ok(summaryBox&&summaryBox.height<=maxSummaryHeight,'compact logistics summary must stay concise at '+width+'px: '+JSON.stringify({height:summaryBox?.height,maxSummaryHeight}));assert.match(await page.locator('#transport-summary-main').innerText(),/Boat: Not selected/);assert.match(await page.locator('#booking-check').innerText(),/not confirmed/i);assert.equal(await page.locator('#trip-boat').isVisible(),false,'full logistics fields stay collapsed until requested');await page.locator('#transport-edit summary').click();assert.equal(await page.locator('#trip-boat').isVisible(),true);await page.locator('#trip-boat').selectOption('Sea kayak');await page.locator('#arrive-date').fill('2027-09-08');await page.locator('#arrive-time').fill('09:30');await page.locator('#depart-time').fill('14:00');assert.match(await page.locator('#transport-summary-main').innerText(),/Sea kayak/);assert.match(await page.locator('#transport-summary-time').innerText(),/Sep 8 09:30/);assert.match(await page.locator('#transport-summary-time').innerText(),/pickup not set/);
@@ -100,7 +157,19 @@ try{
    assert.equal(geo.properties.notice,notice);assert.equal(geo.properties.navigationGrade,false);assert.ok(geo.features.every(x=>x.properties.geography==='candidate-only'&&x.properties.notice===notice));
    const carry=geo.features.find(x=>x.properties.mode==='portage');assert.equal(carry.properties.miles,.6);assert.ok(carry.properties.accessGapsMeters.length===2);assert.match(gpx,/Planning estimate, not a navigation route/);assert.match(gpx,/candidate-only/);assert.equal(json.notice,notice);
    const summary=await page.locator('#summary').innerText();if(width===390){await openControl(page,'#copy-plan-b');await page.locator('#copy-plan-b').click();const aBefore=await saved(page);await page.locator('#switch-plan').click();await waitStatus(page,'Plan B opened');assert.match(await page.locator('#active-plan').innerText(),/Plan B/);assert.ok(await page.locator('#undo').isDisabled());assert.ok(await page.locator('#redo').isDisabled());assert.equal(await page.locator('#days .day').count(),1,'Plan B should contain the copied single day.');assert.equal(await page.locator('#days .day-edit-disclosure').count(),1,'Plan B should retain its day edit disclosure.');await openDisclosure(page,page.locator('#days .day').nth(0).locator('.day-edit-disclosure'));await page.getByRole('button',{name:'Remove stop 3 day 1',exact:true}).click();await waitStatus(page,'Itinerary updated');assert.deepEqual(await saved(page),aBefore);await openControl(page,'#switch-plan');await page.locator('#switch-plan').click();await waitStatus(page,'Plan A opened');assert.equal(await page.locator('#summary').innerText(),summary);assert.match(await page.locator('#active-plan').innerText(),/Plan A/);assert.ok(await page.locator('#undo').isDisabled());assert.ok(await page.locator('#redo').isDisabled());}await page.reload();await waitStatus(page,'Planning network ready');await openControl(page,'#restore');await page.locator('#restore').click();await waitStatus(page,'Saved planning sketch restored');assert.equal(await page.locator('#summary').innerText(),summary);
-   await page.evaluate(()=>scrollTo(0,0));if(width<=768){const card=await page.locator('#mobile-day-status').boundingBox(),mapBox=await page.locator('#map').boundingBox();assert.ok(card&&card.y+card.height<=844);assert.ok(mapBox&&mapBox.y<=520&&mapBox.height>=300);assert.equal(await page.locator('#map-actions').evaluate(e=>e.open),false);await page.locator('#map-actions summary').click();assert.ok(await page.locator('#map-end').isVisible());await page.locator('#map-actions summary').click();}await page.screenshot({path:out+'/live-sketch-'+width+'.png',fullPage:true});await page.screenshot({path:out+'/live-sketch-viewport-'+width+'.png'});
+   if(width<=768){
+    await page.evaluate(()=>scrollTo(0,700));await page.waitForFunction(()=>Math.abs(document.querySelector('.mobile-planner').getBoundingClientRect().top)<1);
+    const stickyPlanner=await page.locator('.mobile-planner').boundingBox(),activeCard=await page.locator('#mobile-day-status').boundingBox(),fixedNav=await page.locator('#mobile-section-nav').boundingBox();
+    assert.ok(stickyPlanner&&stickyPlanner.y>=0&&stickyPlanner.y<2,'active trip summary remains pinned during a long itinerary');
+    assert.ok(activeCard&&activeCard.y>=stickyPlanner.y&&activeCard.y+activeCard.height<=stickyPlanner.y+stickyPlanner.height,'current-day route and effort summary stays inside the sticky bar');
+    assert.match(await page.locator('#mobile-day-title').innerText(),/Day \d+ · /);
+    assert.ok(fixedNav&&fixedNav.y+fixedNav.height<=844,'section navigation remains available beside the active trip summary');
+    await page.evaluate(()=>scrollTo(0,0));
+    const card=await page.locator('#mobile-day-status').boundingBox(),mapBox=await page.locator('#map').boundingBox();
+    assert.ok(card&&card.y+card.height<=844);assert.ok(mapBox&&mapBox.y<=520&&mapBox.height>=300);
+    assert.equal(await page.locator('#map-actions').evaluate(e=>e.open),false);await page.locator('#map-actions summary').click();assert.ok(await page.locator('#map-end').isVisible());await page.locator('#map-actions summary').click();
+   }
+   await page.screenshot({path:out+'/live-sketch-'+width+'.png',fullPage:true});await page.screenshot({path:out+'/live-sketch-viewport-'+width+'.png'});
    await page.locator('#load-suggested').click();await waitStatus(page,'Suggested circuit loaded',180000);
    const miles=parseFloat(await page.locator('#summary').innerText());assert.ok(Math.abs(miles-103.70)<.1,'suggested mileage '+miles);assert.equal((await saved(page)).days[0].steps.length,4);const suggestedGeo=JSON.parse(await download(page,'export-geojson'));assert.equal(suggestedGeo.features.length,9);assert.ok(suggestedGeo.features.every(f=>f.properties.mode==='paddle'&&f.properties.navigationGrade===false));
    await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:out+'/live-sketch-suggestion-'+width+'.png',fullPage:true});await page.screenshot({path:out+'/live-sketch-suggestion-viewport-'+width+'.png'});
