@@ -144,6 +144,21 @@ def acquire(item):
     return key,results
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:imagery=dict(pool.map(acquire,targets.items()))
 write(dest/"supplemental-imagery.json",imagery)
+# Preserve original-scene download option responses instead of treating export
+# windows as original native data. Only allow the documented official host.
+original_options={}
+for key,rows in imagery.items():
+    for row in rows:
+        if row.get("kind")!="NAIP catalog" or not row.get("selected"):continue
+        a=row["selected"];u=a.get("download_url");name=a.get("raster_name") or str(a["OBJECTID"])
+        if name in original_options:continue
+        if not u or urllib.parse.urlparse(u).hostname!="earthexplorer.usgs.gov":
+            original_options[name]={"status":"no verified public original-scene download option","url":u};continue
+        try:
+            receipt=get(u,dest/("original-option-"+str(a["OBJECTID"])+".html"),2_000_000,15)
+            original_options[name]={"status":"download-option response only; original raster bytes not verified",**receipt}
+        except Exception as e:original_options[name]={"status":"original download option unavailable or bounded response","url":u,"error":str(e)[:250]}
+write(dest/"original-scene-options.json",original_options)
 head=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
 manifest={"schema":"isle-royale-exact-head-geographic-review/v1","implementationHead":head,"decision":"HOLD-review-required","sourceArchives":{"coastal":{"tag":"isle-royale-coastal-evidence-00581b664b05","sha256":sha(pathlib.Path("coastal-source-evidence.zip"))},"interior":{"tag":"isle-royale-unified-evidence-supplement-d784a7fa4674","sha256":sha(pathlib.Path("interior-baseline.zip"))},"phase6":{"artifactId":16354483546,"sha256":sha(pathlib.Path("phase6.zip"))}},"runtimePreviewNetworkSha256":sha(network_path),"officialPortagesSha256":sha(official_path),"evidenceFiles":{str(p.relative_to(out)):sha(p) for p in sorted(out.rglob("*")) if p.is_file()},"acceptedLandings":[],"acceptedPortages":[],"reviewerIdentity":None,"reviewerRole":None,"authenticatedSessionEvidence":None,"reviewedCommitConfirmation":None,"reviewerDecision":None,"reviewPermalink":None,"signedAt":None,"limitations":["Returned supplemental windows are not original native coverage or verified landings.","The phase7 regenerated diagnostic network and staged preview network are separately hashed; do not assume identical bytes.","No independent review performed; P6 remains excluded; no source gap bridged.","Owner confirmation and production activation are separate."]}
 write(out/"exact-head-review-manifest.json",manifest)
