@@ -56,7 +56,8 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
    const p=e.kind==='camp'?separateCamp(e):map.latLngToContainerPoint(e.point),w=e.kind==='water'?108:24,h=24,rect=[p.x-w/2,p.y-h/2,p.x+w/2,p.y+h/2];
    if(e.kind!=='camp'&&occupied.some(b=>rect[0]<b[2]+3&&rect[2]>b[0]-3&&rect[1]<b[3]+3&&rect[3]>b[1]-3))continue;
    occupied.push(rect);if(!layer.hasLayer(e.marker))layer.addLayer(e.marker);
-   if(bounds.contains(e.point)&&e.kind!=='water'&&(e.kind==='gateway'||((zoom>=12&&core.has(e.name))||overview.has(e.name)))){
+   if(routeNetwork?.rehearsal||routeNetwork?.sketch)e.marker.closeTooltip();
+   else if(bounds.contains(e.point)&&e.kind!=='water'&&(e.kind==='gateway'||((zoom>=12&&core.has(e.name))||overview.has(e.name)))){
     const tw=Math.min(130,e.name.length*6+20),t=[p.x+11,p.y-10,p.x+11+tw,p.y+10];
     if(t[2]<size.x-5&&!occupied.slice(0,-1).some(b=>overlaps(t,b))&&!routeRects.some(b=>overlaps(t,b))){
      occupied.push(t);e.marker.openTooltip();
