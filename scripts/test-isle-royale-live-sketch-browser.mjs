@@ -4,7 +4,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {compilePaddleNetwork,paddleBetween} from '../public/assets/isle-royale-paddle-network.mjs';
-import {openControl,choosePlace,connectCarry,waitExtended} from './isle-royale-browser-flow.mjs';
+import {openControl,openDisclosure,choosePlace,connectCarry,waitExtended} from './isle-royale-browser-flow.mjs';
 const root=path.resolve('public'),out='expedition-browser-evidence';await mkdir(out,{recursive:true});
 const dir=root+'/isle-royale-map/expedition-preview/';
 const bundle=JSON.parse(await readFile(dir+'coastal-preview-network.json','utf8')),official=JSON.parse(await readFile(root+'/isle-royale-map/data/official-portages-2026.json','utf8'));
