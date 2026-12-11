@@ -458,7 +458,7 @@ $('cancel').onclick=()=>{editing=null;selectedPortage=null;clearComparison();if(
   try{loadNetwork(await loadInteriorRelease());}catch(e){say('Routing unavailable: '+e.message);$('route-hint').textContent='Verified planning data unavailable; no route will be invented.';$('mobile-planner-action').hidden=true;}
  }else if(sketchMode){
   $('network-panel').hidden=true;$('network').disabled=true;
-  $('mobile-coverage').textContent='Live sketch · modeled water and published carries; landings unverified.';
+  $('mobile-coverage').textContent='Live sketch · landings unverified.';
   $('save-state').textContent='Live sketches stay on this device. Export a planning estimate, never a navigation route.';
   try{const data=await getCoastalPreview();loadNetwork(data.bundle);}catch(e){say('Candidate coastal evidence unavailable: '+e.message+'; no route invented.');}
  }else if(rehearsalMode&&params.get('demo')==='1'){
