@@ -248,6 +248,13 @@ function drawNetwork(){
 function focusPlannerTarget(target){
  target.focus({preventScroll:true});
  target.scrollIntoView({block:'start',behavior:'instant'});
+ const planner=$('.mobile-planner'),nav=$('mobile-section-nav');
+ const box=target.getBoundingClientRect(),bar=planner.getBoundingClientRect(),bottom=nav.getBoundingClientRect();
+ const topClearance=bar.bottom+16,bottomClearance=bottom.top-16;
+ const visibleHeight=Math.min(box.height,44),maxTop=bottomClearance-visibleHeight;
+ const desiredTop=Math.min(Math.max(box.top,topClearance),maxTop);
+ const delta=box.top-desiredTop;
+ if(Math.abs(delta)>1)window.scrollTo({top:Math.max(0,window.scrollY+delta),behavior:'instant'});
 }
 function markMobileSection(id){
  for(const button of document.querySelectorAll('#mobile-section-nav button'))button.removeAttribute('aria-current');

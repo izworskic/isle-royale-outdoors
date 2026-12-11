@@ -81,8 +81,9 @@ async function assertPersistentMobileNavigation(page,width){
  assert.ok(stickyBox&&stickyBox.y>=0&&stickyBox.y<2,'trip summary remains at the top after scrolling');
  assert.ok(fixedNav&&Math.abs(fixedNav.y-(height-fixedNav.height-8))<4,'section navigation remains at the bottom after scrolling');
  const assertTargetVisible=async(target,label)=>{
-  const box=await target.boundingBox(),bar=await planner.boundingBox(),bottom=await nav.boundingBox();
-  assert.ok(box&&bar&&bottom&&box.y>=bar.y+bar.height-1&&box.y<bottom.y,label+' remains visible between persistent controls: '+JSON.stringify({box,bar,bottom}));
+  const box=await target.boundingBox(),bar=await planner.boundingBox(),bottom=await nav.boundingBox(),gap=16;
+  const visibleHeight=box?Math.min(box.height,44):0;
+  assert.ok(box&&bar&&bottom&&box.y>=bar.y+bar.height+gap-1&&box.y+visibleHeight<=bottom.y-gap+1,label+' remains visible with '+gap+'px clearance between persistent controls: '+JSON.stringify({box,bar,bottom,gap,visibleHeight}));
  };
  await page.locator('#mobile-nav-boat').click();
  assert.equal(await page.locator('#transport-panel').evaluate(el=>el.open),true,'Boat jump opens the compact logistics summary');
