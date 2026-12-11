@@ -166,7 +166,7 @@ try{
    assert.match(await page.locator('#mobile-day-title').innerText(),/Day 1 · Planning/);
    assert.match(await page.locator('#mobile-day-route').innerText(),/Fixture drop-off/);
    assert.match(await page.locator('#mobile-day-metrics').innerText(),/mi paddle · .*mi carry/);
-   assert.ok(mapBox&&mapBox.y<=540&&mapBox.height>=300,'map remains the dominant first-screen work surface');
+   assert.ok(mapBox&&mapBox.y<=520&&mapBox.height>=300,'map remains the dominant first-screen work surface');
    assert.equal(await page.locator('#map-actions').evaluate(el=>el.open),false,'secondary map actions start collapsed');
    assert.equal(await page.locator('#mobile-planner-action').isHidden(),true,'large Trip Days button is replaced by the compact day card');
    await page.locator('#mobile-day-details').click();
@@ -290,7 +290,7 @@ try{
    const card=page.locator('#mobile-day-status'),bounds=await card.boundingBox(),mapBounds=await page.locator('#map').boundingBox();
    assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=844);
    assert.match(await page.locator('#mobile-day-title').innerText(),/Day 1/);
-   assert.ok(mapBounds&&mapBounds.y<=540);
+   assert.ok(mapBounds&&mapBounds.y<=520);
    assert.ok(await page.locator('#mobile-planner-action').isHidden());
    await page.locator('#mobile-day-details').press('Enter');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-days-title');
