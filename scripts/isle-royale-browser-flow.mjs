@@ -10,6 +10,11 @@ export const interiorDays=[
  ['west-chickenbone',['lake-richie-lake-lesage','lake-lesage-lake-livermore','lake-livermore-chickenbone-lake']],
  ['arrival',['chickenbone-lake-mccargoe-cove']]
 ];
+export async function openDisclosure(page,selector){
+ const details=page.locator(selector);
+ if(!await details.evaluate(el=>el.open))await details.locator(':scope > summary').click();
+ return details;
+}
 export async function openControl(page,selector){
  const control=page.locator(selector);
  const closed=page.locator('details:not([open])').filter({has:control});

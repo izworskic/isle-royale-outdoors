@@ -96,7 +96,7 @@ body[data-concept=gateway] #map{height:clamp(350px,60dvh,680px)}
  .mobile-planner #mobile-coverage{grid-area:coverage;font-size:10.5px;line-height:1.25}
  .mobile-planner #mobile-logistics{grid-area:logistics;width:auto;min-width:0;min-height:44px;padding:5px 8px;font-size:11px;white-space:normal}
  .mobile-planner #mobile-day-status{grid-area:day}
- .mobile-planner #mobile-planner-action{grid-column:1/-1;min-height:38px}
+ .mobile-planner #mobile-planner-action{grid-column:1/-1;min-height:44px}
  .mobile-day-status{padding:5px 7px;gap:1px}
  .mobile-day-top button{min-height:44px}
  .route-toolbar{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}

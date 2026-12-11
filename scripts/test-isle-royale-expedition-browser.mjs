@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {interiorDays,openControl,choosePlace,connectCarry,extendDay,waitExtended} from './isle-royale-browser-flow.mjs';
+import {interiorDays,openControl,openDisclosure,choosePlace,connectCarry,extendDay,waitExtended} from './isle-royale-browser-flow.mjs';
 const root=path.resolve('public'),out='expedition-browser-evidence';await mkdir(out,{recursive:true});
 const official=JSON.parse(await readFile(root+'/isle-royale-map/data/official-portages-2026.json','utf8'));
 const atlasReference=await readFile(root+'/isle-royale-map/expedition-preview/atlas-reference.json');
@@ -193,11 +193,11 @@ try{
   await exitMarker.waitFor({state:'visible'});await exitMarker.click();
   await page.getByRole('button',{name:'Connect selected portage ends'}).click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
-  await openControl(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
-  await openControl(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
+  await openDisclosure(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
+  await openDisclosure(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
   assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
-  await openControl(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
-  await openControl(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
+  await openDisclosure(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
+  await openDisclosure(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
 
   });
   await scenario('via-edit',viewport,async page=>{
@@ -210,7 +210,7 @@ try{
   const handle=page.locator('[data-via-day="1"][data-via-index="1"]');await handle.waitFor({state:'visible'});const hb=await handle.boundingBox();assert.ok(hb);
   await page.mouse.move(hb.x+hb.width/2,hb.y+hb.height/2);await page.mouse.down();await page.mouse.move(hb.x+hb.width/2+10,hb.y+hb.height/2+10,{steps:5});await page.mouse.up();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Via point moved'));
-  await openControl(page,'#days .day-edit-disclosure');await page.getByRole('button',{name:'Remove waypoint 2',exact:true}).click();
+  await openDisclosure(page,'#days .day-edit-disclosure');await page.getByRole('button',{name:'Remove waypoint 2',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Via point removed'));
 
   });
@@ -229,9 +229,9 @@ try{
    const other=page.locator('#camp-results article[data-camp-id="camp-a"]');assert.equal(await other.getAttribute('data-camp-status'),'within-budget');
    assert.match(await other.innerText(),/On another lake/);assert.equal(await other.getByRole('button',{name:'Route to camp'}).count(),0);
    await camp.getByRole('button',{name:'Route to camp'}).click();await waitExtended(page);
-  await openControl(page,'#days .carry-disclosure');   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
+  await openDisclosure(page,'#days .carry-disclosure');   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
    await page.locator('#undo').click();await connectCarry(page,p.id);
-  await openControl(page,'#days .carry-disclosure');   assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
+  await openDisclosure(page,'#days .carry-disclosure');   assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
   });
   await scenario('rest-and-persistence',viewport,async page=>{
    await start(page);await choosePlace(page,'camp-a');await waitExtended(page);
@@ -289,7 +289,7 @@ try{
   if(concept==='atlas'&&width<=800){
    const card=page.locator('#mobile-day-status'),bounds=await card.boundingBox(),mapBounds=await page.locator('#map').boundingBox();
    assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=844);
-   assert.match(await page.locator('#mobile-day-title').innerText(),/Day 1/);
+   assert.match(await page.locator('#mobile-day-title').innerText(),/Day \\d+ · Planning/);
    assert.ok(mapBounds&&mapBounds.y<=520);
    assert.ok(await page.locator('#mobile-planner-action').isHidden());
    await page.locator('#mobile-day-details').press('Enter');
