@@ -18,3 +18,17 @@ jobs:
           node-version: 22
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - name: Production build repeatability and preview exclusion
+        env:
+          VERCEL_ENV: production
+        run: |
+          set -euo pipefail
+          npm run vercel-build
+          test ! -e dist/isle-royale-map/expedition-preview
+          test -f public/isle-royale-map/expedition-preview/interior-release-pin.mjs
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/isro-first-build.sha256
+          npm run vercel-build
+          test ! -e dist/isle-royale-map/expedition-preview
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/isro-second-build.sha256
+          diff -u /tmp/isro-first-build.sha256 /tmp/isro-second-build.sha256
+          git diff --exit-code -- public
