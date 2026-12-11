@@ -24,7 +24,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
   const size=map.getSize(),zoom=map.getZoom(),mapRect=map.getContainer().getBoundingClientRect();
   const visible=point=>map.getBounds().pad(-.015).contains(point);
   const occupied=[];
-  for(const el of map.getContainer().querySelectorAll('.atlas-landmark,.leaflet-tooltip.atlas-name')){
+  for(const el of map.getContainer().querySelectorAll('.atlas-landmark,.leaflet-tooltip.atlas-name,.route-hint,.imagery-evidence,.leaflet-control')){
    const r=el.getBoundingClientRect();
    if(r.width&&r.height&&r.right>mapRect.left&&r.left<mapRect.right&&r.bottom>mapRect.top&&r.top<mapRect.bottom&&getComputedStyle(el).visibility!=='hidden')occupied.push([r.left-mapRect.left,r.top-mapRect.top,r.right-mapRect.left,r.bottom-mapRect.top]);
   }
@@ -110,7 +110,27 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
      if(Math.hypot(target.x-item.screen.x,target.y-item.screen.y)>8)L.polyline([item.p.point,display],{color:'#946b35',weight:1,dashArray:'2 3',opacity:.85,interactive:false,className:'planning-portage-leader'}).addTo(leaderGroup);
     }
    }
-   drawPlaceLabels();
+   // Use a bounded global label layout in the remaining map space. The
+   // dashed leader preserves the relationship to the actual candidate point.
+   const orderedPlaces=visiblePlaces.slice().sort((a,b)=>Number(b.p.kind!=='campground')-Number(a.p.kind!=='campground')||a.p.name.localeCompare(b.p.name));
+   const maxLabels=size.x<500?2:size.x<800?3:5,maxDistance=Math.max(120,Math.min(240,Math.min(size.x,size.y)*.55));
+   let labelCount=0;
+   for(const {p} of orderedPlaces){
+    if(labelCount>=maxLabels)break;
+    const xy=map.latLngToContainerPoint(p.point),name=p.name.replace(/ \(candidate\)$/,'').replace(/ area$/,''),w=Math.min(150,name.length*6.5+14),h=20;
+    let best=null,bestDistance=Infinity;
+    for(let y=4;y<=size.y-h-4;y+=12)for(let x=4;x<=size.x-w-4;x+=12){
+     const rect=[x,y,x+w,y+h];if(collides(rect))continue;
+     const center={x:x+w/2,y:y+h/2},distance=Math.hypot(center.x-xy.x,center.y-xy.y);
+     if(distance<bestDistance){best={rect,center};bestDistance=distance;}
+    }
+    if(!best||bestDistance>maxDistance)continue;
+    occupied.push(best.rect);
+    const labelPoint=map.containerPointToLatLng(L.point(best.center.x,best.center.y));
+    L.marker(labelPoint,{interactive:false,keyboard:false,zIndexOffset:900,icon:L.divIcon({className:'planning-place-label',html:esc(name),iconSize:[w,h],iconAnchor:[w/2,h/2]})}).addTo(labelGroup);
+    if(bestDistance>24)L.polyline([p.point,labelPoint],{color:'#56765e',weight:1,dashArray:'2 3',opacity:.78,interactive:false,className:'planning-place-leader'}).addTo(leaderGroup);
+    labelCount++;
+   }
    return;
   }
   // In the reviewed route mode, preserve true portage positions and keep
@@ -131,8 +151,10 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
    else if(portGroup.hasLayer(m))portGroup.removeLayer(m);
   }
  }
- map.on('zoomend moveend resize',labels);labels();
- return {dispose(){map.off('zoomend moveend resize',labels);}};
+ let labelsScheduled=false;
+ const scheduleLabels=()=>{if(labelsScheduled)return;labelsScheduled=true;requestAnimationFrame(()=>{labelsScheduled=false;labels();});};
+ map.on('zoomend moveend resize',scheduleLabels);labels();
+ return {dispose(){map.off('zoomend moveend resize',scheduleLabels);}};
 }
 export function renderDayRoutes(L,layer,trip,colors,focus,actions={}){
  layer.clearLayers();
