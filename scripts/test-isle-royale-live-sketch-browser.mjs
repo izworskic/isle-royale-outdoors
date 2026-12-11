@@ -65,8 +65,8 @@ try{
    let d=await saved(page);assert.equal(d.days[0].steps[0].to.id,first.days[0].steps[1].to.id);assert.equal(d.days[0].steps[1].to.id,first.days[0].steps[0].to.id);
    await openDisclosure(page,'#days .day-edit-disclosure');await page.getByRole('button',{name:'Remove stop 3 day 1',exact:true}).click();await countSteps(page,0,2);
    await page.locator('#end').click();await page.locator('#next').click();await clickWater(page,clickPts[3]);await countSteps(page,1,1);
-   const prev=await saved(page);await page.locator('#days .day').nth(1).getByRole('button',{name:'Day up',exact:true}).click();await waitStatus(page,'Itinerary updated');
-   d=await saved(page);assert.equal(d.days[0].steps[0].to.id,prev.days[1].steps[0].to.id);const secondEdit=page.locator('#days .day').nth(1).locator('.day-edit-disclosure');if(!await secondEdit.evaluate(el=>el.open))await secondEdit.locator('summary').click();
+   const prev=await saved(page);const secondEdit=page.locator('#days .day').nth(1).locator('.day-edit-disclosure');if(!await secondEdit.evaluate(el=>el.open))await secondEdit.locator('summary').click();await page.locator('#days .day').nth(1).getByRole('button',{name:'Day up',exact:true}).click();await waitStatus(page,'Itinerary updated');
+   d=await saved(page);assert.equal(d.days[0].steps[0].to.id,prev.days[1].steps[0].to.id);
    await openDisclosure(page,'#days .day-edit-disclosure');await page.locator('#days .day').nth(0).getByRole('button',{name:'Remove day',exact:true}).click();await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k))?.days?.length===1,key);
    await connectCarry(page,'lake-richie-lake-lesage');await countSteps(page,0,3);
    d=await saved(page);assert.equal(d.mode,'live-sketch');assert.equal(d.notice,notice);assert.equal(d.days[0].steps.at(-1).portageId,'lake-richie-lake-lesage');
