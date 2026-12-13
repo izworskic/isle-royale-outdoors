@@ -8,6 +8,7 @@ const limit=150000;
 export function snapshotTrip(trip,networkRevision){
  if(trip.rehearsal||trip.sketch)throw Error('Rehearsal or sketch cannot be saved as an accepted expedition');
  if(!validId(networkRevision))throw Error('Missing network revision');
+ if(!Array.isArray(trip.days)||trip.days.some(d=>d.notes!==undefined&&(typeof d.notes!=='string'||d.notes.length>5000)))throw Error('Invalid expedition field notes');
  return {format:'isle-royale-expedition',version:1,networkRevision,trip:structuredClone(trip)};
 }
 // Import is untrusted. Reconstruct the trip from its ordered waypoints, extensions and reviewed
@@ -55,7 +56,7 @@ export function restoreTrip(network,doc){
   return {mode:'paddle',from:l.from,to:l.to,geometry:structuredClone(l.geometry),evidenceId:l.evidenceId,miles};
  };
  for(const [i,d] of raw.days.entries()){
-  if(!Array.isArray(d.waypoints)||!d.waypoints.length||d.waypoints.length>1000||!Array.isArray(d.legs)||d.legs.length>1000||typeof d.ended!=='boolean'||(d.overnightVerified!==undefined&&typeof d.overnightVerified!=='boolean')||d.overnightCandidate===true)throw Error('Invalid saved day');
+  if(!Array.isArray(d.waypoints)||!d.waypoints.length||d.waypoints.length>1000||!Array.isArray(d.legs)||d.legs.length>1000||typeof d.ended!=='boolean'||(d.overnightVerified!==undefined&&typeof d.overnightVerified!=='boolean')||(d.notes!==undefined&&(typeof d.notes!=='string'||d.notes.length>5000))||d.overnightCandidate===true)throw Error('Invalid saved day');
   const points=d.waypoints.map(findPoint),legs=d.legs.map(validateLeg);
   if(i===0)result=startTrip(result,points[0]);else{result=nextDay(result);const start=result.days.at(-1).waypoints[0];if(start.id!==points[0].id||!same(start.point,points[0].point))throw Error('Disconnected saved days');}
   let offset=0;
@@ -72,6 +73,7 @@ export function restoreTrip(network,doc){
    result=restDay(result);
   }else if(d.ended){const legacyVerified=d.overnightVerified===undefined&&!(raw.finished&&i===raw.days.length-1)&&points.at(-1).kind==='campground'&&points.at(-1).overnight===true;result=endDay(result,{overnightVerified:d.overnightVerified===true||legacyVerified,finish:raw.finished&&i===raw.days.length-1});}
   else if(i!==raw.days.length-1||raw.finished)throw Error('Invalid saved day boundary');
+  result.days.at(-1).notes=d.notes??'';
  }
  if(result.finished!==raw.finished)throw Error('Invalid finish state');
  return {status:'ok',trip:result,revision:network.revision};

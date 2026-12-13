@@ -8,7 +8,7 @@ const last=s=>current(s)?.waypoints.at(-1);
 function next(s){const v=copy(s);v.revision++;return v;}
 function waypoint(p){if(!p||typeof p.id!=='string'||!p.id||!Array.isArray(p.point)||p.point.length!==2||!p.point.every(Number.isFinite)||Math.abs(p.point[0])>90||Math.abs(p.point[1])>180||typeof p.evidenceId!=='string'||!p.evidenceId)throw Error('Unaccepted waypoint');return copy(p);}
 const same=(a,b)=>a?.id===b?.id&&a?.point?.[0]===b?.point?.[0]&&a?.point?.[1]===b?.point?.[1];
-export function startTrip(s,p){if(s.days.length||s.finished)throw Error('Trip already started');if((!!(s.rehearsal||s.sketch)!==!!p.candidate||!!s.planning!==!!p.planningEstimate))throw Error('Waypoint evidence tier mismatch');const v=next(s);v.days.push({waypoints:[waypoint(p)],legs:[],ended:false});return v;}
+export function startTrip(s,p){if(s.days.length||s.finished)throw Error('Trip already started');if((!!(s.rehearsal||s.sketch)!==!!p.candidate||!!s.planning!==!!p.planningEstimate))throw Error('Waypoint evidence tier mismatch');const v=next(s);v.days.push({waypoints:[waypoint(p)],legs:[],ended:false,notes:''});return v;}
 export function requestExtension(s,p){if(!current(s)||current(s).ended||s.finished)throw Error('Start or open a day first');const to=waypoint(p),from=last(s);if((!!(s.rehearsal||s.sketch)!==!!to.candidate||!!s.planning!==!!to.planningEstimate))throw Error('Waypoint evidence tier mismatch');if(same(from,to))throw Error('Choose a different waypoint');return {revision:s.revision,from:copy(from),to,prefs:copy(s.prefs)};}
 export function appendExtension(s,request,result){
  if(s.finished||current(s)?.ended||request.revision!==s.revision||!same(last(s),request.from))return {status:'stale',trip:s};
@@ -37,7 +37,7 @@ export function endDay(s,{overnightVerified=false,overnightCandidate=false,finis
 }
 export function nextDay(s){
  if(!current(s)?.ended||s.finished)throw Error('Cannot start another day');
- const v=next(s);v.days.push({waypoints:[copy(last(s))],legs:[],ended:false});return v;
+ const v=next(s);v.days.push({waypoints:[copy(last(s))],legs:[],ended:false,notes:''});return v;
 }
 export function restDay(s){
  if(!current(s)||current(s).ended||s.finished||current(s).legs.length||current(s).waypoints.length!==1)throw Error('Open a new day at a campground before adding a rest day');

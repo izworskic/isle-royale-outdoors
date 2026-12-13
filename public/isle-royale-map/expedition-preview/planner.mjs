@@ -286,6 +286,39 @@ function updateMobilePlanner(phase,{hasPlaces=false}={}){
   }
  };
 }
+function updateExpeditionBrief(rows){
+ const d=current();
+ const totalPaddle=rows.reduce((n,r)=>n+r.paddle,0),totalCarry=rows.reduce((n,r)=>n+r.portage,0),totalWalk=rows.reduce((n,r)=>n+r.walking,0);
+ const totalHours=rows.reduce((n,r)=>n+r.hours,0);
+ const carries=trip.days.flatMap(day=>day.legs).filter(leg=>leg.mode==='portage');
+ const verified=rows.filter(r=>r.overnightVerified===true).length;
+ const designatedPending=rows.filter(r=>r.endIsDesignatedCampground&&!r.overnightVerified&&!r.overnightCandidate).length;
+ const candidate=rows.filter(r=>r.overnightCandidate===true).length;
+ const custom=rows.filter(r=>r.ended&&!r.endIsDesignatedCampground&&!r.overnightCandidate).length;
+ $('brief-days').textContent=String(rows.length);
+ $('brief-effort').textContent=rows.length?(totalPaddle+totalCarry).toFixed(1)+' route mi · '+totalWalk.toFixed(1)+' walk · '+duration(totalHours)+' est.':'—';
+ $('brief-overnights').textContent=verified||designatedPending||candidate||custom?[
+  verified?verified+' verified':'',
+  designatedPending?designatedPending+' designated · confirm stay':'',
+  candidate?candidate+' candidate':'',
+  custom?custom+' custom':''
+ ].filter(Boolean).join(' · '):'Not selected';
+ $('brief-access').textContent=carries.length?carries.length+' carries · '+(candidateMode()||trip.planning?'approaches unverified':'published carries'):'None selected';
+ $('brief-state').textContent=trip.sketch||trip.rehearsal?'Candidate-only':trip.planning?'Planning tier':loaded?'Reviewed network':'Not started';
+ $('brief-next').textContent=pending?'Route estimate is in progress. The current itinerary remains unchanged.':
+  !d?'Start with a modeled water point. Boat, arrival and pickup details are above.':
+  trip.finished?'Review each day, its endpoint and carry disclosure before saving your field notebook.':
+  d.ended?'This day is closed. Continue to the next day when ready.':
+  !d.legs.length?'Add a modeled water waypoint or choose a published carry from this lake.':
+  'Continue the route, select a published carry, or end the day at a named endpoint.';
+ const action=$('brief-action');
+ action.textContent=d?.ended&&!trip.finished?'Start next day':trip.finished?'Review trip days':'Open map';
+ action.onclick=()=>{
+  if(d?.ended&&!trip.finished){$('next').click();return;}
+  if(trip.finished){$('trip-days-title').hidden=false;focusPlannerTarget($('trip-days-title'));return;}
+  focusPlannerTarget($('map'));
+ };
+}
 function render(){
  const ready=loaded&&!pending,active=ready&&!editing&&!comparing,d=current(),p=last(),open=active&&d&&!d.ended&&!trip.finished;
  document.body.dataset.tripStarted=String(!!d);
@@ -322,7 +355,19 @@ $('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','
  $('route-focus').textContent=selected<0?'Full expedition':selected===trip.days.length-1&&!trip.finished?'Active day · '+(selected+1):'Viewing day '+(selected+1);
  $('route-overview').hidden=trip.days.length<2;
  $('route-overview').textContent=dayFocus===-1||trip.finished&&dayFocus===null?'Focus latest day':'Show all days';
- let total=0,hours=0;const rows=tripSummary(trip);const currentRow=rows.at(-1);$('mobile-day-status').hidden=!d||!currentRow;if(d&&currentRow){const placeName=point=>point.name??network?.places.get(point.id)?.name??network?.waters.get(point.waterId)?.name??'Water waypoint';$('mobile-day-title').textContent='Day '+currentRow.day+' · '+(currentRow.restDay?'Rest day':currentRow.ended?'Complete':'Planning');$('mobile-day-route').textContent=placeName(currentRow.start)+' → '+placeName(currentRow.end);$('mobile-day-metrics').textContent=currentRow.paddle.toFixed(2)+' mi paddle · '+currentRow.portage.toFixed(2)+' mi carry · '+currentRow.walking.toFixed(2)+' mi walked';const tripMiles=rows.reduce((n,r)=>n+r.paddle+r.portage,0),tripHours=rows.reduce((n,r)=>n+r.hours,0);$('mobile-day-total').textContent='Trip '+tripMiles.toFixed(2)+' mi · '+duration(tripHours).replace(/\s+/g,'')+' est.';}$('days').replaceChildren(...rows.map(row=>{total+=row.paddle+row.portage;hours+=row.hours;const a=document.createElement('article');a.className='day';a.dataset.focused=String(row.day-1===selected);const h=document.createElement('strong');h.textContent='Day '+row.day+' · '+(row.restDay?'Rest day':row.ended?'Complete':'Planning');h.style.borderLeft='4px solid '+colors[(row.day-1)%colors.length];h.style.paddingLeft='8px';const endpoints=document.createElement('p');endpoints.className='fine';endpoints.textContent=(row.start.name??network?.waters.get(row.start.waterId)?.name??'Water waypoint')+' → '+(row.end.name??network?.waters.get(row.end.waterId)?.name??'Water waypoint');const p=document.createElement('p');p.textContent=row.paddle.toFixed(2)+' mi paddle · '+row.portage.toFixed(2)+' mi portage · '+row.walking.toFixed(2)+' mi walked · '+duration(row.hours);a.append(h,endpoints,p);if(row.end.kind==='campground'){const info=document.createElement('details');info.className='endpoint-camp';info.open=false;const heading=document.createElement('summary');heading.textContent='Campground information';info.append(heading,campgroundDetails(landmarks?.lookup(row.end.name),{name:row.end.name,endpoint:true,candidate:candidateMode()}));a.append(info);}if(row.ended){const overnight=document.createElement('p');overnight.className='fine';overnight.textContent=row.endIsDesignatedCampground?'Designated campground endpoint. Check stay limits and current rules.':row.overnightCandidate?'Candidate overnight campground for rehearsal; not verified.':'Day endpoint only. Not a designated overnight campground; confirm lawful access before stopping.';a.append(overnight);}
+ let total=0,hours=0;const rows=tripSummary(trip);const currentRow=rows.at(-1);$('mobile-day-status').hidden=!d||!currentRow;if(d&&currentRow){const placeName=point=>point.name??network?.places.get(point.id)?.name??network?.waters.get(point.waterId)?.name??'Water waypoint';$('mobile-day-title').textContent='Day '+currentRow.day+' · '+(currentRow.restDay?'Rest day':currentRow.ended?'Complete':'Planning');$('mobile-day-route').textContent=placeName(currentRow.start)+' → '+placeName(currentRow.end);$('mobile-day-metrics').textContent=currentRow.paddle.toFixed(2)+' mi paddle · '+currentRow.portage.toFixed(2)+' mi carry · '+currentRow.walking.toFixed(2)+' mi walked';const tripMiles=rows.reduce((n,r)=>n+r.paddle+r.portage,0),tripHours=rows.reduce((n,r)=>n+r.hours,0);$('mobile-day-total').textContent='Trip '+tripMiles.toFixed(2)+' mi · '+duration(tripHours).replace(/\s+/g,'')+' est.';}$('days').replaceChildren(...rows.map(row=>{total+=row.paddle+row.portage;hours+=row.hours;const a=document.createElement('article');a.className='day';a.dataset.focused=String(row.day-1===selected);const h=document.createElement('strong');h.textContent='Day '+row.day+' · '+(row.restDay?'Rest day':row.ended?'Complete':'Planning');h.style.borderLeft='4px solid '+colors[(row.day-1)%colors.length];h.style.paddingLeft='8px';const endpoints=document.createElement('p');endpoints.className='fine';endpoints.textContent=(row.start.name??network?.waters.get(row.start.waterId)?.name??'Water waypoint')+' → '+(row.end.name??network?.waters.get(row.end.waterId)?.name??'Water waypoint');const p=document.createElement('p');p.textContent=row.paddle.toFixed(2)+' mi paddle · '+row.portage.toFixed(2)+' mi portage · '+row.walking.toFixed(2)+' mi walked · '+duration(row.hours);a.append(h,endpoints,p);
+ const dayNotesDisclosure=document.createElement('details');dayNotesDisclosure.className='day-notes';
+ const dayNotesSummary=document.createElement('summary'),dayNotesField=document.createElement('textarea');
+ dayNotesField.rows=3;dayNotesField.maxLength=5000;dayNotesField.value=trip.days[row.day-1].notes??'';
+ dayNotesField.placeholder='Wind exposure, carry observations, camp plan, reminders.';
+ dayNotesField.setAttribute('aria-label','Field notes for day '+row.day);
+ dayNotesSummary.textContent=dayNotesField.value.trim()?'Field notes · saved on this device':'Add field notes';
+ dayNotesField.addEventListener('input',()=>{
+  const updated=structuredClone(trip);updated.days[row.day-1].notes=dayNotesField.value;trip=updated;saveDraft();
+  dayNotesSummary.textContent=dayNotesField.value.trim()?'Field notes · saved on this device':'Add field notes';
+ });
+ dayNotesDisclosure.append(dayNotesSummary,dayNotesField);a.append(dayNotesDisclosure);
+ if(row.end.kind==='campground'){const info=document.createElement('details');info.className='endpoint-camp';info.open=false;const heading=document.createElement('summary');heading.textContent='Campground information';info.append(heading,campgroundDetails(landmarks?.lookup(row.end.name),{name:row.end.name,endpoint:true,candidate:candidateMode()}));a.append(info);}if(row.ended){const overnight=document.createElement('p');overnight.className='fine';overnight.textContent=row.endIsDesignatedCampground?'Designated campground endpoint. Check stay limits and current rules.':row.overnightCandidate?'Candidate overnight campground for rehearsal; not verified.':'Day endpoint only. Not a designated overnight campground; confirm lawful access before stopping.';a.append(overnight);}
   if(trip.planning||trip.sketch){
    const carries=trip.days[row.day-1].legs.filter(l=>l.mode==='portage');
    if(carries.length){
@@ -344,7 +389,7 @@ $('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','
  }
  if(network?.sketch){const controls=document.createElement('div');controls.className='sketch-edits';const control=(label,action,index,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=!active||disabled;b.onclick=()=>editCandidate(row.day-1,index,action);controls.append(b);};control('Day up','day-up',0,row.day===1);control('Day down','day-down',0,row.day===trip.days.length);control('Remove day','day-remove',0);editBody.append(controls);for(let i=1;i<day.waypoints.length;i++){const block=document.createElement('div');block.className='sketch-step';const name=document.createElement('p');const carries=extensions[i-1].filter(l=>l.mode==='portage');name.textContent='Stop '+i+' · '+(carries.length?'Official carry '+carries[0].officialPortageId+' (candidate approach)':day.waypoints[i].name??'Water waypoint')+' · estimate';block.append(name);const buttons=document.createElement('div');buttons.className='sketch-edits';for(const [label,action,disabled] of [['Up','up',i===1],['Down','down',i===day.waypoints.length-1],['Remove','remove',false]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',label+' stop '+i+' day '+row.day);b.disabled=!active||disabled;b.onclick=()=>editCandidate(row.day-1,i-1,action);buttons.append(b);}block.append(buttons);editBody.append(block);}}
  if(editBody.childElementCount)a.append(editDisclosure);
- return a;}));$('summary').textContent=total.toFixed(2)+' mi · '+duration(hours);
+ return a;}));$('summary').textContent=total.toFixed(2)+' mi · '+duration(hours);updateExpeditionBrief(rows);
 }
 try{
  for(const el of document.querySelectorAll('[data-symbol]'))el.innerHTML=symbols[el.dataset.symbol]??'';

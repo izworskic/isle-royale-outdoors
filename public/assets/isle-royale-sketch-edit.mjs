@@ -8,7 +8,7 @@ export function candidateIntent(trip,revision){
  if(!trip.sketch&&!trip.rehearsal)throw Error('Not a candidate planning trip');
  return {format:'isle-royale-candidate-plan',version:1,notice:NOTICE,networkRevision:revision,mode:trip.rehearsal?'rehearsal':'live-sketch',prefs:copy(trip.prefs),start:trip.days.length?rawPoint(trip.days[0].waypoints[0]):null,days:trip.days.map(d=>{
   const extensions=dayExtensions(d,{rehearsal:true});
-  return {ended:d.ended,restDay:d.restDay===true,steps:d.waypoints.slice(1).map((to,i)=>{
+  return {ended:d.ended,restDay:d.restDay===true,notes:d.notes??'',steps:d.waypoints.slice(1).map((to,i)=>{
    const carries=extensions[i].filter(l=>l.mode==='portage');
    if(carries.length>1)throw Error('Explicit carry sequence required');
    return {to:rawPoint(to),...(carries.length?{portageId:carries[0].officialPortageId}:{})};
@@ -36,7 +36,7 @@ export function rebuildCandidateTrip(network,doc,options={}){
  trip=startTrip(trip,resolve(doc.start));let count=0;
  for(const [i,d] of doc.days.entries()){
   if(i)trip=nextDay(trip);
-  if(!Array.isArray(d.steps)||typeof d.ended!=='boolean'||typeof d.restDay!=='boolean'||(count+=d.steps.length)>200)throw Error('Invalid or excessive day steps');
+  if(!Array.isArray(d.steps)||typeof d.ended!=='boolean'||typeof d.restDay!=='boolean'||(d.notes!==undefined&&(typeof d.notes!=='string'||d.notes.length>5000))||(count+=d.steps.length)>200)throw Error('Invalid or excessive day steps');
   for(const step of d.steps){
    const to=resolve(step.to),from=trip.days.at(-1).waypoints.at(-1);
    let r;
@@ -53,6 +53,7 @@ export function rebuildCandidateTrip(network,doc,options={}){
   if(d.restDay){if(!d.ended||d.steps.length||i===doc.days.length-1&&doc.finished)throw Error('Invalid rest day');trip=restDay(trip);}
   else if(d.ended){if(!d.steps.length)throw Error('Empty travel day');const p=trip.days.at(-1).waypoints.at(-1);trip=endDay(trip,{overnightCandidate:p.kind==='campground'&&p.overnightCandidate===true,finish:doc.finished&&i===doc.days.length-1});}
   else if(i!==doc.days.length-1||doc.finished)throw Error('Invalid day boundary');
+  trip.days.at(-1).notes=d.notes??'';
  }
  return trip;
 }
