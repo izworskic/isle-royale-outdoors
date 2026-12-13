@@ -41,6 +41,22 @@ async function clickWater(page,point){
  const xy=await page.evaluate(p=>{const map=window.__diagnosticMap,q=map.latLngToContainerPoint(p),r=map.getContainer().getBoundingClientRect();return {x:r.left+q.x,y:r.top+q.y};},point);
  await page.mouse.click(xy.x,xy.y);
 }
+async function assertFullMap(page,width,stage){
+ const dialog=page.locator('#full-map');
+ await dialog.waitFor({state:'visible',timeout:10000});
+ assert.ok(await dialog.evaluate(el=>el.open&&el.contains(document.querySelector('#map'))));
+ const mapBox=await page.locator('#map').boundingBox(),dialogBox=await dialog.boundingBox();
+ const height=page.viewportSize().height;
+ assert.ok(mapBox&&dialogBox&&mapBox.width>=width-24&&mapBox.height>=height*.6,'expanded map fills the workspace: '+JSON.stringify({width,mapBox,dialogBox}));
+ assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight),true);
+ await page.screenshot({path:out+'/full-map-'+stage+'-'+width+'.png'});
+}
+async function backToPlan(page){
+ await page.locator('#expand-on-tap').uncheck();
+ await page.locator('#close-map').click();
+ assert.ok(await page.locator('#full-map').isHidden());
+ assert.ok(await page.locator('.map-wrap #map').isVisible());
+}
 async function assertMapLabelClearance(page,expectedCarries){
  await page.evaluate(async()=>{const map=window.__diagnosticMap;if(!map)throw Error('diagnostic map is not initialized');map.invalidateSize({pan:false});await new Promise(requestAnimationFrame);map.invalidateSize({pan:false});});
  try{await page.waitForFunction(names=>names.every(name=>[...document.querySelectorAll('#map .planning-carry')].some(el=>el.textContent.trim()===name))&&document.querySelectorAll('#map .planning-place-label').length>=2,expectedCarries,{timeout:30000});}
@@ -162,6 +178,16 @@ async function measureWorker(page,width){
  console.log(JSON.stringify({width,case:'warm-interior',samples:result.samples,p95ms:result.p95ms,maxMs:result.maxMs}));
 }
 async function assertDayDecisions(page,width,original){
+ if(width<=800){
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.locator('#fit-route').click();
+  const button=page.locator('#mobile-effort');
+  assert.match(await button.innerText(),/Day 2 effort · Longest day/);
+  assert.match(await button.innerText(),/Paddle 56 min · Walk 1h 48m · Handling 30 min/);
+  const box=await page.locator('#map').boundingBox(),nav=await page.locator('#mobile-section-nav').boundingBox();
+  assert.ok(box&&nav&&box.height>=300&&box.y+box.height<=nav.y,'Fit trip keeps the last stop and map controls above the bottom bar');
+  await page.screenshot({path:out+'/mobile-fitted-trip-'+width+'.png'});
+ }
  await measureWorker(page,width);
  const bars=page.locator('#day-effort .effort-day');
  assert.equal(await bars.count(),2);
@@ -171,6 +197,11 @@ async function assertDayDecisions(page,width,original){
  await bars.first().press('Enter');
  assert.equal(await page.evaluate(()=>document.activeElement.id),'map');
  assert.match(await page.locator('#route-focus').innerText(),/day 1/i);
+ if(width<=800){
+  assert.match(await page.locator('#mobile-effort').innerText(),/Day 1 effort/);
+  assert.match(await page.locator('#mobile-day-title').innerText(),/Day 1 · Complete/);
+  assert.match(await page.locator('#mobile-day-route').innerText(),/McCargoe.*West Chickenbone/);
+ }
  const notes=page.locator('#days .day-notes').first();
  await openDisclosure(page,notes);
  await notes.locator('textarea').fill('Review landing at camp <A>');
@@ -217,10 +248,45 @@ try{
    const atlas=JSON.parse(await readFile(dir+'atlas-reference.json','utf8'));const campRecords=atlas.points.filter(p=>p.kind==='camp');
    // Every actual campground icon is a clickable information target. Use high
    // zoom to separate nearby reference / approach / gateway markers.
-   for(const camp of campRecords){await page.locator('#map').scrollIntoViewIfNeeded();await page.evaluate(p=>window.__diagnosticMap.setView(p,18,{animate:false}),camp.point);const marker=page.locator('[data-campground-id="'+camp.id+'"]');await marker.click();const info=page.locator('.leaflet-popup-content .campground-info');assert.equal(await info.locator('.campground-info-title').innerText(),camp.name+' · Campground');assert.match(await info.innerText(),/Stay limit/);assert.match(await info.innerText(),/Food lockers/);assert.match(await info.innerText(),/NPS campground table/);assert.equal(await saved(page),null);await page.locator('.leaflet-popup-close-button').click();}
-   await page.locator('#map').scrollIntoViewIfNeeded();await page.evaluate(p=>window.__diagnosticMap.setView(p,18,{animate:false}),campRecords.find(p=>p.name==='Rock Harbor').point);await page.locator('[data-campground-id="16723"]').click();await page.screenshot({path:out+'/campground-info-'+width+'.png'});await page.locator('.leaflet-popup-close-button').click();
+   for(const [index,camp] of campRecords.entries()){
+    await page.locator('#map').scrollIntoViewIfNeeded();
+    await page.evaluate(p=>window.__diagnosticMap.setView(p,18,{animate:false}),camp.point);
+    await page.locator('[data-campground-id="'+camp.id+'"]').click();
+    if(!index)await assertFullMap(page,width,'camp');
+    const info=page.locator('.leaflet-popup-content .campground-info');
+    assert.equal(await info.locator('.campground-info-title').innerText(),camp.name+' · Campground');
+    assert.match(await info.innerText(),/Stay limit/);
+    assert.match(await info.innerText(),/Food lockers/);
+    assert.match(await info.innerText(),/NPS campground table/);
+    assert.equal(await saved(page),null);
+    await page.locator('.leaflet-popup-close-button').click();
+   }
+   await page.evaluate(p=>window.__diagnosticMap.setView(p,18,{animate:false}),campRecords.find(p=>p.name==='Rock Harbor').point);
+   await page.locator('[data-campground-id="16723"]').click();
+   await page.screenshot({path:out+'/campground-info-'+width+'.png'});
+   await page.locator('.leaflet-popup-close-button').click();
+   await page.keyboard.press('Escape');
+   await page.locator('#full-map').waitFor({state:'hidden'});
    await clickWater(page,clickPts[0]);await waitStatus(page,'Start set');
-   await page.locator('#map').scrollIntoViewIfNeeded();await page.evaluate(p=>window.__diagnosticMap.setView(p,16,{animate:false}),place.point);await page.locator('[data-place-id="richie-canoe"]').click();const campPopup=page.locator('.leaflet-popup-content .campground-info');assert.match(await campPopup.innerText(),/Lake Richie Canoe/);assert.match(await campPopup.innerText(),/Candidate water approach/);assert.equal((await saved(page)).days[0].steps.length,0);await campPopup.locator('[data-camp-route]').click();await waitExtended(page);await countSteps(page,0,1);const endpoint=page.locator('#days .endpoint-camp');await openDisclosure(page,'#days .endpoint-camp');assert.match(await endpoint.innerText(),/Lake Richie Canoe/);assert.match(await endpoint.innerText(),/Stay limit/);assert.match(await endpoint.innerText(),/Landing and overnight access unverified/);await page.locator('#days').scrollIntoViewIfNeeded();await page.screenshot({path:out+'/campground-endpoint-'+width+'.png'});
+   await assertFullMap(page,width,'water');
+   assert.equal(await page.locator('#full-route').getAttribute('aria-pressed'),'true');
+   const started=await saved(page);
+   await page.locator('#full-explore').click();
+   assert.equal(await page.locator('#full-explore').getAttribute('aria-pressed'),'true');
+   await clickWater(page,clickPts[1]);
+   assert.deepEqual(await saved(page),started,'Explore click cannot change the route');
+   await page.locator('#full-route').click();
+   assert.equal(await page.locator('#full-route').getAttribute('aria-pressed'),'true');
+   await clickWater(page,clickPts[1]);await waitExtended(page);await countSteps(page,0,1);
+   await page.locator('#full-undo').click();await countSteps(page,0,0);
+   await page.locator('#full-fit').click();
+   await backToPlan(page);
+   await page.locator('#expand-map').click();
+   await assertFullMap(page,width,'manual');
+   await page.keyboard.press('Escape');
+   await page.locator('#full-map').waitFor({state:'hidden'});
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'expand-map');
+   await page.locator('#map').scrollIntoViewIfNeeded();await page.evaluate(p=>window.__diagnosticMap.setView(p,16,{animate:false}),place.point);await page.locator('[data-place-id="richie-canoe"]').click();assert.ok(await page.locator('#full-map').isHidden(),'opting out keeps the map inline');const campPopup=page.locator('.leaflet-popup-content .campground-info');assert.match(await campPopup.innerText(),/Lake Richie Canoe/);assert.match(await campPopup.innerText(),/Candidate water approach/);assert.equal((await saved(page)).days[0].steps.length,0);await campPopup.locator('[data-camp-route]').click();await waitExtended(page);await countSteps(page,0,1);const endpoint=page.locator('#days .endpoint-camp');await openDisclosure(page,'#days .endpoint-camp');assert.match(await endpoint.innerText(),/Lake Richie Canoe/);assert.match(await endpoint.innerText(),/Stay limit/);assert.match(await endpoint.innerText(),/Landing and overnight access unverified/);await page.locator('#days').scrollIntoViewIfNeeded();await page.screenshot({path:out+'/campground-endpoint-'+width+'.png'});
    if(width===390){
     await page.locator('#compare').click();
     await clickWater(page,clickPts[1]);
@@ -284,6 +350,7 @@ try{
   await clickWater(loopPage,[48.16657620488947,-88.40913061564602]);await waitExtended(loopPage);await countSteps(loopPage,0,1);
   await clickWater(loopPage,[48.16537958647343,-88.60816387773606]);await waitExtended(loopPage);await countSteps(loopPage,0,2);
   await clickWater(loopPage,[48.09131792433391,-88.75087272465926]);await waitExtended(loopPage);await countSteps(loopPage,0,3);
+  await assertFullMap(loopPage,1440,'loop');await backToPlan(loopPage);
   await choosePlace(loopPage,'arrival');await waitExtended(loopPage);await countSteps(loopPage,0,4);
   const beforeCarry=await loopPage.locator('#summary').innerText();
   await connectCarry(loopPage,'chickenbone-lake-mccargoe-cove');await countSteps(loopPage,0,5);

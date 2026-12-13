@@ -152,10 +152,10 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
    else if(portGroup.hasLayer(m))portGroup.removeLayer(m);
   }
  }
- let labelsScheduled=false;
- const scheduleLabels=()=>{if(labelsScheduled)return;labelsScheduled=true;requestAnimationFrame(()=>requestAnimationFrame(()=>{labelsScheduled=false;labels();}));};
- map.on('zoomend moveend resize',scheduleLabels);labels();
- return {dispose(){map.off('zoomend moveend resize',scheduleLabels);}};
+ let labelsScheduled=false,disposed=false;
+ const scheduleLabels=()=>{if(labelsScheduled)return;labelsScheduled=true;requestAnimationFrame(()=>requestAnimationFrame(()=>{labelsScheduled=false;if(!disposed)labels();}));};
+ map.on('zoomend moveend resize',scheduleLabels);map.on('atlaslayout',labels);labels();
+ return {dispose(){disposed=true;map.off('atlaslayout',labels);map.off('zoomend moveend resize',scheduleLabels);}};
 }
 export function renderDayRoutes(L,layer,trip,colors,focus,actions={}){
  layer.clearLayers();

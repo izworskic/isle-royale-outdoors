@@ -5,7 +5,7 @@ import {campgroundInventory,campgroundKey} from './campground-details.mjs';
 const core=new Set(['West Chickenbone','Lake Richie Canoe','Intermediate Lake','Wood Lake','Lake Whittlesey','McCargoe Cove','Chippewa Harbor']);
 const overview=new Set(['Windigo','Rock Harbor','McCargoe Cove','Chippewa Harbor','Malone Bay','Todd Harbor','Siskiwit Bay']);
 const lakeOverview=new Set(['Siskiwit Lake','Chickenbone Lake','Lake Richie']);
-export async function installLandmarks(L,map,{panel,landmarkState,toggle,directory,campDirectory,onCamp}){
+export async function installLandmarks(L,map,{panel,landmarkState,toggle,directory,campDirectory,onCamp,onPoint}){
  const [ref,official]=await Promise.all([fetch('./atlas-reference.json').then(r=>{if(!r.ok)throw Error('Facility references unavailable');return r.json();}),fetch('../data/official-portages-2026.json').then(r=>{if(!r.ok)throw Error('Portage directory unavailable');return r.json();})]);
  if(ref.schemaVersion!==1||!Array.isArray(ref.points)||ref.points.length!==38||!Array.isArray(official.portages)||official.portages.length!==16)throw Error('Invalid atlas reference inventory');
  const camps=campgroundInventory(ref);
@@ -22,7 +22,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
   const m=L.marker(p.point,{pane:p.kind==='camp'?'atlasCampgroundPane':'atlasReferencePane',keyboard:true,interactive:true,bubblingMouseEvents:false,title:p.name+' · '+accessLabel(type)+' reference',icon:L.divIcon({className:'atlas-landmark '+type+' reference',html:symbols[type],iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:gateway?60:20});
   m.bindTooltip(label,{direction:'right',offset:[11,0],className:'atlas-name',permanent:false,opacity:1});
   m.on('add',()=>{if(p.kind==='camp'){const el=m.getElement();el.setAttribute('data-campground-id',String(p.id));el.setAttribute('role','button');el.setAttribute('aria-label',p.name+' campground information');}});
-  m.on('click',()=>{if(p.kind==='camp'){onCamp(p,m);return;}detail(p.name,(p.kind==='gateway'?'Visitor gateway reference. ': 'NPS campground reference. ')+accessNote(type)+' Reference position, not a verified landing.');if(map.getZoom()<12)map.setView(p.point,12,{animate:false});});
+  m.on('click',()=>{if(p.kind==='camp'){onCamp(p,m);return;}onPoint?.(p);detail(p.name,(p.kind==='gateway'?'Visitor gateway reference. ': 'NPS campground reference. ')+accessNote(type)+' Reference position, not a verified landing.');if(map.getZoom()<12)map.setView(p.point,12,{animate:false});});
   return m;
  }
  for(const p of ref.points){
@@ -39,7 +39,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
   }
  }
  function render(){
-  campLeaders.clearLayers();if(!enabled){layer.clearLayers();return;}
+  campLeaders.clearLayers();if(!enabled){layer.clearLayers();map.fire('atlaslayout');return;}
   // Keep campground marker objects on the map across moves and popup auto-pan.
   for(const e of entries)if(e.kind!=='camp'&&layer.hasLayer(e.marker))layer.removeLayer(e.marker);
   const zoom=map.getZoom(),size=map.getSize(),bounds=map.getBounds().pad(-.02),occupied=[],mapRect=map.getContainer().getBoundingClientRect(),routeRects=[...map.getContainer().querySelectorAll('.planning-carry,.planning-place')].map(el=>{const r=el.getBoundingClientRect();return [r.left-mapRect.left,r.top-mapRect.top,r.right-mapRect.left,r.bottom-mapRect.top];}),overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
@@ -65,6 +65,8 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
    }
   }
   landmarkState.textContent='36 campground references · 16 official portages';landmarkState.dataset.state='ready';
+  // Labels must use the final, displaced campground positions after a resize.
+  map.fire('atlaslayout');
  }
  // A directory also exposes every campground when symbols overlap at island scale.
  for(const p of [...camps.values()].sort((a,b)=>a.name.localeCompare(b.name))){const row=document.createElement('li'),button=document.createElement('button');button.type='button';button.textContent=p.name;button.dataset.campgroundDirectoryId=String(p.id);button.onclick=()=>{if(!enabled){enabled=true;toggle.setAttribute('aria-pressed','true');}map.setView(p.point,16,{animate:false});render();const e=entries.find(e=>e.kind==='camp'&&e.marker.options.title.startsWith(p.name+' ·'));if(e)onCamp(p,e.marker);};row.append(button);campDirectory.append(row);}
