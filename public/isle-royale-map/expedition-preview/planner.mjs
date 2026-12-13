@@ -9,6 +9,7 @@ import {compilePaddleNetwork,clickWaypoint} from '../../assets/isle-royale-paddl
 import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay,updatePace,tripSummary,requestDayEdit,dayExtensions,restDay,returnStart,requestViaEdit} from '../../assets/isle-royale-trip-editor.mjs';
 import {snapshotTrip,tripGeoJSON,tripGPX} from '../../assets/isle-royale-trip-persistence.mjs';
 import {transportPlan,fieldNotebook} from '../../assets/isle-royale-field-notebook.mjs';
+import {overnightStatusLabel} from '../../assets/isle-royale-expedition-brief.mjs';
 import {pickupCheck} from '../../assets/isle-royale-pickup-check.mjs';
 import {NOTICE,candidateIntent,editCandidateIntent,sketchGeoJSON,sketchGPX} from '../../assets/isle-royale-sketch-edit.mjs';
 let transport=null,weatherRequest=0,selectedPortage=null;
@@ -291,18 +292,10 @@ function updateExpeditionBrief(rows){
  const totalPaddle=rows.reduce((n,r)=>n+r.paddle,0),totalCarry=rows.reduce((n,r)=>n+r.portage,0),totalWalk=rows.reduce((n,r)=>n+r.walking,0);
  const totalHours=rows.reduce((n,r)=>n+r.hours,0);
  const carries=trip.days.flatMap(day=>day.legs).filter(leg=>leg.mode==='portage');
- const verified=rows.filter(r=>r.overnightVerified===true).length;
- const designatedPending=rows.filter(r=>r.endIsDesignatedCampground&&!r.overnightVerified&&!r.overnightCandidate).length;
- const candidate=rows.filter(r=>r.overnightCandidate===true).length;
- const custom=rows.filter(r=>r.ended&&!r.endIsDesignatedCampground&&!r.overnightCandidate).length;
+
  $('brief-days').textContent=String(rows.length);
  $('brief-effort').textContent=rows.length?(totalPaddle+totalCarry).toFixed(1)+' route mi · '+totalWalk.toFixed(1)+' walk · '+duration(totalHours)+' est.':'—';
- $('brief-overnights').textContent=verified||designatedPending||candidate||custom?[
-  verified?verified+' verified':'',
-  designatedPending?designatedPending+' designated · confirm stay':'',
-  candidate?candidate+' candidate':'',
-  custom?custom+' custom':''
- ].filter(Boolean).join(' · '):'Not selected';
+ $('brief-overnights').textContent=overnightStatusLabel(rows);
  $('brief-access').textContent=carries.length?carries.length+' carries · '+(candidateMode()||trip.planning?'approaches unverified':'published carries'):'None selected';
  $('brief-state').textContent=trip.sketch||trip.rehearsal?'Candidate-only':trip.planning?'Planning tier':loaded?'Reviewed network':'Not started';
  $('brief-next').textContent=pending?'Route estimate is in progress. The current itinerary remains unchanged.':

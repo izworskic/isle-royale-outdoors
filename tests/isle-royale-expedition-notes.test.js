@@ -4,6 +4,7 @@ import {newTrip,startTrip,requestExtension,appendExtension,endDay,nextDay} from 
 import {candidateIntent} from '../public/assets/isle-royale-sketch-edit.mjs';
 import {snapshotTrip} from '../public/assets/isle-royale-trip-persistence.mjs';
 import {fieldNotebook} from '../public/assets/isle-royale-field-notebook.mjs';
+import {overnightStatusLabel} from '../public/assets/isle-royale-expedition-brief.mjs';
 
 const start={id:'note-start',waterId:'interior-lake',point:[48.01,-88.90],evidenceId:'fixture:water',candidate:true};
 const finish={id:'note-finish',waterId:'interior-lake',point:[48.02,-88.89],evidenceId:'fixture:water',candidate:true};
@@ -43,4 +44,17 @@ test('ordinary expedition snapshots retain day field notes',()=>{
  trip.days[0].notes='Confirm permit details';
  const snapshot=snapshotTrip(trip,'reviewed-network-v1');
  assert.equal(snapshot.trip.days[0].notes,'Confirm permit details');
+});
+
+test('custom day endpoints are never counted as overnight stops',()=>{
+ const custom={ended:true,endIsDesignatedCampground:false,overnightVerified:false,overnightCandidate:false};
+ const designatedDayEndpoint={ended:true,endIsDesignatedCampground:true,overnightVerified:false,overnightCandidate:false};
+ assert.equal(overnightStatusLabel([custom]),'Not selected');
+ assert.equal(overnightStatusLabel([designatedDayEndpoint]),'Not selected');
+});
+
+test('overnight summary distinguishes NPS designation from unverified candidate stops',()=>{
+ assert.equal(overnightStatusLabel([{overnightVerified:true}]),'1 NPS-designated');
+ assert.equal(overnightStatusLabel([{overnightCandidate:true}]),'1 candidate · unverified');
+ assert.equal(overnightStatusLabel([{overnightVerified:true},{overnightCandidate:true}]),'1 NPS-designated · 1 candidate · unverified');
 });
