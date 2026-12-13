@@ -1,6 +1,6 @@
 # PR #37 — merge waiver record
 
-<**DRAFT — AWAITING CHRIS'S EXPLICIT AUTHORIZATION**>
+**DRAFT — AWAITING CHRIS'S EXPLICIT AUTHORIZATION**
 
 Repository: izworskic/isle-royale-outdoors  
 PR: https://github.com/izworskic/isle-royale-outdoors/pull/37  
@@ -96,7 +96,8 @@ The NPS Greenstone Campground Table establishes Intermediate Lake Campground as 
 | p95 route performance target <500 ms | NOT MEASURED — NOT WAIVED | Architecture target; no exact-head performance measurement was run. |
 | Production activation pin | PASS AS FAIL-CLOSED CONTROL | Keep production pin null. This is not permission to activate. |
 | No new paid infrastructure | PASS | No paid service or new external data dependency introduced. |
-| Independent creative/engineering review | NOT CLAIMED | The geography standard says no separate creative-review receipt or weighted score is required for this routine workflow. This record does not invent an independent review or represent agent review as independent. |
+| Independent creative review | NOT REQUIRED BY GEOGRAPHY STANDARD FOR THIS ROUTINE WORKFLOW; NOT CLAIMED | No separate creative-review receipt is required by the geography standard. No independent creative reviewer is claimed. |
+| Independent engineering review | NOT PERFORMED — NOT WAIVED | Exact-head CI and agent browser review provide engineering verification, not independent signoff. If a separate Product Engineering OS policy requires an independent engineering reviewer, that gate remains open; no independent review is fabricated. |
 
 ## 4. Exact engineering evidence links
 
