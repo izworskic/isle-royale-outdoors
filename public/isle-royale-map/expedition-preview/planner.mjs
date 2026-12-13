@@ -282,7 +282,7 @@ function drawNetwork(){
    const first=confirmedSide?other:point,from=confirmedSide?destination:name,to=confirmedSide?name:destination;
    const offset=first.id===port.entry.id?0:1,meters=port.accessGapsMeters;
    const gaps=Array.isArray(meters)&&meters.length===2&&meters.every(v=>Number.isFinite(v)&&v>=0)
-    ?'Omitted approach gaps (not drawn or counted): '+from+' '+meters[offset].toFixed(1)+' m · '+to+' '+meters[1-offset].toFixed(1)+' m.'
+    ?'Omitted approach gaps (not drawn or counted): entry '+meters[offset].toFixed(1)+' m + exit '+meters[1-offset].toFixed(1)+' m.'
     :'Approach gap data unavailable. Do not treat this as a continuous route.';
    note.textContent=from+' → '+to+' · '+gaps+(candidateMode()?' Candidate approach; access not accepted.':' Select this end, then its opposite end to connect the published carry.');
    const source=document.createElement('small');
