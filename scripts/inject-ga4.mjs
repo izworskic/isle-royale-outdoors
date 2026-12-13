@@ -4,7 +4,7 @@ import { readdir, readFile, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import {activateInteriorPlanner} from './activate-interior-planner.mjs';
 
-const ROOT = path.join(process.cwd(), 'public');
+const ROOT = process.argv[2] ? path.resolve(process.argv[2]) : path.join(process.cwd(), 'public');
 const MEASUREMENT_ID = 'G-Y5D2V2W7HN';
 const ADSENSE_PUBLISHER_ID = 'ca-pub-8222782620788075';
 const GA4_TAG = `<!-- Google tag (gtag.js) -->

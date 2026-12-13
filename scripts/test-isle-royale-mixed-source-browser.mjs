@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {interiorDays,choosePlace,extendDay,waitExtended} from './isle-royale-browser-flow.mjs';
+import {interiorDays,openControl,choosePlace,extendDay,waitExtended} from './isle-royale-browser-flow.mjs';
 const out=process.argv[2],root=path.resolve('public');
 const bundle=await readFile(out+'/mixed-candidate-network.json'),plan=JSON.parse(await readFile(out+'/mixed-itinerary.json','utf8'));
 const server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://localhost'),f=path.resolve(root,'.'+decodeURIComponent(u.pathname));if(!f.startsWith(root+path.sep))throw Error('bad path');const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json','.css':'text/css'};const bytes=await readFile(f);res.writeHead(200,{'Content-Type':types[path.extname(f)]??'application/octet-stream'});res.end(bytes);}catch{if(!res.headersSent)res.writeHead(404);res.end();}});
@@ -25,7 +25,7 @@ try {
    await page.waitForFunction(()=>window.__diagnosticMap&&document.querySelector('#network'),null,{timeout:30000});
    await page.waitForFunction(()=>{const el=document.querySelector('#basemap-state');return el&&(el.hidden||el.dataset.state!=='loading');},null,{timeout:30000});
    await page.locator('#network').setInputFiles({name:'archive-candidate.json',mimeType:'application/json',buffer:bundle});
-   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),null,{timeout:90000});
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Planning network ready'),null,{timeout:90000});
    assert.match(await page.locator('#rehearsal-warning').innerText(),/No public route or export/);
    assert.equal(await page.locator('#place-choice option[value="chippewa-area"]').count(),0);
    assert.equal(await page.locator('#place-choice option').count(),5);
@@ -40,7 +40,7 @@ try {
    for(const [i,day] of interiorDays.entries()){
     await extendDay(page,day);
     assert.ok(await page.locator('[data-route-day="'+(i+1)+'"]').count()>0);
-    if(i<interiorDays.length-1){await page.locator('#map-end').click();await page.locator('#map-next').click();}
+    if(i<interiorDays.length-1){await openControl(page,'#map-end');await page.locator('#map-end').click();await openControl(page,'#map-next');await page.locator('#map-next').click();}
    }
    await clickCoast();await waitExtended(page);
    await page.locator('#finish').click();assert.match(await page.locator('#status').innerText(),/Trip finished/);

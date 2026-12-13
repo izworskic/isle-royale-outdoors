@@ -61,7 +61,7 @@ try{
   await page.goto(url+'?rehearsal=1');
   const scoped=interiorReviewScope(JSON.parse(artifacts.get('interactive-rehearsal-network.json').toString('utf8')));
   await page.locator('#network').setInputFiles({...input,buffer:Buffer.from(JSON.stringify(scoped))});
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Planning network ready'),{},{timeout:60000});
   assert.equal(await page.locator('#rehearsal-warning').isVisible(),true);
   await choosePlace(page,'arrival');assert.match(await page.locator('#status').innerText(),/Start set/);
   const days=interiorDays.slice(0,5);

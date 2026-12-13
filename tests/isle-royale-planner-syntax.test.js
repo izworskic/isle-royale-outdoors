@@ -24,7 +24,7 @@ test('planning-tier browser checks wait for the planning-ready status',async()=>
   readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8'),
   readFile(path.resolve('scripts/render-isle-royale-pilot-evidence.mjs'),'utf8')
  ]);
- for(const source of [live,preview,render])assert.match(source,/set your start/);
+ for(const source of [live,preview,render])assert.match(source,/Planning network ready/);
 });
 
 
@@ -50,7 +50,7 @@ test('browser test checks the single-carry official distance before testing a re
 
 test('browser acceptance explicitly routes to a designated campground before creating a rest day',async()=>{
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
- assert.ok(source.includes("await start(page);await choosePlace(page,'camp-a');await waitExtended(page);\n  await page.locator('#map-end').click();await page.locator('#map-next').click();"));
+ assert.ok(source.includes("await start(page);await choosePlace(page,'camp-a');await waitExtended(page);\n  await clickMapAction(page,'map-end');await clickMapAction(page,'map-next');"));
  assert.ok(source.includes("assert.ok(!(await page.locator('#rest-day').isDisabled()));"));
 });
 
@@ -73,7 +73,14 @@ test('camp search selects the intended campground when multiple candidates exist
 
 test('browser fixtures distinguish normal start-ready and planning rehearsal-ready states',async()=>{
  const source=await readFile(path.resolve('scripts/test-isle-royale-expedition-browser.mjs'),'utf8');
- assert.ok(source.includes('/set your start|Network not accepted:|Routing network did not load:|Official portage table unavailable/'));
- assert.ok(source.includes("textContent.includes('set your start')"));
+ assert.ok(source.includes('/Planning network ready|Network not accepted:|Routing network did not load:|Official portage table unavailable/'));
+ assert.ok(source.includes("textContent.includes('Planning network ready')"));
  assert.match(source,/scenario\('candidate-tamper'/);
+});
+
+test('mobile sticky-summary lookup uses a CSS class selector, not the ID helper',async()=>{
+ const source=await readFile(path.resolve('public/isle-royale-map/expedition-preview/planner.mjs'),'utf8');
+ assert.ok(source.includes("const planner=document.querySelector('.mobile-planner'),nav=$('mobile-section-nav');"));
+ assert.ok(!source.includes("const planner=$('.mobile-planner'),nav=$('mobile-section-nav');"));
+ assert.ok(source.includes("if(!planner||!nav)throw new Error('Mobile planner navigation landmarks are missing');"));
 });

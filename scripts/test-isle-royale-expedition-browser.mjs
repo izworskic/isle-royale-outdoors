@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {interiorDays,openControl,choosePlace,connectCarry,extendDay,waitExtended} from './isle-royale-browser-flow.mjs';
+import {interiorDays,openControl,openDisclosure,choosePlace,connectCarry,extendDay,waitExtended} from './isle-royale-browser-flow.mjs';
 const root=path.resolve('public'),out='expedition-browser-evidence';await mkdir(out,{recursive:true});
 const official=JSON.parse(await readFile(root+'/isle-royale-map/data/official-portages-2026.json','utf8'));
 const atlasReference=await readFile(root+'/isle-royale-map/expedition-preview/atlas-reference.json');
@@ -63,13 +63,13 @@ async function configure(page){
 }
 async function loadFixture(page){
  await page.locator('#network').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
- await page.waitForFunction(()=>/set your start|Network not accepted:|Routing network did not load:|Official portage table unavailable/.test(document.querySelector('#status').textContent));
- assert.match(await page.locator('#status').innerText(),/set your start/);
+ await page.waitForFunction(()=>/Planning network ready|Network not accepted:|Routing network did not load:|Official portage table unavailable/.test(document.querySelector('#status').textContent));
+ assert.match(await page.locator('#status').innerText(),/Planning network ready/);
 }
 async function loadCoastalFixture(page){
  await page.locator('#network').setInputFiles({name:'coastal-fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(coastalBundle))});
- await page.waitForFunction(()=>/set your start/.test(document.querySelector('#status').textContent));
- assert.match(await page.locator('#status').innerText(),/set your start/);
+ await page.waitForFunction(()=>/Planning network ready/.test(document.querySelector('#status').textContent));
+ assert.match(await page.locator('#status').innerText(),/Planning network ready/);
 }
 
 async function scenario(name,viewport,run){
@@ -78,6 +78,7 @@ async function scenario(name,viewport,run){
  catch(e){results.push({name,viewport,status:'fail',error:String(e.stack??e),pageErrors:errors});await page.screenshot({path:out+'/'+name+'-'+viewport.width+'-failure.png',fullPage:true}).catch(()=>{});}
  finally{await page.close();console.log(JSON.stringify(results.at(-1)));}
 }
+async function clickMapAction(page,id){await openControl(page,'#'+id);await page.locator('#'+id).click();}
 async function start(page){await page.goto(url);await loadFixture(page);await choosePlace(page,'start');assert.match(await page.locator('#status').innerText(),/Start set/);}
 const desktop={width:1440,height:900},mobile={width:390,height:844};
 const coastalViewports=[{width:360,height:844},mobile,{width:768,height:844},desktop];
@@ -159,9 +160,18 @@ try{
   await page.locator('[data-place-id="start"]').click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Start set'));
   if(small){
-   await initialFold('Trip Days');
-   await shortcut.press('Enter');
+   await page.evaluate(()=>window.scrollTo(0,0));
+   const card=page.locator('#mobile-day-status'),cardBox=await card.boundingBox(),mapBox=await page.locator('#map').boundingBox();
+   assert.ok(cardBox&&cardBox.y>=0&&cardBox.y+cardBox.height<=viewport.height,'current-day decision is visible in first viewport');
+   assert.match(await page.locator('#mobile-day-title').innerText(),/Day 1 · Planning/);
+   assert.match(await page.locator('#mobile-day-route').innerText(),/Fixture drop-off/);
+   assert.match(await page.locator('#mobile-day-metrics').innerText(),/mi paddle · .*mi carry/);
+   assert.ok(mapBox&&mapBox.y<=520&&mapBox.height>=300,'map remains the dominant first-screen work surface');
+   assert.equal(await page.locator('#map-actions').evaluate(el=>el.open),false,'secondary map actions start collapsed');
+   assert.equal(await page.locator('#mobile-planner-action').isHidden(),true,'large Trip Days button is replaced by the compact day card');
+   await page.locator('#mobile-day-details').click();
    assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-days-title');
+   await page.evaluate(()=>window.scrollTo(0,0));
   }
   const firstWater=page.locator('.leaflet-overlay-pane svg path').first();await firstWater.scrollIntoViewIfNeeded();const bounds=await firstWater.boundingBox();assert.ok(bounds);await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
@@ -179,15 +189,15 @@ try{
   assert.match(portagePopup,/synthetic-portage-fixture:10/);
   assert.match(portagePopup,/entry \d+\.\d m \+ exit \d+\.\d m/);
   await page.getByRole('button',{name:'Select this portage end'}).click();
-  assert.match(await page.locator('#route-hint').innerText(),/opposite endpoint marker/);
+  assert.match(await page.locator('#route-hint').innerText(),/opposite portage endpoint/);
   await exitMarker.waitFor({state:'visible'});await exitMarker.click();
   await page.getByRole('button',{name:'Connect selected portage ends'}).click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
-  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
-  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
+  await openDisclosure(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
+  await openDisclosure(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
   assert.match(await page.locator('#days').innerText(),/0\.20 mi portage/);
-  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
-  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
+  await openDisclosure(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
+  await openDisclosure(page,'#days .carry-disclosure');  assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
 
   });
   await scenario('via-edit',viewport,async page=>{
@@ -200,7 +210,7 @@ try{
   const handle=page.locator('[data-via-day="1"][data-via-index="1"]');await handle.waitFor({state:'visible'});const hb=await handle.boundingBox();assert.ok(hb);
   await page.mouse.move(hb.x+hb.width/2,hb.y+hb.height/2);await page.mouse.down();await page.mouse.move(hb.x+hb.width/2+10,hb.y+hb.height/2+10,{steps:5});await page.mouse.up();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Via point moved'));
-  await page.getByRole('button',{name:'Remove waypoint 2',exact:true}).click();
+  await openDisclosure(page,'#days .day-edit-disclosure');await page.getByRole('button',{name:'Remove waypoint 2',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Via point removed'));
 
   });
@@ -219,25 +229,25 @@ try{
    const other=page.locator('#camp-results article[data-camp-id="camp-a"]');assert.equal(await other.getAttribute('data-camp-status'),'within-budget');
    assert.match(await other.innerText(),/On another lake/);assert.equal(await other.getByRole('button',{name:'Route to camp'}).count(),0);
    await camp.getByRole('button',{name:'Route to camp'}).click();await waitExtended(page);
-   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
+  await openDisclosure(page,'#days .carry-disclosure');   assert.match(await page.locator('#days').innerText(),/Evidence ID: synthetic-portage-fixture:10/);
    await page.locator('#undo').click();await connectCarry(page,p.id);
-   assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
+  await openDisclosure(page,'#days .carry-disclosure');   assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
   });
   await scenario('rest-and-persistence',viewport,async page=>{
    await start(page);await choosePlace(page,'camp-a');await waitExtended(page);
-  await page.locator('#map-end').click();await page.locator('#map-next').click();
+  await clickMapAction(page,'map-end');await clickMapAction(page,'map-next');
   assert.match(await page.locator('#days').innerText(),/Day 2/);
   assert.ok(!(await page.locator('#rest-day').isDisabled()));
   await page.locator('#rest-day').click();
   assert.match(await page.locator('#days').innerText(),/Day 2 · Rest day/);
-  await page.locator('#map-undo').click();
+  await clickMapAction(page,'map-undo');
   assert.ok(!(await page.locator('#rest-day').isDisabled()));
   await page.locator('#redo').click();
   assert.match(await page.locator('#days').innerText(),/Day 2 · Rest day/);
-  await page.locator('#map-undo').click();
-  await page.locator('#map-loop').click();
+  await clickMapAction(page,'map-undo');
+  await clickMapAction(page,'map-loop');
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
-  await page.locator('#map-undo').click();
+  await clickMapAction(page,'map-undo');
   await connectCarry(page,p.id);
   await choosePlace(page,'pickup');await waitExtended(page);
   await page.waitForFunction(()=>!document.querySelector('#finish').disabled);
@@ -277,11 +287,13 @@ try{
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/concept-'+concept+'-'+width+'-trip.png'});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   if(concept==='atlas'&&width<=800){
-   const action=page.locator('#mobile-planner-action');
-   const bounds=await action.boundingBox();
-   assert.ok(bounds&&bounds.height>=44&&bounds.y>=0&&bounds.y+bounds.height<=844);
-   assert.equal(await action.innerText(),'Trip Days');
-   await action.press('Enter');
+   const card=page.locator('#mobile-day-status'),bounds=await card.boundingBox(),mapBounds=await page.locator('#map').boundingBox();
+   assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=844);
+   assert.match(await page.locator('#mobile-day-title').innerText(),/Day \d+ · Planning/);
+   assert.ok(mapBounds&&mapBounds.y<=520);
+   if(width<=390){const hint=await page.locator('#route-hint').boundingBox(),scale=await page.locator('.leaflet-control-scale').boundingBox();assert.ok(hint&&scale,'map hint and scale control render');assert.ok(hint.y+hint.height<=scale.y||scale.y+scale.height<=hint.y,'map instruction does not overlap the scale control');}
+   assert.ok(await page.locator('#mobile-planner-action').isHidden());
+   await page.locator('#mobile-day-details').press('Enter');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-days-title');
    await page.getByRole('button',{name:'View day on map'}).first().press('Enter');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'map');
@@ -292,14 +304,14 @@ try{
  const actual=await readFile(root+'/isle-royale-map/expedition-preview/interactive-rehearsal-network.json');
  await scenario('candidate-seven-day',mobile,async page=>{
   await page.goto(url+'?rehearsal=1&demo=1');
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Planning network ready'),{},{timeout:60000});
   assert.equal(await page.locator('#place-choice option[value="chippewa-area"]').count(),0);
   assert.match(await page.locator('#rehearsal-warning').innerText(),/Chippewa connector and pickup excluded/);
   await choosePlace(page,'arrival');assert.match(await page.locator('#status').innerText(),/Start set/);
   for(const [i,day] of interiorDays.entries()){
    await extendDay(page,day);
    assert.ok(await page.locator('[data-route-day="'+(i+1)+'"]').count()>0);
-   if(i<interiorDays.length-1){await page.locator('#map-end').click();await page.locator('#map-next').click();}else await page.locator('#finish').click();
+   if(i<interiorDays.length-1){await clickMapAction(page,'map-end');await clickMapAction(page,'map-next');}else await page.locator('#finish').click();
   }
   assert.equal(await page.locator('#days .day').count(),7);
   assert.match(await page.locator('#status').innerText(),/Trip finished/);

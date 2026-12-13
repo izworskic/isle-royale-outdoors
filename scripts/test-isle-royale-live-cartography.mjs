@@ -63,7 +63,7 @@ async function inspect(page,style,label,width,responses){
  const credit=await page.locator('.leaflet-control-attribution').innerText();assert.match(credit,/USGS The National Map/);
  if(style==='topo')assert.doesNotMatch(credit,/historical orthoimagery/,'Stale imagery attribution after layer transition');
  assert.equal(await page.locator('#map .leaflet-tile-pane > .leaflet-layer').count(),1,'Stale basemap layer');
- assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ const overflow=await page.evaluate(()=>({scrollWidth:document.documentElement.scrollWidth,innerWidth,offenders:[...document.querySelectorAll('body *')].map(el=>({tag:el.tagName,id:el.id,className:typeof el.className==='string'?el.className:'',left:Math.round(el.getBoundingClientRect().left),right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(x=>x.right>innerWidth+1||x.left< -1).slice(0,16)}));assert.ok(overflow.scrollWidth<=overflow.innerWidth,'Horizontal overflow: '+JSON.stringify(overflow));
  await page.evaluate(()=>window.scrollTo(0,0));
  await page.screenshot({path:out+'/'+label+'-'+width+'.png'});
  await writeFile(out+'/'+label+'-'+width+'-map.png',png);
@@ -92,7 +92,7 @@ try{
    await page.locator('#fit-island').click();
    if(pilot){
     await page.locator('#network').setInputFiles({name:'candidate-rehearsal.json',mimeType:'application/json',buffer:candidate});
-    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('set your start'),{},{timeout:60000});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Planning network ready'),{},{timeout:60000});
     await inspect(page,'topo','pilot-topo',width,responses);
     await choosePlace(page,'arrival');assert.match(await page.locator('#status').innerText(),/Start set/);
     const days=interiorDays.slice(0,5);

@@ -10,6 +10,12 @@ export const interiorDays=[
  ['west-chickenbone',['lake-richie-lake-lesage','lake-lesage-lake-livermore','lake-livermore-chickenbone-lake']],
  ['arrival',['chickenbone-lake-mccargoe-cove']]
 ];
+export async function openDisclosure(page,target){
+ const details=typeof target==='string'?page.locator(target):target;
+ assert.equal(await details.count(),1,'Expected exactly one disclosure target; scope repeated disclosures to their owning day.');
+ if(!await details.evaluate(el=>el.open))await details.locator(':scope > summary').click();
+ return details;
+}
 export async function openControl(page,selector){
  const control=page.locator(selector);
  const closed=page.locator('details:not([open])').filter({has:control});

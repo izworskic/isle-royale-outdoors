@@ -40,8 +40,8 @@ body[data-concept=gateway] #map{height:clamp(350px,60dvh,680px)}
 @media(max-width:800px){.legend{gap:5px 9px}.legend i.legend-place,.legend i.legend-port{height:18px}.legend i.legend-place{width:18px}.legend .legend-note{font-size:10px}}
 .mobile-planner{display:none}.trip-days-title{margin:14px 0 6px;font-size:15px;scroll-margin-block-start:12px}.trip-days-title:focus{outline:3px solid #217da1;outline-offset:3px}
 @media(max-width:800px){
- body[data-concept=atlas] .work{grid-template-areas:"quick" "map" "side"}
- body[data-concept=atlas] .mobile-planner{grid-area:quick;display:grid;gap:6px;min-width:0;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ body[data-concept=atlas] .work{grid-template-areas:"map" "side"}
+ body[data-concept=atlas] .mobile-planner{display:grid;position:sticky;top:0;z-index:1200;margin:0 8px 8px;gap:6px;min-width:0;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 3px 12px #183a3020}
  .mobile-planner p{margin:0;font-size:12px;color:var(--ink)}
  .mobile-planner button{min-height:44px;width:100%}
 }
@@ -60,3 +60,332 @@ body[data-concept=gateway] #map{height:clamp(350px,60dvh,680px)}
 
 /* Campground reference information, separate from route geometry. */
 .campground-directory{margin:8px 12px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}.campground-directory summary{cursor:pointer;min-height:32px;padding:5px 0;font-weight:650}.campground-directory .atlas-directory{max-height:220px}.campground-directory a,.campground-info a{color:#155d77;text-decoration:underline}.campground-info{font-size:13px;line-height:1.4;overflow-wrap:anywhere}.campground-info-title{display:block;font-size:15px;color:#183a30}.campground-info-note{font-size:12px;margin:5px 0;color:#43584e}.campground-facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;margin:8px 0}.campground-facts dt{font-weight:650}.campground-facts dd{margin:0;text-align:right}.campground-info button{width:100%;min-height:44px;margin-top:8px}.endpoint-camp{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:6px;background:#f7f8f2}.endpoint-camp summary{font-weight:650;cursor:pointer;margin-bottom:6px}.atlas-landmark[data-campground-id]{cursor:pointer}.atlas-landmark[data-campground-id]:focus-visible{outline:3px solid #217da1;outline-offset:2px}.leaflet-popup-content .campground-info p{margin:5px 0}
+
+.imagery-evidence{margin:0 12px 8px;padding:7px 9px;border:1px solid #a98a57;border-radius:6px;background:#fff7e5;color:#483516;font-size:12px;line-height:1.45}.imagery-evidence summary{cursor:pointer;font-weight:650}.imagery-evidence p{margin:5px 0}.imagery-evidence a{color:#155d77}.booking-check{padding:8px;border-left:3px solid #a98a57;background:#fff7e5;color:#483516;font-size:13px;line-height:1.4}.booking-check:empty{display:none}
+@media print{.masthead .back,.map-wrap,.mobile-planner,.trip-core button,.trip-core .tool,.trip-tools button,.trip-tools details:not(#transport-panel),.trip-tools>p.eyebrow,.sketch-controls,.edit-actions,.sketch-edits{display:none!important}.work,.sidebar{display:block!important;width:auto!important;max-width:none!important}.day{break-inside:avoid}.trip-tools{break-inside:avoid}}
+
+#alternative-plans[hidden]{display:none!important}.water-evidence{margin:7px 0;font-size:12px;overflow-wrap:anywhere}.water-evidence summary{cursor:pointer;font-weight:650}.water-evidence ul,.carry-disclosures{padding-left:18px;overflow-wrap:anywhere}#transport-panel{margin-top:10px}#mobile-logistics{background:#e6ede4;color:#183a30;border-color:#a7b7ac}
+@media(max-width:800px){body[data-trip-started=false] .route-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-trip-started=false] .route-toolbar button:disabled{display:none}.imagery-evidence{margin:0 6px 6px;font-size:10px}.imagery-evidence summary{font-size:10px;white-space:nowrap}body[data-concept=atlas] .mobile-planner{gap:5px}.mobile-planner #mobile-logistics{min-height:40px}}
+@media print{.trip-core .tool#transport-panel{display:block!important}.day-ledger{max-height:none!important;overflow:visible!important}.water-evidence{display:none}.trip-tools{display:none!important}.trip-core{border:0}.booking-check{color:#000;background:none}}
+
+.print-notice{display:none}@media print{.print-notice{display:block;margin:0 0 12px}.trip-core .water-evidence{display:block}.trip-core .water-evidence[open]>summary{display:block}}
+
+/* Active trip: map and today's decision lead; secondary actions remain one tap away. */
+.mobile-day-status{grid-column:1/-1;min-width:0;padding:7px 9px;border:1px solid #b9c8bb;border-left:3px solid #3b725b;border-radius:7px;background:#eef2e9;display:grid;gap:2px}
+.mobile-day-status[hidden]{display:none!important}
+.mobile-day-top{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;align-items:center;gap:5px}
+.mobile-day-top strong{font-size:11px;letter-spacing:.01em;white-space:nowrap}
+.mobile-day-top button{width:auto;min-height:44px;padding:4px 7px;font-size:10px;white-space:nowrap}
+.mobile-day-route{font-size:11px;font-weight:650;overflow-wrap:anywhere}
+.mobile-day-metrics{font-size:10.5px;line-height:1.3;color:#43584e;margin:0}
+.mobile-day-total{font-size:9px;line-height:1.2;color:#43584e;margin:0;text-align:right;white-space:normal;overflow-wrap:anywhere;min-width:0;font-weight:650}
+.map-actions{flex:0 0 auto;min-width:104px}
+.map-actions>summary{list-style:none;cursor:pointer;min-height:40px;padding:7px 10px;border:1px solid #a7b7ac;border-radius:7px;background:#fff;color:var(--ink);font-size:12px;font-weight:650;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.map-actions>summary::-webkit-details-marker{display:none}
+.map-actions[open]{flex-basis:100%}
+.map-actions-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px 0 2px}
+.map-actions-grid button{min-width:0}
+.route-hint{margin:0}
+.day-edit-disclosure,.carry-disclosure{margin:6px 0;border-top:1px solid #d9e2d8;padding-top:5px}
+.day-edit-disclosure>summary,.carry-disclosure>summary{cursor:pointer;min-height:36px;padding:7px 8px;border-radius:6px;background:#f0f3ec;font-size:12px;font-weight:650}
+.day-edit-body{padding:3px 0}
+.carry-disclosure-list{padding-left:19px;margin:6px 0;font-size:12px;line-height:1.4}
+.carry-disclosure-list li{margin:5px 0}
+@media(max-width:800px){
+ body[data-concept=atlas] .mobile-planner{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"coverage logistics" "day day";align-items:center;gap:5px 7px;padding:7px 9px}
+ .mobile-planner #mobile-coverage{grid-area:coverage;font-size:10.5px;line-height:1.25}
+ .mobile-planner #mobile-logistics{grid-area:logistics;width:auto;min-width:0;min-height:44px;padding:5px 8px;font-size:11px;white-space:normal}
+ .mobile-planner #mobile-day-status{grid-area:day}
+ .mobile-planner #mobile-planner-action{grid-column:1/-1;min-height:44px}
+ .mobile-day-status{padding:5px 7px;gap:1px}
+ .mobile-day-top button{min-height:44px}
+ .route-toolbar{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+ .route-toolbar>.map-actions{grid-column:auto;min-width:0;width:100%}
+ .map-actions[open]{grid-column:1/-1}
+ .map-actions>summary{min-height:44px;padding:5px 2px;font-size:10px}
+ .map-actions-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:5px 0 0}
+ .map-actions-grid button{min-height:44px}
+ .route-hint{position:absolute;z-index:600;left:60px;right:8px;top:8px;bottom:auto;max-width:calc(100% - 68px);padding:5px 7px!important;border:1px solid #d0d9ce;border-radius:6px;background:#fffdf5ed;box-shadow:0 1px 4px #1a382522;font-size:10px;line-height:1.3}
+ .day-edit-disclosure>summary,.carry-disclosure>summary{min-height:44px}
+ .day-edit-body .sketch-edits button,.day-edit-body>button{min-height:44px}
+}
+@media print{
+ .mobile-day-status{display:none!important}
+ .day-edit-disclosure,.carry-disclosure{display:block}
+ .day-edit-disclosure>summary,.carry-disclosure>summary{display:none}
+ .day-edit-body{display:block}
+}
+
+
+/* Experience OS visual iteration · 2026-12-11: compact Atlas hierarchy. */
+.masthead{padding:8px 18px;min-height:60px;gap:14px}
+h1{font-size:clamp(27px,2.5vw,34px)}
+.map-stage{isolation:isolate}
+.map-feedback{top:54px}
+.route-hint{position:absolute;z-index:690;top:8px;right:8px;left:auto;bottom:auto;max-width:min(330px,calc(100% - 16px));margin:0;padding:6px 8px!important;border:1px solid #c8d2c7;border-radius:7px;background:#fffdf5f2;box-shadow:0 1px 5px #183a3026;font-size:11px;line-height:1.3;text-align:right}
+.imagery-evidence{position:absolute;z-index:730;top:8px;left:8px;width:min(380px,calc(100% - 16px));max-height:68%;overflow:auto;margin:0;padding:0;border:1px solid #8c6428;border-radius:8px;background:#fff4d9;color:#39270e;box-shadow:0 2px 8px #183a3030;font-size:12px;line-height:1.4}
+.imagery-evidence summary{display:block;min-height:42px;padding:9px 11px;border-radius:7px;background:#f0c979;color:#34220c;font-size:12px;font-weight:800;line-height:1.25;cursor:pointer;list-style:none}
+.imagery-evidence summary::-webkit-details-marker{display:none}
+.imagery-evidence[open] summary{border-radius:7px 7px 0 0;border-bottom:1px solid #d6ad5b}
+.imagery-evidence p{margin:8px 10px}
+.legend{position:absolute;z-index:660;left:8px;bottom:8px;max-width:calc(100% - 112px);margin:0;padding:6px 8px;display:flex;flex-wrap:wrap;gap:4px 10px;border:1px solid #b8c5b9;border-radius:8px;background:#fffdf5f2;box-shadow:0 2px 7px #183a3028;color:#263d32;font-size:11px;line-height:1.25;pointer-events:none}
+.legend span{white-space:nowrap}
+.legend .legend-note{display:none}
+.legend-notes{margin:0 10px 8px;padding:6px 9px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.legend-notes summary{min-height:36px;padding:7px 0;font-weight:700;cursor:pointer}
+.legend-notes p{margin:5px 0}
+.transport-summary{margin:8px 0;padding:8px 10px;border:1px solid #cbd7c9;border-radius:8px;background:#f0f4ec}
+.transport-summary-main{font-size:12px;font-weight:750;line-height:1.35;color:#203d30}
+.transport-summary-time{font-size:11px;line-height:1.35;color:#455c50;overflow-wrap:anywhere}
+.transport-summary .fine{margin:5px 0 0;font-size:11px}
+.transport-summary .booking-check{margin:7px 0 0;padding:7px 8px;font-size:12px}
+.transport-edit{margin-top:8px;border-top:1px solid #d5ded3;padding-top:5px}
+.transport-edit>summary{min-height:44px;padding:8px 9px;border:1px solid #c3d0c3;border-radius:7px;background:#f8faf5;font-size:12px;font-weight:750;cursor:pointer;list-style-position:inside}
+.transport-edit[open]>summary{margin-bottom:8px;background:#edf2e9}
+.transport-fields{padding:0 2px 3px}
+.action-guidance{margin:5px 0 7px;padding:6px 8px;border-left:3px solid #748b79;border-radius:0 6px 6px 0;background:#f0f3ec;color:#40574a;font-size:11px;line-height:1.35}
+.primary-actions button[hidden],.trip-actions button[hidden],.edit-actions button[hidden],.discovery-actions button[hidden],.route-toolbar button[hidden],.map-heading button[hidden]{display:none!important}
+@media(max-width:800px){
+ .masthead{padding:6px 10px;min-height:50px;gap:8px}
+ .masthead .eyebrow{font-size:9px}
+ .back{font-size:11px}
+ .route-toolbar{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}
+ .route-hint{top:8px;right:8px;left:auto;bottom:auto;max-width:45%;padding:5px 6px!important;font-size:10px;line-height:1.25;text-align:right}
+ .imagery-evidence{top:8px;left:8px;width:min(165px,calc(100% - 16px));max-height:68%;font-size:10px}
+ .imagery-evidence summary{min-height:42px;padding:7px 8px;font-size:10.5px;line-height:1.2}
+ .imagery-evidence p{margin:7px 8px}
+ .legend{left:6px;bottom:6px;max-width:calc(100% - 96px);padding:5px 6px;gap:4px 7px;font-size:10px}
+ .legend span{font-size:10px;gap:4px}
+ .legend i.legend-place,.legend i.legend-port{height:17px}
+ .legend i.legend-place{width:17px}
+ .map-feedback{top:54px;max-width:calc(100% - 72px)}
+ .transport-summary{padding:7px 8px}
+ .transport-edit>summary{min-height:44px}
+ .action-guidance{font-size:10.5px}
+}
+@media print{
+ .imagery-evidence,.legend,.route-hint,.legend-notes{display:none!important}
+ .transport-edit[open] .transport-fields{display:block}
+}
+
+
+/* Map controls remain clear of the floating evidence disclosure. */
+.imagery-evidence summary{white-space:normal;overflow-wrap:anywhere}
+.leaflet-top.leaflet-left{top:auto;bottom:48px;left:auto;right:8px;margin:0}
+.leaflet-top.leaflet-left .leaflet-control{margin:0}
+.legend{position:relative;z-index:auto;left:auto;bottom:auto;max-width:100%;margin:0;padding:6px 10px;gap:4px 10px;border:0;border-top:1px solid #e0e5dc;border-bottom:1px solid #e0e5dc;border-radius:0;background:#f5f7f0;box-shadow:none;color:#263d32;font-size:11px;line-height:1.25;pointer-events:none}
+.legend span{white-space:nowrap}
+@media(max-width:800px){
+ .imagery-evidence summary{white-space:normal;overflow-wrap:anywhere}
+ .leaflet-top.leaflet-left{top:auto;bottom:46px;left:auto;right:6px}
+ .legend{max-width:100%;padding:5px 8px;gap:4px 8px;font-size:10px}
+ .legend span{font-size:10px}
+}
+
+
+/* Final first-screen compression: retain identity without a tall empty masthead. */
+.masthead{padding:5px 16px;min-height:0}
+.masthead h1{font-size:clamp(25px,2.1vw,31px);line-height:1.12}
+@media(max-width:800px){.masthead{padding:5px 10px;min-height:0}.masthead h1{font-size:25px}}
+
+
+/* One-line mobile identity header: preserve park context while returning the first screen to the map. */
+@media(max-width:800px){
+ .masthead{padding:5px 10px;gap:6px;min-height:0;align-items:center}
+ .masthead>div{min-width:0;flex:1 1 0;max-width:calc(100% - 58px)}
+ .masthead .eyebrow{font-size:8px;line-height:1.1;letter-spacing:.06em;margin-bottom:2px;white-space:nowrap}
+ .masthead h1{width:100%;max-width:100%;overflow:hidden;font-size:18px;line-height:1.05;white-space:nowrap;letter-spacing:-.04em}
+ .masthead .back{font-size:10px;line-height:1.1;flex:0 0 52px;max-width:52px;white-space:normal}
+}
+
+
+/* Experience OS second iteration: keep the active trip context and section
+   navigation available while the paddler moves through the long planner. */
+.mobile-section-nav{display:none}
+@media(max-width:800px){
+ body[data-concept=atlas]{padding-bottom:76px}
+ body[data-concept=atlas] .mobile-section-nav{
+  position:fixed;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+  left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:auto;max-width:720px;
+  margin:0 auto;padding:6px;z-index:1400;border:1px solid #c7d2c6;border-radius:11px;
+  background:#fffdf7f5;box-shadow:0 3px 14px #183a3033;backdrop-filter:blur(8px)
+ }
+ body[data-concept=atlas] .mobile-section-nav button{
+  min-width:0;min-height:44px;padding:6px 4px;font-size:11px;white-space:nowrap
+ }
+ body[data-concept=atlas] .mobile-section-nav button[aria-current=location]{
+  background:#e6eee3;border-color:#547961;color:#183a30
+ }
+ body[data-concept=atlas] #transport-edit>summary,
+ body[data-concept=atlas] #route-toolbar,
+ body[data-concept=atlas] #places-panel>summary,
+ body[data-concept=atlas] #trip-tools{scroll-margin-top:190px}
+}
+@media(min-width:801px){
+ body[data-concept=atlas] .map-wrap{
+  height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);
+  display:flex;flex-direction:column
+ }
+ body[data-concept=atlas] .map-wrap>.map-stage{flex:1 1 0;min-height:320px}
+ body[data-concept=atlas] .map-wrap>.map-stage #map{height:100%;min-height:320px}
+}
+@media print{.mobile-section-nav{display:none!important}}
+
+/* Expedition decision brief: summarize the plan without implying geographic acceptance. */
+.expedition-brief{margin:10px 0 12px;padding:12px;border:1px solid #cbd6ca;border-radius:10px;background:#f3f6ef}
+.brief-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.brief-heading .eyebrow{margin-bottom:4px}
+.brief-state{flex:0 0 auto;padding:4px 7px;border:1px solid #d2dbd0;border-radius:6px;background:#fffdf7;color:#52685c;font-size:10px;font-weight:700}
+.brief-next{font-size:13px;font-weight:650;line-height:1.35;margin:0 0 9px}
+.brief-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.brief-metric{min-width:0;padding:8px;border:1px solid #dce4d9;border-radius:7px;background:#fffdf8}
+.brief-metric span{display:block;color:var(--muted);font-size:10px;font-weight:650;line-height:1.25}
+.brief-metric strong{display:block;margin-top:3px;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+#brief-action{width:100%;min-height:40px;margin-top:9px;background:#e6eee3;border-color:#9fb3a3;font-size:12px}
+.expedition-brief>.fine{margin:7px 0 0;font-size:10px}
+.day-notes{margin:8px 0 2px;padding-top:6px;border-top:1px solid var(--line)}
+.day-notes>summary{min-height:30px;padding:5px 0;cursor:pointer;font-size:12px;font-weight:650;color:#315342}
+.day-notes textarea{display:block;width:100%;min-height:78px;resize:vertical;padding:8px;border:1px solid #b9c7ba;border-radius:7px;background:#fffdf8;color:var(--ink);font:13px/1.4 system-ui,sans-serif}
+.day-notes textarea:focus-visible{outline:3px solid #217da1;outline-offset:2px}
+@media(max-width:800px){.expedition-brief{margin:8px 0;padding:10px}.brief-metric{padding:7px}.brief-next{font-size:12px}}
+@media print{.expedition-brief{break-inside:avoid}.day-notes>summary{display:none!important}.day-notes>textarea{display:block!important;border:0;min-height:54px;padding:4px 0}}
+
+/* The effort profile shares one scale across days. Labels and selectable
+   rows retain the same information without relying on the segment colors. */
+#day-effort{--paddle:#19668a;--walk:#985012;--handling:#536645;border-block:1px solid #c6d4c8;padding:12px 0;margin:4px 0 10px;min-width:0}
+#day-effort[hidden],.brief-links[hidden],.brief-links button[hidden],#camp-budget[hidden],#wind-settings[hidden]{display:none!important}
+.effort-title{margin:0 0 8px;font:500 20px/1.2 Georgia,serif;color:var(--pine);display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:space-between}
+.effort-longest{font:650 12px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.effort-list{display:grid;gap:4px;max-height:228px;overflow-y:auto}
+#day-effort .effort-day{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;gap:5px 10px;color:var(--pine);padding:8px 10px 9px;min-height:48px;background:#fffef9;border:1px solid #ccd7cd;border-radius:6px;width:100%;font:650 12px/1.3 system-ui,sans-serif}
+#day-effort .effort-day:is(:hover,[aria-pressed=true]){background:#f8fbf7;border-color:#385f4e;box-shadow:inset 3px 0 #385f4e}
+#day-effort .effort-day:focus-visible{outline:3px solid #176386;outline-offset:-4px}
+.effort-time{grid-column:2;grid-row:1/3;font-size:13px;font-variant-numeric:tabular-nums}
+.effort-destination{overflow-wrap:anywhere}
+.effort-track{display:flex;overflow:hidden;border-radius:2px;height:8px;background:#e2e8e4}
+.effort-track span{background:var(--tone)}
+.effort-paddle{--tone:var(--paddle)}.effort-walk{--tone:var(--walk)}.effort-handling{--tone:var(--handling)}
+.effort-key{display:flex;flex-wrap:wrap;gap:4px 10px;margin:10px 0 4px;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums}
+.effort-key span:before{content:'';display:inline-block;width:9px;height:9px;margin-right:4px;border-radius:2px;background:var(--tone)}
+.effort-note,.expedition-brief>.fine{font-size:11px;line-height:1.45;color:#425c50;margin:4px 0 0}
+.brief-links{display:flex;gap:6px;margin-top:6px}
+.brief-links button{flex:1}
+#brief-action,.brief-links button,#find-camps,#compare,.camp-option button,.sketch-edits button,.day-focus,.day-notes summary,.day-edit-disclosure summary{min-height:44px}
+#brief-action{color:#fff;background:var(--pine);border-color:var(--pine)}
+#brief-action:hover{background:#285743}
+#brief-action:disabled{opacity:.7}
+#camp-budget label{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:12px}
+#camp-budget input{width:84px;min-height:44px}
+.camp-option .camp-time{font-weight:700;font-size:14px}
+.camp-option[data-camp-status=outside-estimated-budget] .camp-time{color:#804210}
+#camp-results .camp-option,#comparison .day{border-left:3px solid #6d9087;padding:12px}
+.sketch-edits{flex-wrap:wrap}
+#mobile-day-route{font-weight:650;margin:0;font-size:12px}
+#mobile-day-metrics{margin:0;color:#375044;font-size:11px;font-variant-numeric:tabular-nums}
+#mobile-day-total{font-size:10px}
+body[data-trip-started=false] .expedition-brief .brief-grid{display:none}
+body[data-trip-started=false] .expedition-brief #brief-action{margin-top:3px}
+body[data-trip-started=false] .expedition-brief .brief-next{font-size:14px}
+@media(max-width:800px){
+ .mobile-day-status{row-gap:3px}
+ .map-heading .eyebrow{display:none}
+ .map-heading{padding:3px 8px}
+ #fit-route{min-height:44px}
+ .effort-list{max-height:195px}
+ .brief-heading{flex-wrap:wrap;gap:2px}
+ .brief-heading>div{flex:1 1 155px}
+}
+@media print{
+ .effort-list{max-height:none;overflow:visible}
+ .effort-key,.effort-list{print-color-adjust:exact}
+ #day-effort .effort-day{display:grid!important;break-inside:avoid}
+ .brief-links,#camp-budget{display:none!important}
+}
+#mobile-effort{display:none}
+@media(max-width:800px){
+ #mobile-effort:not([hidden]){display:block;min-height:44px;margin-left:auto;margin-right:6px}
+}
+@media(min-width:801px){
+ .route-toolbar>button,.map-heading button,.map-actions summary,.atlas-toolbar button,.map-styles button{min-height:44px}
+ .imagery-evidence:not([open]){width:auto;max-width:47%}
+ .route-hint{max-width:min(330px,47%)}
+}
+
+/* Leave a clear lower edge for the destination and attribution above the fixed nav. */
+@media screen and (max-width:800px){
+ body[data-concept=atlas] #map{height:clamp(300px,var(--visible-atlas,46dvh),540px)}
+ .mobile-day-status{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:5px}
+ .mobile-day-top{display:contents}
+ #mobile-day-title{grid-area:1/1}
+ #mobile-day-total{grid-area:1/2;justify-self:end}
+ #mobile-day-details{grid-area:1/3/4/4;padding:4px;width:54px;white-space:normal}
+ #mobile-day-route,#mobile-day-metrics{grid-column:1/3}
+ .map-heading:has(#mobile-effort:not([hidden]))>div{display:none}
+ .map-heading{gap:5px}
+ #mobile-effort:not([hidden]){flex:1;min-width:0;text-align:left;margin:0;padding:4px 6px;background:#f4f7f1;border-color:#c6d5c9;line-height:1.35}
+ #mobile-effort strong,#mobile-effort span{display:block;font-size:11px;overflow-wrap:anywhere}
+ #mobile-effort span{font-size:10.5px;text-wrap:balance;font-weight:500;font-variant-numeric:tabular-nums}
+}
+
+/* A single map moves between the planner and a full-viewport workspace. */
+#expand-map[hidden],#full-map:not([open]){display:none!important}
+#expand-map{display:inline-flex;gap:6px;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin-left:auto}
+html:has(#full-map[open]){overflow:hidden}
+#full-map[open]{
+ position:fixed;inset:0;margin:0;border:0;width:100%;max-width:none;height:100dvh;max-height:none;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ color:var(--ink);background:var(--card);display:grid;grid-template-rows:auto auto minmax(168px,1fr) auto;
+ overscroll-behavior:contain
+}
+#full-map::backdrop{background:var(--pine)}
+.full-heading,.full-actions,.full-tools,.full-tools>div,.full-foot{display:flex;gap:7px;align-items:center;justify-content:space-between}
+.full-heading{background:var(--pine);color:#fff;padding:9px 16px}
+.full-summary,.full-message{display:grid;min-width:0;gap:2px}
+#full-title{font:500 22px/1.2 Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#full-totals,.full-message{font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums}
+#full-totals{color:#e0eee4}
+#full-map button,#full-map select,.full-actions label{min-height:44px;font-size:13px;font-weight:650;white-space:nowrap;flex-shrink:0}
+#full-map select{color:var(--ink);background:white;border:1px solid #9fafa7;border-radius:7px;width:auto;padding:5px 8px}
+#full-map button[aria-pressed=true],#full-day:not(:disabled){background:var(--pine);color:#fff}
+#close-map{background:#f2f6ed;color:var(--pine)}
+.full-tools{padding:6px 14px;justify-content:flex-start}
+.full-tools>div{gap:4px}
+#full-canvas{position:relative;min-height:0;isolation:isolate}
+#full-canvas>.map-stage,#full-canvas #map{height:100%;width:100%;min-height:0}
+#full-canvas #map:focus-visible{outline-offset:-3px}
+#full-canvas .leaflet-control-zoom a{width:42px;height:42px;line-height:42px}
+#full-map .leaflet-popup-close-button{width:34px;height:34px;font-size:21px}
+#full-map .leaflet-popup-content{margin-right:28px}
+#full-canvas:has(.leaflet-popup) .route-hint{display:none}
+.full-foot{padding:6px 14px;border-top:1px solid #cad4c5}
+#full-status{max-height:4.2em;overflow:auto;overflow-wrap:anywhere}
+.full-actions label{display:flex;gap:5px;align-items:center;cursor:pointer}
+#expand-on-tap{accent-color:var(--pine);width:18px;height:18px;margin:0}
+#full-map :is(button,select,input):focus-visible{outline:3px solid #167897;outline-offset:1px}
+@media(max-width:800px){
+ #expand-map{padding:4px}
+ #expand-map span{display:none}
+ #mobile-effort:not([hidden]){flex:1 1 0;min-width:0}
+ .full-heading,.full-tools,.full-foot{padding:6px 9px}
+ #full-title{font-size:17px}
+ #full-totals,.full-message{font-size:11.5px}
+ #full-map button,#full-map select,.full-actions label{font-size:12px}
+ #full-map button,#full-map select{padding:5px 8px}
+ .full-tools{justify-content:space-between;gap:4px}
+ .full-tools>div{flex:1;justify-content:stretch}
+ .full-tools>div button{flex:1}
+ .full-foot{display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
+ .full-actions label{margin-right:auto}
+ .full-heading,.full-summary{min-width:0}
+ #full-map .leaflet-popup-content{max-width:calc(100vw - 88px)}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #full-map[open]{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(155px,1fr) auto}
+ .full-heading,.full-tools{padding:3px 7px}
+ #full-title{font:650 12px system-ui}
+ #full-canvas,.full-foot{grid-column:1/-1}
+ .full-foot{display:flex;padding:3px 7px}
+ .full-message{font-size:10.5px}
+ #full-totals{font-size:10px}
+ #full-map button,#full-map select,.full-actions label{padding:4px 6px;font-size:11px}
+}

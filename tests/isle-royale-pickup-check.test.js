@@ -1,0 +1,20 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const load=import('../public/assets/isle-royale-pickup-check.mjs');
+test('dated remote stop schedule distinguishes proposal, reservation and after-cutoff',async()=>{
+ const {pickupCheck}=await load;
+ const base={service:'voyageur',dock:'McCargoe Cove',date:'2027-09-11',reservation:'proposed',boat:'Interior canoe'};
+ const check=o=>pickupCheck({...base,...o}).join(' ');
+ assert.match(check({}),/matches the published remote-stop pattern only/);
+ assert.match(check({}),/may skip remote docks/);
+ assert.match(check({}),/not assessed for canoe suitability/);
+ assert.match(check({date:'2027-09-12',reservation:'reserved'}),/after September 11/);
+ assert.match(check({reservation:'reserved'}),/not verified the booking/);
+ assert.match(check({date:'2027-09-10'}),/does not match/);
+ assert.match(check({date:'2028-09-11'}),/2027 date/);
+ assert.match(check({date:'2027-02-30'}),/valid 2027 date/);
+ assert.doesNotMatch(check({service:'other',date:'2027-09-12'}),/after September 11/);
+ assert.match(check({endpointId:'arrival'}),/actual pickup landing is unverified/);
+ assert.match(check({endpointId:'richie-canoe'}),/not been independently matched/);
+ assert.match(check({dock:'Chippewa Harbor',date:'2027-09-16'}),/matches the published remote-stop pattern only/);
+ assert.match(check({dock:'Chippewa Harbor',date:'2027-09-14'}),/does not match/);
+});

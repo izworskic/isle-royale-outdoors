@@ -18,7 +18,7 @@ export async function activateInteriorPlanner(root){
  const scopeError=interiorReleaseScopeError(bundle);if(scopeError)throw Error(scopeError);
  const official=JSON.parse(await readFile(path.join(root,'isle-royale-map','data','official-portages-2026.json'),'utf8'));
  compilePaddleNetwork(bundle,official,{planning:true});
- const allow=['planner.mjs','workspace-design.css','planning-symbols.mjs','access-symbols.mjs','atlas-landmarks.mjs','atlas-reference.json','cartography.mjs','interior-release.mjs','interior-release-pin.mjs',...files];
+ const allow=['planner.mjs','workspace-design.css','planning-symbols.mjs','access-symbols.mjs','atlas-landmarks.mjs','campground-details.mjs','atlas-reference.json','cartography.mjs','interior-release.mjs','interior-release-pin.mjs',...files];
  for(const file of allow)await copyFile(path.join(preview,file),path.join(dest,file));
  let js=await readFile(path.join(dest,'planner.mjs'),'utf8');
  // Never ship the candidate loader dependency. Public mode is fixed, not selected by query parameters.
