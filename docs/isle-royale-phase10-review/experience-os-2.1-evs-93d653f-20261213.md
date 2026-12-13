@@ -9,6 +9,8 @@ Assessment: same-agent, evidence-based rendered review. This scorecard is not an
 
 This is the current exact-head assessment of the planner iteration containing the expedition brief, day-specific field notes, and the follow-up correction to overnight status semantics.
 
+The earlier committed baseline at docs/isle-royale-phase10-review/experience-os-2.1-evs-20261213.md records 89.45 with actual dimensions 86/89/92/93/91/87. The dimension tuple supplied in the task summary (89/91/87/90/90/89) is not the row in that file and calculates to 89.25 under the repository weights. The task-supplied docs/acceptance paths are absent; the actual P8/P9 evidence package is under docs/isle-royale-phase10-review/. This scorecard uses the repository's actual baseline and does not silently substitute the task-summary tuple.
+
 The 93d653f correction:
 - Prevents custom day endpoints from being counted as overnight stops.
 - Separates NPS-designated campground status from candidate/unverified overnight approaches.
@@ -38,10 +40,15 @@ At implementation head 93d653f:
 - The two overnight-status regression tests passed:
   - Custom day endpoints are never counted as overnight stops.
   - Overnight summary distinguishes NPS designation from unverified candidate stops.
-- Vercel deployment dpl_3qQ2NqVfCx3jMEYPt51uXr57uj7Y was READY and served exactly 93d653f.
+- Vercel implementation deployment dpl_3qQ2NqVfCx3jMEYPt51uXr57uj7Y was READY and served exactly 93d653f.
+- Final PR head d58857444b1053536b86542d7256c98ac3a56b23 is a documentation-only child; its exact-head Vercel deployment dpl_quTZV7sZwMpVTteHK1NLoGPRsSnH was READY and served exactly d588574.
+- Final PR-head CI at d588574: 7/7 workflows and 9/9 checks terminal success; repository verification remained 160 tests passed, 0 failed.
 
-Exact implementation preview:
+Implementation preview:
 https://isle-royale-outdoors-9e5jwh7kd-izworski-gmailcoms-projects.vercel.app/isle-royale-map/expedition-preview/planner.html?sketch=1
+
+Final PR-head preview (documentation-only head d58857444b1053536b86542d7256c98ac3a56b23):
+https://isle-royale-outdoors-40vhcmmd2-izworski-gmailcoms-projects.vercel.app/isle-royale-map/expedition-preview/planner.html?sketch=1
 
 The exact-head browser workflow completed successfully. The agent-rendered matrix covered 360, 390, 768 and 1440 CSS-pixel widths; the map loaded, body width did not exceed viewport width, no horizontal overflow was found, and no JavaScript page errors were reported. The 390-pixel interaction exercise created a candidate day, entered field notes, confirmed local persistence, reloaded, used Restore saved draft and confirmed that the notes returned.
 
@@ -60,6 +67,26 @@ An agent inspection record supplied in this chat states that the exact 93d653f i
 - No desktop visual breakage was observed.
 
 This is recorded as agent inspection evidence only. It is not owner preview inspection, owner confirmation, an independent geographic review, or a signed receipt.
+
+### Experience OS 2.1 creative evidence and three-hat review
+
+Three distinct compositions — Atlas, Daybook and Gateway — were rendered at 360, 390, 768 and 1440 CSS-pixel widths in the exact-head browser evidence. Atlas is the selected map-first direction. This completes the three-concept rendering step; it does not substitute for two closest internal-product comparisons or two current external-product comparisons. Those side-by-side comparisons were not completed, so generic identity remains NOT VERIFIED.
+
+The same-agent, non-blind first-screen heuristic found that the 390-pixel first screen shows landings-unverified status, boat/arrival/pickup and the starting-place action before route construction; desktop keeps the map primary and the logistics rail visible. This is not a human five-second test or owner inspection.
+
+**White hat:** verified the planner, trip editor, persistence, candidate-plan serialization, offline field notebook, release standard and tests. The brief improves trip interpretation; notes persist locally; the published-portage-only deterministic rule remains.
+
+**Black hat:** found and corrected the custom-endpoint/overnight miscount in 93d653f; regression tests now cover custom endpoints, NPS-designated stops and candidate stops. P8/P9 and campground approach remain unaccepted; no geometry or mileage was fabricated.
+
+**Red hat:** checked the visitor's first-screen sequence, local-only notes and trust language. No safety green-light, access guarantee or reservation claim was added. This three-hat receipt is SAME-AGENT, not independent geography review.
+
+## Geographic and imagery status carried into this score
+
+The exact-head Phase 7 audit reports zero accepted P8/P9 pairs. Modeled omitted approach-to-trail gaps are P8 Richie 25.178 m, P8 LeSage 17.253 m, P9 LeSage 14.272 m and P9 Livermore 25.090 m. NHD/3DHP source masks cover the modeled approaches, but the 5.05 m 3DHP boundary distance does not establish a traversable water-to-trail transition. Separate NPS trail-feature offsets of 4.5–12.1 m corroborate trail/corridor context, not authoritative landing coordinates.
+
+The Intermediate Lake Campground is NPS-designated; its POI reference is approximately 6.77 m from a generalized waterbody boundary. That does not prove a canoe approach, current access or availability.
+
+The page's 73.03073% figure is the explicitly historical earlier suggested-circuit audit. The exact-head Phase 7 four-region-cycle union measured 73.03439% over a different 267,861,562-pixel denominator, with 326 unconfirmed blocks. An older phase-10 artifact's 73.04915% is another earlier denominator. These are distinct dated measurements, not interchangeable coverage claims. The page still discloses partial historical imagery and does not claim custom-route coverage.
 
 ## 3. Six-dimension EVS
 
@@ -86,7 +113,7 @@ Calculation: 89×0.25 + 90×0.20 + 92×0.20 + 93×0.15 + 91×0.10 + 89×0.10 = 9
 | primary-task-buried | CLEAR | Map and trip building are central; boat/arrival/pickup remains first. |
 | missing-data-dominance | CLEAR | The candidate planner remains useful without implying that missing evidence is a negative observation. |
 | technical-first | CLEAR | Visitor task and itinerary lead; source and technical details remain secondary. |
-| generic-identity | NOT VERIFIED | No exact-head side-by-side rendered comparison with the two closest internal products is recorded. |
+| generic-identity | NOT VERIFIED | No exact-head side-by-side rendered comparison with the two closest internal products or two current external planners is recorded. |
 | map-afterthought | NOT APPLICABLE | Spatial planning is the primary task; the map is the workspace. |
 | action-discoverability | CLEAR WITH LIMITATION | Context-sensitive next action, visible keyboard focus and core-action sizing were sampled. Secondary map controls are smaller; no complete focus/target audit is claimed. |
 | inferior-mobile | CLEAR | Four-width rendered evidence; no horizontal overflow; mobile trip summary/navigation retained. |
