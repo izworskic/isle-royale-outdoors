@@ -49,6 +49,14 @@ async function assertFullMap(page,width,stage){
  const height=page.viewportSize().height;
  assert.ok(mapBox&&dialogBox&&mapBox.width>=width-24&&mapBox.height>=height*.6,'expanded map fills the workspace: '+JSON.stringify({width,mapBox,dialogBox}));
  assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight),true);
+ if(stage==='camp'){
+  await page.waitForFunction(()=>{
+   const title=document.querySelector('#full-map .campground-info-title');
+   if(!title||document.querySelector('.leaflet-pan-anim')||getComputedStyle(title.closest('.leaflet-popup')).opacity!=='1')return false;
+   const rect=title.getBoundingClientRect(),badge=document.querySelector('#imagery-evidence summary').getBoundingClientRect();
+   return (rect.top>=badge.bottom||rect.left>=badge.right)&&title.contains(document.elementFromPoint(rect.left+4,rect.top+5));
+  },null,{timeout:5000});
+ }
  await page.screenshot({path:out+'/full-map-'+stage+'-'+width+'.png'});
 }
 async function backToPlan(page){

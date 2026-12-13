@@ -253,12 +253,18 @@ function selectPortageEnd(port,point,other){
  }
  selectedPortage=null;say('Portage selection cleared. Select the entrance and opposite end of the same carry.');render();
 }
+// Keep place names below the imagery disclosure, even after Leaflet pans.
+function placePopup(maxHeight){
+ const top=$('imagery-evidence').querySelector('summary').offsetHeight+16;
+ return L.popup({maxWidth:280,minWidth:210,autoPan:true,autoPanPaddingTopLeft:[12,top],
+  autoPanPaddingBottomRight:[12,12],maxHeight:Math.max(60,Math.min(maxHeight,map.getSize().y-top-65))});
+}
 function showCamp(record,marker,point=null){
  autoExpand(point?.point??record?.point??marker.getLatLng());
  const approach=point??candidateCampApproach(network,record),box=campgroundDetails(record,{name:approach?.name,approach:!!point,candidate:candidateMode()});
  if(approach){const button=document.createElement('button');button.type='button';button.dataset.campRoute='true';button.textContent=(last()?'Route toward ':'Start at ')+(candidateMode()?'candidate approach':'campground approach');const sameBody=!last()||physicalWaterId(last())===physicalWaterId(approach);const atCamp=last()?.point.every((v,i)=>v===approach.point[i])&&sameBody;button.disabled=!loaded||!!pending||!!trip.finished||!!current()?.ended||!!selectedPortage||!!editing||comparing||!sameBody||atCamp;button.onclick=()=>{if(button.disabled||pending||selectedPortage||trip.finished||current()?.ended)return;map.closePopup();routeMode=true;editMap=false;go(approach);};box.append(button);if(!sameBody||atCamp){const why=document.createElement('p');why.textContent=atCamp?'Current estimated endpoint.':'On another waterbody. Select the published portage ends before adding this approach.';box.append(why);}}
  else{const why=document.createElement('p');why.textContent='No modeled campground approach in this network. Inspect the map and choose an appropriate water waypoint yourself.';box.append(why);}
- L.popup({maxWidth:280,minWidth:210,autoPan:true,autoPanPadding:[12,12],maxHeight:Math.max(150,Math.min(300,map.getSize().y-100))}).setLatLng(marker.getLatLng()).setContent(box).openOn(map);
+ placePopup(300).setLatLng(marker.getLatLng()).setContent(box).openOn(map);
 }
 function drawNetwork(){
  planningSymbols?.dispose();base.clearLayers();
@@ -294,7 +300,7 @@ function drawNetwork(){
    else if(physicalWaterId(last())===physicalWaterId(point)){button.textContent='Select this portage end';button.onclick=()=>{map.closePopup();selectPortageEnd(port,point,other);};}
    else{button.textContent='Route to this approach';button.disabled=button.disabled||!!last();button.onclick=()=>{map.closePopup();go(point);};}
    box.append(button);
-   L.popup({maxWidth:280,maxHeight:Math.max(110,Math.min(285,map.getSize().y-125)),autoPan:true,autoPanPaddingTopLeft:[12,60]}).setLatLng(marker.getLatLng()).setContent(box).openOn(map);
+   placePopup(285).setLatLng(marker.getLatLng()).setContent(box).openOn(map);
  }});
  // Reference-layer labels must see the just-mounted candidate markers before collision placement.
  landmarks?.setNetwork(network);
