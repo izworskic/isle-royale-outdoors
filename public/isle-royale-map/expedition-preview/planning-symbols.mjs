@@ -15,7 +15,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  for(const port of network.ports.values())for(const side of ['entry','exit']){
   const p=port[side],title='Portage '+port.number+' · '+network.waters.get(p.waterId).name+((network.rehearsal||network.sketch)?' · candidate approach':' · entrance');
   const m=L.marker(p.point,{keyboard:true,title,alt:title,bubblingMouseEvents:false,zIndexOffset:candidateRehearsal?1200:500,icon:L.divIcon({className:'planning-carry'+((network.rehearsal||network.sketch)?' candidate':''),html:'P'+port.number,iconSize:[27,24],iconAnchor:[13,12]})});
-  m.on('add',()=>{const el=m.getElement();el.setAttribute('data-portage-id',port.officialPortageId);el.setAttribute('data-side',side);el.setAttribute('role','button');el.setAttribute('aria-label',title);});
+  m.on('add',()=>{const el=m.getElement();el.setAttribute('data-portage-id',port.officialPortageId);el.setAttribute('data-side',side);el.setAttribute('role','button');el.setAttribute('aria-label','P'+port.number+' · '+title);});
   m.on('click',()=>onPortage(port,side,m));portMarkers.push({p,m,port,side});
  }
  function labels(){
@@ -24,7 +24,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
   const size=map.getSize(),zoom=map.getZoom(),mapRect=map.getContainer().getBoundingClientRect();
   const visible=point=>map.getBounds().pad(-.015).contains(point);
   const occupied=[];
-  for(const el of map.getContainer().querySelectorAll('.atlas-landmark,.leaflet-tooltip.atlas-name,.route-hint,.imagery-evidence,.leaflet-control')){
+  for(const el of map.getContainer().parentElement.querySelectorAll('.atlas-landmark,.leaflet-tooltip.atlas-name,.route-hint,.imagery-evidence,.leaflet-control')){
    const r=el.getBoundingClientRect();
    if(r.width&&r.height&&r.right>mapRect.left&&r.left<mapRect.right&&r.bottom>mapRect.top&&r.top<mapRect.bottom&&getComputedStyle(el).visibility!=='hidden')occupied.push([r.left-mapRect.left,r.top-mapRect.top,r.right-mapRect.left,r.bottom-mapRect.top]);
   }
@@ -65,17 +65,18 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
     while(expanded){
      expanded=false;
      for(const item of [...remaining]){
-      if(cluster.some(other=>Math.hypot(item.screen.x-other.screen.x,item.screen.y-other.screen.y)<34)){
+      if(item.port===seed.port&&Math.hypot(item.screen.x-seed.screen.x,item.screen.y-seed.screen.y)<34){
        cluster.push(item);remaining.delete(item);expanded=true;
       }
      }
     }
-    cluster.sort((a,b)=>a.port.number-b.port.number||a.side.localeCompare(b.side));
+    cluster.sort((a,b)=>a.screen.x-b.screen.x||a.screen.y-b.screen.y);
     const center={x:cluster.reduce((sum,item)=>sum+item.screen.x,0)/cluster.length,y:cluster.reduce((sum,item)=>sum+item.screen.y,0)/cluster.length};
     const columns=cluster.length===1?1:Math.min(5,Math.ceil(Math.sqrt(cluster.length*1.4)));
     const rows=Math.ceil(cluster.length/columns);
     const anchors=[center];
-    for(let y=16;y<=size.y-16;y+=24)for(let x=16;x<=size.x-16;x+=24)anchors.push({x,y});
+    // Keep each carry near its real approach, even in a dense chain of lakes.
+    for(let y=16;y<=size.y-16;y+=16)for(let x=16;x<=size.x-16;x+=16)anchors.push({x,y});
     anchors.sort((a,b)=>distance2(a,center)-distance2(b,center));
     let placement=null;
     for(const [cellX,cellY] of [[36,34],[40,38],[44,42]]){

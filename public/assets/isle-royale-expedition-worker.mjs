@@ -22,7 +22,12 @@ self.onmessage=({data:m})=>{
       if(!network||m.revision!==network.revision)throw Error('Paddle network unavailable or changed');
       const q=requestViaEdit(m.trip,m.dayIndex,m.index,m.kind,m.replacement);
       const stops=q.kind==='remove'?[q.before,q.after]:[q.before,q.replacement,q.after];
-      const results=stops.slice(1).map((to,i)=>paddleBetween(network,stops[i],to,m.waterOptions));
+      const results=stops.slice(1).map((to,i)=>{
+        const shore=network.sketch&&q.preferences[i]==='shoreline';
+        const result=paddleBetween(network,stops[i],to,shore?{...m.waterOptions,shoreWeight:1.5}:m.waterOptions);
+        if(shore)for(const leg of result.legs)leg.preference='shoreline';
+        return result;
+      });
       self.postMessage({id:m.id,...applyViaEdit(m.trip,q,results),revision:network.revision,tripRevision:m.trip.revision});
     }
     else if(m.type==='edit-day-waypoint'){

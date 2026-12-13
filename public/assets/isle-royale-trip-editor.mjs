@@ -107,9 +107,11 @@ export function requestViaEdit(s,dayIndex,index,kind,replacement=null){
  const old=extensions.slice(index-1,index+(insert?0:1));
  if(old.some(legs=>!legs.length||legs.some(l=>l.mode!=='paddle')))throw Error('This edit would change a carry; keep the carry endpoints intact');
  const to=remove?null:waypoint(replacement);
+ const preferences=old.map(legs=>legs.some(l=>l.preference==='shoreline')?'shoreline':'distance');
+ if(remove&&preferences[0]!==preferences[1])throw Error('These legs use different preferences. Undo or edit the waypoint to keep both choices.');
  if(!remove&&(!!to.candidate!==!!(s.rehearsal||s.sketch)||same(to,before)||same(to,after)||to.waterId!==before.waterId||to.waterId!==after.waterId))throw Error('Choose a distinct waypoint in the same waterbody');
  if(remove&&(before.waterId!==after.waterId||same(before,after)))throw Error('Removing this stop would disconnect or collapse the route');
- return {revision:s.revision,dayIndex,index,kind,before:copy(before),after:copy(after),original:copy(original),replacement:copy(to),prefs:copy(s.prefs)};
+ return {revision:s.revision,dayIndex,index,kind,preferences:insert?[preferences[0],preferences[0]]:preferences,before:copy(before),after:copy(after),original:copy(original),replacement:copy(to),prefs:copy(s.prefs)};
 }
 export function applyViaEdit(s,request,results){
  if(s.revision!==request.revision)return {status:'stale',trip:s};
@@ -130,4 +132,35 @@ export function applyViaEdit(s,request,results){
  d.waypoints.splice(q.index,q.kind==='insert'?0:1,...(q.kind==='remove'?[]:[copy(q.replacement)]));
  d.legs=copy(extensions.flat());
  return {status:'ok',trip:v};
+}
+
+// Moving a day boundary is a bookkeeping edit. Retain every validated leg,
+// including explicit carries and their two omitted approaches, byte for byte.
+export function splitSketchDay(trip,dayIndex,stopIndex){
+ const day=trip.days[dayIndex];
+ if(!trip.sketch||!day||day.restDay||!Number.isInteger(stopIndex)||stopIndex<1||stopIndex>=day.waypoints.length-1)throw Error('Choose a stop between the start and end of a travel day.');
+ const nextTrip=next(trip),first=nextTrip.days[dayIndex];
+ const legs=dayExtensions(first,{rehearsal:true});
+ const second={...first,waypoints:first.waypoints.slice(stopIndex),legs:legs.slice(stopIndex).flat(),notes:''};
+ first.waypoints=first.waypoints.slice(0,stopIndex+1);
+ first.legs=legs.slice(0,stopIndex).flat();
+ const stop=first.waypoints.at(-1);
+ first.ended=true;
+ first.overnightCandidate=stop.kind==='campground'&&stop.overnightCandidate===true;
+ first.overnightVerified=false;
+ nextTrip.days.splice(dayIndex+1,0,second);
+ return nextTrip;
+}
+
+export function joinSketchDays(trip,dayIndex){
+ const a=trip.days[dayIndex],b=trip.days[dayIndex+1];
+ if(!trip.sketch||!a?.ended||a.restDay||!b?.legs.length||b.restDay||!same(a.waypoints.at(-1),b.waypoints[0])||a.waypoints.at(-1).waterId!==b.waypoints[0].waterId)throw Error('Only adjacent travel days with a shared endpoint can be combined.');
+ const notes=[a.notes,b.notes].filter(Boolean).join('\n\n');
+ if(notes.length>5000)throw Error('Shorten the combined field notes to 5,000 characters before joining days.');
+ const nextTrip=next(trip),[first,second]=nextTrip.days.slice(dayIndex,dayIndex+2);
+ second.notes=notes;
+ second.waypoints=[...first.waypoints,...second.waypoints.slice(1)];
+ second.legs=[...first.legs,...second.legs];
+ nextTrip.days.splice(dayIndex,2,second);
+ return nextTrip;
 }

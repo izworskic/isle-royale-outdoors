@@ -4,14 +4,17 @@ export const NOTICE='Planning estimate, not a navigation route';
 const same=(a,b)=>a?.id===b?.id&&a?.waterId===b?.waterId&&a?.point?.[0]===b?.point?.[0]&&a?.point?.[1]===b?.point?.[1];
 const rawPoint=p=>({id:p.id,waterId:p.waterId,point:[...p.point]});
 const copy=x=>structuredClone(x);
+// Apply one work bound to saved plans and imports, including rest-day starts.
+const MAX_STOPS=2000;
 export function candidateIntent(trip,revision){
  if(!trip.sketch&&!trip.rehearsal)throw Error('Not a candidate planning trip');
+ if(trip.days.reduce((n,d)=>n+d.waypoints.length,0)>MAX_STOPS)throw Error('Plan exceeds the restore work limit.');
  return {format:'isle-royale-candidate-plan',version:1,notice:NOTICE,networkRevision:revision,mode:trip.rehearsal?'rehearsal':'live-sketch',prefs:copy(trip.prefs),start:trip.days.length?rawPoint(trip.days[0].waypoints[0]):null,days:trip.days.map(d=>{
   const extensions=dayExtensions(d,{rehearsal:true});
   return {ended:d.ended,restDay:d.restDay===true,notes:d.notes??'',steps:d.waypoints.slice(1).map((to,i)=>{
    const carries=extensions[i].filter(l=>l.mode==='portage');
    if(carries.length>1)throw Error('Explicit carry sequence required');
-   return {to:rawPoint(to),...(carries.length?{portageId:carries[0].officialPortageId}:{})};
+   return {to:rawPoint(to),...(extensions[i].some(l=>l.preference==='shoreline')?{preference:'shoreline'}:{}),...(carries.length?{portageId:carries[0].officialPortageId}:{})};
   })};
  }),finished:trip.finished};
 }
@@ -27,31 +30,37 @@ export function editCandidateIntent(doc,dayIndex,index,action){
  return v;
 }
 export function rebuildCandidateTrip(network,doc,options={}){
- if(!(network.sketch||network.rehearsal)||doc?.format!=='isle-royale-candidate-plan'||doc.version!==1||doc.notice!==NOTICE||doc.networkRevision!==network.revision||doc.mode!==(network.rehearsal?'rehearsal':'live-sketch')||!Array.isArray(doc.days)||doc.days.length>60||typeof doc.finished!=='boolean')throw Error('Candidate plan or evidence revision mismatch');
+ if(!(network.sketch||network.rehearsal)||doc?.format!=='isle-royale-candidate-plan'||doc.version!==1||doc.notice!==NOTICE||doc.networkRevision!==network.revision||doc.mode!==(network.rehearsal?'rehearsal':'live-sketch')||!Array.isArray(doc.days)||doc.days.length>MAX_STOPS||typeof doc.finished!=='boolean')throw Error('Candidate plan or evidence revision mismatch');
  let trip=newTrip(doc.prefs,{sketch:network.sketch,rehearsal:network.rehearsal});
  if(!doc.start){if(doc.days.length||doc.finished)throw Error('Missing trip start');return trip;}
  if(!doc.days.length)throw Error('Missing travel day');
  const known=new Map(network.places);for(const p of network.ports.values())for(const q of [p.entry,p.exit])known.set(q.id,q);
  const resolve=p=>{const q=known.get(p?.id);if(q){if(!same(q,p))throw Error('Source anchor changed');return q;}return network.point(p);};
- trip=startTrip(trip,resolve(doc.start));let count=0;
+ trip=startTrip(trip,resolve(doc.start));let count=doc.days.length;
  for(const [i,d] of doc.days.entries()){
   if(i)trip=nextDay(trip);
-  if(!Array.isArray(d.steps)||typeof d.ended!=='boolean'||typeof d.restDay!=='boolean'||(d.notes!==undefined&&(typeof d.notes!=='string'||d.notes.length>5000))||(count+=d.steps.length)>200)throw Error('Invalid or excessive day steps');
+  if(!Array.isArray(d.steps)||typeof d.ended!=='boolean'||typeof d.restDay!=='boolean'||(d.notes!==undefined&&(typeof d.notes!=='string'||d.notes.length>5000))||(count+=d.steps.length)>MAX_STOPS)throw Error('Invalid or excessive day steps');
   for(const step of d.steps){
    const to=resolve(step.to),from=trip.days.at(-1).waypoints.at(-1);
    let r;
+   if(step.preference!==undefined&&(step.preference!=='shoreline'||step.portageId))throw Error('Invalid route preference');
    if(step.portageId){
     const port=network.ports.get(step.portageId);
     if(!port)throw Error('Excluded or unavailable official portage');
     const entry=same(to,port.exit)?port.entry:same(to,port.entry)?port.exit:null;
     if(!entry)throw Error('Carry exit differs from source anchor');
     r=crossPortage(network,from,step.portageId,{...options,entryId:entry.id});
+   }else if(step.preference==='shoreline'){
+    const water=network.waters.get(from.waterId);
+    if(!network.sketch||from.waterId!==to.waterId||water.waterBodyId==='lake-superior'||water.artificialClip||water.clipBounds)throw Error('Shoreline comparison is limited to inland lakes.');
+    r=paddleBetween(network,from,to,{...options,shoreWeight:1.5});
+    for(const l of r.legs)l.preference='shoreline';
    }else r=paddleBetween(network,from,to,options);
    if(r.status!=='ok')throw Error('Cannot connect requested waypoint: '+r.status);
    const a=appendExtension(trip,requestExtension(trip,to),r);if(a.status!=='ok')throw Error('Invalid route continuity: '+a.status);trip=a.trip;
   }
   if(d.restDay){if(!d.ended||d.steps.length||i===doc.days.length-1&&doc.finished)throw Error('Invalid rest day');trip=restDay(trip);}
-  else if(d.ended){if(!d.steps.length)throw Error('Empty travel day');const p=trip.days.at(-1).waypoints.at(-1);trip=endDay(trip,{overnightCandidate:p.kind==='campground'&&p.overnightCandidate===true,finish:doc.finished&&i===doc.days.length-1});}
+  else if(d.ended){if(!d.steps.length)throw Error('Empty travel day');const p=trip.days.at(-1).waypoints.at(-1),finish=doc.finished&&i===doc.days.length-1;trip=endDay(trip,{overnightCandidate:!finish&&p.kind==='campground'&&p.overnightCandidate===true,finish});}
   else if(i!==doc.days.length-1||doc.finished)throw Error('Invalid day boundary');
   trip.days.at(-1).notes=d.notes??'';
  }

@@ -28,6 +28,12 @@ export function compareExpeditionRoutes(network,from,to,{prefs={},waterOptions={
  if(sameWaterOnly&&network.point(from).waterId!==network.point(to).waterId)return {status:'select-portage',revision:network.revision,results:[]};
  if(!Number.isInteger(maxTotalSearches)||maxTotalSearches<3||maxTotalSearches>128)throw Error('Invalid comparison search budget');
  const variants=[{id:'shoreline',label:'Shoreline preference',objective:'effort',shoreWeight:1.5},{id:'distance',label:'Distance priority',objective:'distance',shoreWeight:0},{id:'carry',label:'Carry effort priority',objective:'carry',shoreWeight:1.5}];
+ // A live inland sketch compares only the two meaningful water strategies.
+ if(network.sketch&&sameWaterOnly){
+  const water=network.waters.get(from.waterId);
+  if(water.waterBodyId==='lake-superior'||water.artificialClip||water.clipBounds)return {status:'inland-only',revision:network.revision,results:[]};
+  variants.pop();
+ }
  const results=[],seen=new Map();let searches=0;
  for(let i=0;i<variants.length;i++){
   const v=variants[i],budget=Math.floor((maxTotalSearches-searches)/(variants.length-i));
@@ -35,6 +41,7 @@ export function compareExpeditionRoutes(network,from,to,{prefs={},waterOptions={
   const r=expeditionRoute(network,from,to,{prefs,objective:v.objective,waterOptions:{...waterOptions,shoreWeight:v.shoreWeight},maxSearches:Math.min(48,budget),avoidPortages:sameWaterOnly?[...network.ports.keys()]:[]});
   searches+=r.searches??0;
   if(r.status!=='ok'){results.push({...v,status:r.status});continue;}
+  if(network.sketch&&v.id==='shoreline')for(const l of r.legs)l.preference='shoreline';
   const fingerprint=JSON.stringify(r.legs.map(l=>[l.mode,l.officialPortageId??null,l.geometry]));
   const duplicateOf=seen.get(fingerprint)??null;if(!duplicateOf)seen.set(fingerprint,v.id);
   results.push({...v,status:'ok',duplicateOf,coverage:r.coverage,route:r,exposure:exposureSummary(network,r.legs,{wind})});

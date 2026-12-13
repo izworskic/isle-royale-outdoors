@@ -122,6 +122,86 @@ async function assertDesktopMapWorkspace(page,width){
 }
 const saved=page=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
 async function countSteps(page,day,n){await page.waitForFunction(({key,day,n})=>{const d=JSON.parse(localStorage.getItem(key));return d?.days?.[day]?.steps?.length===n;},{key,day,n},{timeout:90000});}
+// Measure the real browser worker, including message transfer. These are
+// warm, uncached interior extensions, not map paints or coastal search times.
+async function measureWorker(page,width){
+ const pairs=[];
+ for(let i=0;i<60;i++){
+  const fraction=(i+1)/61;
+  const start=place.point.map((v,j)=>v+(clickPts[0][j]-v)*fraction);
+  const end=place.point.map((v,j)=>v+(clickPts[1][j]-v)*(1-fraction/2));
+  const point=(id,xy)=>({id:'waypoint-bench-'+id,waterId:place.waterId,point:xy});
+  pairs.push([point(i+'-a',start),point(i+'-b',end)]);
+ }
+ const result=await page.evaluate(async({pairs,routeOpts})=>{
+  const [bundle,official]=await Promise.all(['./coastal-preview-network.json','../data/official-portages-2026.json'].map(async path=>(await fetch(path)).json()));
+  const worker=new Worker('../../assets/isle-royale-expedition-worker.mjs',{type:'module'});
+  let sequence=0;
+  const send=data=>new Promise((resolve,reject)=>{
+   const id=String(++sequence);
+   const timer=setTimeout(()=>reject(Error('Worker measurement timed out')),30000);
+   worker.onerror=e=>{clearTimeout(timer);reject(Error(e.message));};
+   worker.onmessage=e=>{clearTimeout(timer);resolve(e.data);};
+   worker.postMessage({id,...data});
+  });
+  try{
+   const init=await send({type:'load-network',bundle,official,sketch:true,precomputed:bundle.precomputed});
+   if(init.status!=='loaded-network')throw Error(init.message??init.status);
+   const times=[];
+   for(const [from,to] of pairs){
+    const start=performance.now();
+    const r=await send({type:'paddle-between',revision:bundle.revision,from,to,options:routeOpts});
+    if(r.status!=='ok'||r.legs.length!==1||r.legs[0].mode!=='paddle')throw Error('Benchmark route failed: '+r.status);
+    times.push(performance.now()-start);
+   }
+   times.sort((a,b)=>a-b);
+   return {samples:times.length,p95ms:times[Math.ceil(.95*times.length)-1],maxMs:times.at(-1),times};
+  }finally{worker.terminate();}
+ },{pairs,routeOpts});
+ await writeFile(out+'/warm-interior-'+width+'.json',JSON.stringify({width,...result}));
+ console.log(JSON.stringify({width,case:'warm-interior',samples:result.samples,p95ms:result.p95ms,maxMs:result.maxMs}));
+}
+async function assertDayDecisions(page,width,original){
+ await measureWorker(page,width);
+ const bars=page.locator('#day-effort .effort-day');
+ assert.equal(await bars.count(),2);
+ assert.match(await page.locator('.effort-longest').innerText(),/Day 2/);
+ assert.match(await page.locator('.effort-key').innerText(),/Walk 1h 48m/);
+ for(const button of await bars.all())assert.ok((await button.boundingBox()).height>=44);
+ await bars.first().press('Enter');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'map');
+ assert.match(await page.locator('#route-focus').innerText(),/day 1/i);
+ const notes=page.locator('#days .day-notes').first();
+ await openDisclosure(page,notes);
+ await notes.locator('textarea').fill('Review landing at camp <A>');
+ await page.locator('#finish').click();
+ assert.equal((await saved(page)).finished,true);
+ assert.equal(await page.locator('#brief-overnights').innerText(),'1 candidate · unverified');
+ const notebook=await download(page,'export-field');
+ assert.match(notebook,/Review landing at camp &lt;A&gt;/);
+ assert.match(notebook,/Candidate-only planning sketch/);
+ assert.equal((notebook.match(/Omitted approach gaps/g)??[]).length,4);
+ await page.reload();await waitStatus(page,'Planning network ready');
+ await openControl(page,'#restore');await page.locator('#restore').click();await waitStatus(page,'Saved planning sketch restored');
+ assert.equal(await page.locator('#brief-overnights').innerText(),'1 candidate · unverified');
+ assert.equal((await saved(page)).days[0].notes,'Review landing at camp <A>');
+ await openDisclosure(page,page.locator('#days .day-edit-disclosure').last());
+ await page.getByRole('button',{name:'End day here · stop 2 day 2',exact:true}).click();
+ assert.equal(await bars.count(),3);
+ assert.equal(await page.locator('#brief-overnights').innerText(),'1 candidate · unverified');
+ await openDisclosure(page,page.locator('#days .day-edit-disclosure').nth(1));
+ await page.getByRole('button',{name:'Join days 2 and 3',exact:true}).click();
+ assert.equal(await bars.count(),2);
+ assert.deepEqual(JSON.parse(await download(page,'export-geojson')),original);
+ await page.locator('#brief-pace').click();
+ await page.locator('#carries').selectOption('1');
+ assert.deepEqual(JSON.parse(await download(page,'export-geojson')),original);
+ assert.match(await page.locator('#days').innerText(),/1.20 mi walked/);
+ await page.locator('#undo').click();
+ assert.equal(await page.locator('#carries').inputValue(),'2');
+ await page.locator('#day-effort').scrollIntoViewIfNeeded();
+ await page.screenshot({path:out+'/effort-'+width+'.png'});
+}
 async function download(page,id){await openControl(page,'#'+id);const pending=page.waitForEvent('download');await page.locator('#'+id).click();const d=await pending;return await readFile(await d.path(),'utf8');}
 try{
  for(const width of [360,390,768,1440]){
@@ -141,6 +221,14 @@ try{
    await page.locator('#map').scrollIntoViewIfNeeded();await page.evaluate(p=>window.__diagnosticMap.setView(p,18,{animate:false}),campRecords.find(p=>p.name==='Rock Harbor').point);await page.locator('[data-campground-id="16723"]').click();await page.screenshot({path:out+'/campground-info-'+width+'.png'});await page.locator('.leaflet-popup-close-button').click();
    await clickWater(page,clickPts[0]);await waitStatus(page,'Start set');
    await page.locator('#map').scrollIntoViewIfNeeded();await page.evaluate(p=>window.__diagnosticMap.setView(p,16,{animate:false}),place.point);await page.locator('[data-place-id="richie-canoe"]').click();const campPopup=page.locator('.leaflet-popup-content .campground-info');assert.match(await campPopup.innerText(),/Lake Richie Canoe/);assert.match(await campPopup.innerText(),/Candidate water approach/);assert.equal((await saved(page)).days[0].steps.length,0);await campPopup.locator('[data-camp-route]').click();await waitExtended(page);await countSteps(page,0,1);const endpoint=page.locator('#days .endpoint-camp');await openDisclosure(page,'#days .endpoint-camp');assert.match(await endpoint.innerText(),/Lake Richie Canoe/);assert.match(await endpoint.innerText(),/Stay limit/);assert.match(await endpoint.innerText(),/Landing and overnight access unverified/);await page.locator('#days').scrollIntoViewIfNeeded();await page.screenshot({path:out+'/campground-endpoint-'+width+'.png'});
+   if(width===390){
+    await page.locator('#compare').click();
+    await clickWater(page,clickPts[1]);
+    await page.getByRole('button',{name:'Use shoreline preference'}).click();
+    assert.equal((await saved(page)).days[0].steps.at(-1).preference,'shoreline');
+    await page.locator('#undo').click();
+    assert.equal((await saved(page)).days[0].steps.length,1);
+   }
    await clickWater(page,clickPts[1]);await countSteps(page,0,2);
    await clickWater(page,clickPts[2]);await countSteps(page,0,3);
    const first=await saved(page),before=await page.locator('#summary').innerText();
@@ -174,7 +262,15 @@ try{
    await page.locator('#load-suggested').click();await waitStatus(page,'Suggested circuit loaded',180000);
    const miles=parseFloat(await page.locator('#summary').innerText());assert.ok(Math.abs(miles-103.70)<.1,'suggested mileage '+miles);assert.equal((await saved(page)).days[0].steps.length,4);const suggestedGeo=JSON.parse(await download(page,'export-geojson'));assert.equal(suggestedGeo.features.length,9);assert.ok(suggestedGeo.features.every(f=>f.properties.mode==='paddle'&&f.properties.navigationGrade===false));
    await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:out+'/live-sketch-suggestion-'+width+'.png',fullPage:true});await page.screenshot({path:out+'/live-sketch-suggestion-viewport-'+width+'.png'});
-   await page.locator('#sketch-start-over').click();await choosePlace(page,'arrival');await connectCarry(page,'chickenbone-lake-mccargoe-cove');await choosePlace(page,'west-chickenbone');await page.locator('#end').click();await page.locator('#next').click();await connectCarry(page,'lake-livermore-chickenbone-lake');await connectCarry(page,'lake-lesage-lake-livermore');await connectCarry(page,'lake-richie-lake-lesage');await choosePlace(page,'richie-canoe');const scoped=JSON.parse(await download(page,'export-geojson'));assert.equal(scoped.features.filter(f=>f.properties.mode==='portage').length,4);assert.ok(Math.abs(scoped.features.filter(f=>f.properties.mode==='portage').reduce((a,f)=>a+f.properties.miles,0)-2.4)<.001);assert.ok(scoped.features.every(f=>f.properties.navigationGrade===false));await writeFile(out+'/scoped-interior-'+width+'.geojson',JSON.stringify(scoped,null,2));await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:out+'/scoped-interior-'+width+'.png',fullPage:true});await page.emulateMedia({media:'print'});assert.ok(await page.locator('.print-notice').isVisible());assert.equal(await page.locator('#days .day').count(),2);await page.emulateMedia({media:'screen'});assert.deepEqual(errors,[]);results.push({width,status:'pass',scopedInterior:true,printNotice:true,start:'water click',place:'candidate map marker',campgrounds:36,allCampgroundIconsClicked:true,informationClickDoesNotRoute:true,candidateCampEndpointInfo:true,waypoints:true,reorder:true,remove:true,dayReorder:true,dayRemove:true,portage:'P8',saveRestore:true,gpx:true,geojson:true,suggestedMiles:miles,exportFeatures:geo.features.length});
+   await page.locator('#sketch-start-over').click();await choosePlace(page,'arrival');
+   await page.locator('#find-camps').click();await waitStatus(page,'Camp travel estimates ready');
+   assert.equal(await page.locator('#camp-results article').count(),4);
+   const wood=page.locator('[data-camp-id="wood"]');
+   assert.equal(await wood.getAttribute('data-camp-status'),'outside-estimated-budget');
+   assert.match(await wood.innerText(),/P11 → P10 → P9 → P8 → P3 → P2/);
+   await wood.getByRole('button',{name:'Review P11 entrance'}).click();
+   assert.equal((await saved(page)).days[0].steps.length,0);
+   await connectCarry(page,'chickenbone-lake-mccargoe-cove');await choosePlace(page,'west-chickenbone');await page.locator('#end').click();await page.locator('#next').click();await connectCarry(page,'lake-livermore-chickenbone-lake');await connectCarry(page,'lake-lesage-lake-livermore');await connectCarry(page,'lake-richie-lake-lesage');await choosePlace(page,'richie-canoe');const scoped=JSON.parse(await download(page,'export-geojson'));assert.equal(scoped.features.filter(f=>f.properties.mode==='portage').length,4);assert.ok(Math.abs(scoped.features.filter(f=>f.properties.mode==='portage').reduce((a,f)=>a+f.properties.miles,0)-2.4)<.001);assert.ok(scoped.features.every(f=>f.properties.navigationGrade===false));await writeFile(out+'/scoped-interior-'+width+'.geojson',JSON.stringify(scoped,null,2));await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:out+'/scoped-interior-'+width+'.png',fullPage:true});await page.emulateMedia({media:'print'});assert.ok(await page.locator('.print-notice').isVisible());assert.equal(await page.locator('#days .day').count(),2);await page.emulateMedia({media:'screen'});await assertDayDecisions(page,width,scoped);assert.deepEqual(errors,[]);results.push({width,status:'pass',dayDecisions:true,scopedInterior:true,printNotice:true,start:'water click',place:'candidate map marker',campgrounds:36,allCampgroundIconsClicked:true,informationClickDoesNotRoute:true,candidateCampEndpointInfo:true,waypoints:true,reorder:true,remove:true,dayReorder:true,dayRemove:true,portage:'P8',saveRestore:true,gpx:true,geojson:true,suggestedMiles:miles,exportFeatures:geo.features.length});
   }catch(e){results.push({width,status:'fail',error:String(e.stack??e),plannerStatus:await page.locator('#status').innerText().catch(()=>null),errors});await page.screenshot({path:out+'/live-sketch-fail-'+width+'.png',fullPage:true}).catch(()=>{});}
   finally{await page.close();console.log(JSON.stringify(results.at(-1)));}
  }

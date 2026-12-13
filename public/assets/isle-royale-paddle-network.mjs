@@ -322,25 +322,74 @@ export function expeditionRoute(network,from,to,{prefs={},waterOptions={},maxSea
 // Reachability is an estimate of travel effort, never a promise of campsite capacity,
 // weather, permits or overnight legality on the intended date. Only accepted access points
 // are evaluated. Search budget exhaustion stays visible and is not classified as unreachable.
+// A single least-time search for all camp estimates. Only settled access nodes
+// expand. A camp is a terminal, never a connection between waterbodies.
 export function reachableCamps(network,from,{hoursRemaining,prefs={},waterOptions={},maxCandidates=8,maxTotalSearches=48,avoidPortages=[]}={}){
  const start=network.point(from),pace=settings(prefs);
- if(!Number.isFinite(hoursRemaining)||hoursRemaining<0||hoursRemaining>24||!Number.isInteger(maxCandidates)||maxCandidates<1||maxCandidates>20||!Number.isInteger(maxTotalSearches)||maxTotalSearches<1||maxTotalSearches>128)throw Error('Invalid reachability request');
+ if(!Number.isFinite(hoursRemaining)||hoursRemaining<0||hoursRemaining>24||!Number.isInteger(maxCandidates)||maxCandidates<1||maxCandidates>20||!Number.isInteger(maxTotalSearches)||maxTotalSearches<1||maxTotalSearches>128||!Array.isArray(avoidPortages)||avoidPortages.length>16)throw Error('Invalid reachability request');
  const camps=[...network.places.values()].filter(p=>p.kind==='campground'&&((network.rehearsal||network.sketch)?p.overnightCandidate===true:p.overnight===true));
- const lower=p=>distanceMiles(lonlat(start.point),lonlat(p.point))/Math.max(pace.paddle,pace.walk);
- camps.sort((a,b)=>lower(a)-lower(b)||a.id.localeCompare(b.id));
- const results=[],unassessed=[];let searches=0,evaluated=0;
- for(const camp of camps){
-  if(evaluated>=maxCandidates||searches>=maxTotalSearches){unassessed.push(camp.id);continue;}
-  evaluated++;
-  if(start.waterId===camp.waterId&&same(start.point,camp.point)){results.push({id:camp.id,name:camp.name,status:'within-budget',hours:0,paddle:0,portage:0,walking:0,remainingHours:hoursRemaining,coverage:'evaluated-search'});continue;}
-  const r=expeditionRoute(network,start,camp,{prefs:pace,waterOptions,maxSearches:Math.min(48,maxTotalSearches-searches),avoidPortages});
-  searches+=r.searches??0;
-  if(r.status!=='ok'){results.push({id:camp.id,name:camp.name,status:r.status});continue;}
-  const m=r.metrics;
-  results.push({id:camp.id,name:camp.name,status:m.hours<=hoursRemaining?'within-budget':r.coverage==='partial-search'?'search-incomplete':'outside-estimated-budget',hours:m.hours,paddle:m.paddle,portage:m.portage,walking:m.walking,remainingHours:hoursRemaining-m.hours,coverage:r.coverage});
+ const near=p=>distanceMiles(lonlat(start.point),lonlat(p.point));
+ camps.sort((a,b)=>near(a)-near(b)||a.id.localeCompare(b.id));
+ const targets=camps.slice(0,maxCandidates),unassessed=camps.slice(maxCandidates).map(p=>p.id);
+ const blocked=new Set(avoidPortages),best=new Map(),settled=new Set(),found=new Map();
+ const key=p=>JSON.stringify([p.waterId,p.point]);
+ const zero={hours:0,paddle:0,portage:0,walking:0,carries:[]};
+ best.set(key(start),{point:start,...zero});
+ let searches=0,limited=false,failed=false;
+ function extend(state,legs){
+  const m=metrics(legs,pace);
+  return {hours:state.hours+m.hours,paddle:state.paddle+m.paddle,portage:state.portage+m.portage,walking:state.walking+m.walking,
+   carries:[...state.carries,...legs.filter(l=>l.mode==='portage').map(l=>l.officialPortageId)]};
  }
- results.sort((a,b)=>(a.hours??Infinity)-(b.hours??Infinity));
- return {status:'ok',revision:network.revision,hoursRemaining,results,unassessed,searches,coverage:unassessed.length||results.some(r=>['search-incomplete','budget-exceeded'].includes(r.status)||r.coverage==='partial-search')?'partial':'evaluated',caveat:'Estimated movement and handling only; no weather, availability or permit confirmation.'};
+ function evaluate(search){
+  if(searches>=maxTotalSearches){limited=true;return null;}
+  searches++;
+  const r=search();
+  if(r.status!=='ok'){failed=true;return null;}
+  if(r.coverage==='partial-search')failed=true;
+  return r;
+ }
+ function relax(state,destination,search){
+  const id=key(destination);
+  if(settled.has(id)||best.get(id)?.hours<=state.hours)return;
+  const route=evaluate(search);
+  if(!route)return;
+  const next=extend(state,route.legs);
+  if(next.hours<(best.get(id)?.hours??Infinity))best.set(id,{point:destination,...next});
+ }
+ while(!limited&&targets.length){
+  let state=null;
+  for(const [id,s] of best)if(!settled.has(id)&&(!state||s.hours<state.hours))state=s;
+  if(!state||targets.every(c=>found.get(c.id)?.hours<=state.hours))break;
+  const at=state.point;
+  settled.add(key(at));
+  for(const camp of targets){
+   if(at.waterBodyId!==camp.waterBodyId||found.get(camp.id)?.hours<=state.hours)continue;
+   const r=same(at.point,camp.point)?{legs:[]}:evaluate(()=>paddleBetween(network,at,camp,waterOptions));
+   if(!r)continue;
+   const estimate=extend(state,r.legs);
+   if(estimate.hours<(found.get(camp.id)?.hours??Infinity))found.set(camp.id,estimate);
+  }
+  if(targets.every(c=>found.get(c.id)?.hours<=state.hours))break;
+  for(const port of network.ports.values()){
+   if(blocked.has(port.officialPortageId))continue;
+   const entry=[port.entry,port.exit].find(p=>p.waterId===at.waterId);
+   if(!entry)continue;
+   relax(state,entry===port.entry?port.exit:port.entry,()=>crossPortage(network,at,port.officialPortageId,{...waterOptions,entryId:entry.id}));
+  }
+  for(const seam of network.seams.values()){
+   if(at.waterId!==seam.from.waterId&&at.waterId!==seam.to.waterId)continue;
+   relax(state,at.waterId===seam.from.waterId?seam.to:seam.from,()=>crossWaterSeam(network,at,seam.id,waterOptions));
+  }
+ }
+ const incomplete=limited||failed;
+ const results=targets.map(({id,name})=>{
+  const m=found.get(id);
+  if(!m)return {id,name,status:limited?'budget-exceeded':failed?'search-incomplete':'no-verified-connection'};
+  return {id,name,...m,status:m.hours<=hoursRemaining?'within-budget':incomplete?'search-incomplete':'outside-estimated-budget',
+   remainingHours:hoursRemaining-m.hours,coverage:incomplete?'partial-search':'evaluated-search'};
+ }).sort((a,b)=>(a.hours??Infinity)-(b.hours??Infinity));
+ return {status:'ok',revision:network.revision,hoursRemaining,results,unassessed,searches,coverage:unassessed.length||incomplete?'partial':'evaluated',caveat:'Estimated movement and handling only; no weather, availability or permit confirmation.'};
 }
 
 // Fixed access nodes are a much smaller graph than arbitrary water points. Compile only
