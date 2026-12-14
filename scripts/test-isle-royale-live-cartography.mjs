@@ -155,11 +155,23 @@ try{
     await page.waitForFunction(()=>document.querySelectorAll('#map .planning-carry').length>=1,null,{timeout:10000});
     const expanded=await page.evaluate(()=>({portages:document.querySelectorAll('#map .planning-carry').length,
      campgroundPins:document.querySelectorAll('#map .atlas-landmark.camp').length,
+     nearbyChoices:document.querySelectorAll('#map .planning-portage-cluster').length,
      leaderLines:document.querySelectorAll('#map .planning-portage-leader,#map .planning-place-leader,#map .campground-reference-leader').length}));
-    assert.ok(expanded.portages>=1&&expanded.campgroundPins===36,'Zoom must reveal real portage ends and 36 NPS campground references: '+JSON.stringify(expanded));
+    assert.ok(expanded.portages+expanded.nearbyChoices>=1&&expanded.campgroundPins===36,'Zoom must reveal portage approaches and 36 NPS campground references: '+JSON.stringify(expanded));
     assert.equal(expanded.leaderLines,0,'No displaced marker leaders after zoom');
     await page.screenshot({path:out+'/map-first-zoomed-'+width+'.png'});
-    receipts.push({width,status:'map-first-visual-pass',metrics,expanded});
+    let chooser=null;
+    if(expanded.nearbyChoices){
+     await page.locator('#map .planning-portage-cluster').first().click();
+     const popup=page.locator('.portage-end-choice');
+     await popup.waitFor({state:'visible'});
+     chooser={options:await popup.locator('button').count(),title:await popup.locator('strong').innerText()};
+     assert.ok(chooser.options>=2,'Overlapping mapped endpoints must open an explicit accessible choice');
+     await popup.locator('button').first().click();
+     assert.match(await page.locator('#tap-route-title').innerText(),/Day 1/);
+     assert.match(await page.locator('#tap-route-note').innerText(),/P\d+|portage/i);
+    }
+    receipts.push({width,status:'map-first-visual-pass',metrics,expanded,chooser});
    }
    assert.deepEqual(errors,[]);
   }catch(e){
