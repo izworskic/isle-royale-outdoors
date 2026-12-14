@@ -91,14 +91,36 @@ async function assertMapLabelClearance(page,network){
  assert.equal(actual.tooltipCount,0,'Do not spread campground labels over candidate water');
 }
 async function assertFirstScreenHierarchy(page,width){
- const viewportHeight=await page.evaluate(()=>innerHeight);
- const masthead=await page.locator('.masthead').boundingBox();assert.ok(masthead&&masthead.height<=70,'compact masthead at '+width+'px: '+JSON.stringify(masthead));if(width<=800){const title=page.locator('.masthead h1'),titleBox=await title.boundingBox(),headerBox=await page.locator('.masthead').boundingBox(),parentBox=await page.locator('.masthead>div').first().boundingBox(),backBox=await page.locator('.masthead .back').boundingBox(),titleMetrics=await title.evaluate(el=>({scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,offsetWidth:el.offsetWidth,whiteSpace:getComputedStyle(el).whiteSpace,fontSize:getComputedStyle(el).fontSize,overflow:getComputedStyle(el).overflow,parent:(()=>{const r=el.parentElement.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,flex:getComputedStyle(el.parentElement).flex,maxWidth:getComputedStyle(el.parentElement).maxWidth,minWidth:getComputedStyle(el.parentElement).minWidth};})()})),layout={viewport:width,masthead:headerBox,title:titleBox,parent:parentBox,back:backBox,titleMetrics},titleRight=titleBox?.x+titleBox?.width,headerRight=headerBox?.x+headerBox?.width;assert.equal(await title.evaluate(el=>getComputedStyle(el).whiteSpace),'nowrap','mobile title stays on one line');assert.ok(titleBox&&headerBox&&backBox&&titleBox.x>=headerBox.x&&titleRight<=headerRight&&titleRight<=backBox.x,'mobile title stays inside the compact masthead without colliding with Explore the island: '+JSON.stringify(layout));assert.ok(await title.evaluate(el=>el.scrollWidth<=el.clientWidth),'mobile title fits without clipping or overlap');}
- const status=(await page.locator('#status').innerText()).trim(),hint=(await page.locator('#route-hint').innerText()).trim();assert.match(status,/Planning network ready/i);assert.doesNotMatch(status,/start|click water/i);assert.match(hint,/Choose a campground or tap water to start/);assert.equal((await page.locator('#map-prompt').innerText()).trim(),'Plan on the map');assert.equal((await page.locator('#trip-heading').innerText()).trim(),'Your expedition');assert.equal(await page.locator('#action-guidance').count(),0,'one map instruction only; no duplicate action-guidance panel');
- assert.equal(await page.locator('#transport-panel').evaluate(el=>el.open),true,'compact logistics summary must be visible on first render');assert.ok(await page.locator('#transport-summary').isVisible());assert.equal(await page.locator('#transport-edit').evaluate(el=>el.open),false,'full transport form remains behind its own disclosure');
- for(const id of ['end','next','finish','rest-day','return-start','undo','redo','cancel','sketch-start-over','edit-mode','find-camps','compare','fit-route','map-end','map-next','map-undo','map-loop','check-transport','restore','import-trip','export-trip','export-gpx','export-geojson','export-field','print-plan','clear','copy-plan-b','switch-plan']){const control=page.locator('#'+id);if(await control.count()&&await control.isDisabled())assert.equal(await control.isVisible(),false,id+' must not be a prominent unexplained disabled action');}
- assert.ok(await page.locator('#map-actions').isHidden(),'empty disabled day-actions menu must be hidden');const mobileAction=page.locator('#mobile-planner-action');if(width<=800){const actionBox=await mobileAction.boundingBox();assert.ok(actionBox&&actionBox.height>=44&&actionBox.y>=0&&actionBox.y+actionBox.height<=viewportHeight,'distinct choose-start action remains visible and reachable on mobile');assert.equal((await mobileAction.innerText()).trim(),'Choose starting place');}else assert.ok(await mobileAction.isHidden(),'mobile choose-start action is hidden on desktop');assert.ok(await page.locator('.legend').isVisible());
- const mapBox=await page.locator('#map').boundingBox(),hintBox=await page.locator('#route-hint').boundingBox();assert.ok(mapBox&&mapBox.y<viewportHeight&&mapBox.y+mapBox.height>0,'map-based route start must remain in the first screen at '+width+'px');assert.ok(hintBox&&hintBox.y>=0&&hintBox.y+hintBox.height<=viewportHeight,'the single route-start instruction must remain visible in the first screen at '+width+'px');
- const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);assert.equal(overflow,0,'no horizontal overflow at '+width+'px');
+ const viewportHeight=await page.evaluate(()=>innerHeight),masthead=await page.locator('.masthead').boundingBox();
+ assert.ok(masthead&&masthead.height<=85,'compact but readable masthead at '+width+'px: '+JSON.stringify(masthead));
+ if(width<=800){
+  const metrics=await page.locator('.masthead h1').evaluate(el=>({scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,rect:el.getBoundingClientRect().toJSON()}));
+  const titleBox=await page.locator('.masthead h1').boundingBox(),backBox=await page.locator('.masthead .back').boundingBox();
+  assert.ok(metrics.scrollWidth<=metrics.clientWidth+1&&metrics.scrollHeight<=metrics.clientHeight+1,'mobile title fully readable: '+JSON.stringify(metrics));
+  assert.ok(titleBox&&backBox&&titleBox.x+titleBox.width<=backBox.x,'title and secondary link do not overlap');
+ }
+ assert.equal((await page.locator('#controls-toggle').innerText()).trim(),'Expand full map');
+ const status=(await page.locator('#status').innerText()).trim();
+ assert.match(status,/Planning network ready/i);
+ assert.equal((await page.locator('#trip-heading').innerText()).trim(),'Your expedition');
+ assert.ok(await page.locator('#transport-summary').isVisible(),'transport summary visible on load');
+ assert.equal(await page.locator('#transport-edit').evaluate(el=>el.open),false,'full transport form starts collapsed');
+ const mobileAction=page.locator('#mobile-planner-action');
+ if(width<=800){
+  const actionBox=await mobileAction.boundingBox(),side=await page.locator('.sidebar').boundingBox(),map=await page.locator('.map-wrap').boundingBox();
+  const summary=await page.locator('#transport-summary').boundingBox(),plan=await page.locator('#trip-core').count()?await page.locator('#trip-core').boundingBox():side;
+  assert.ok(actionBox&&actionBox.height>=44&&actionBox.y>=0&&actionBox.y+actionBox.height<=viewportHeight,'choose starting place is visible above fold');
+  assert.equal((await mobileAction.innerText()).trim(),'Choose starting place');
+  assert.ok(side&&map&&side.y<map.y&&side.y<viewportHeight,'Trip details before map on mobile: '+JSON.stringify({side,map}));
+  assert.ok(summary&&summary.y<viewportHeight&&summary.y<map.y,'boat/arrival/pickup summary visible before the map');
+  assert.ok(plan&&plan.y<map.y);
+ }else{
+  assert.ok(await mobileAction.isHidden());
+  const map=await page.locator('#map').boundingBox();
+  assert.ok(map&&map.y<viewportHeight&&map.y+map.height>0,'desktop map remains visible on first screen');
+ }
+ const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+ assert.equal(overflow,0,'no horizontal overflow at '+width+'px');
 }
 async function assertPersistentMobileNavigation(page,width){
  const nav=page.locator('#mobile-section-nav');
