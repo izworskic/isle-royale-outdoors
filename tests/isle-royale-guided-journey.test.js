@@ -27,13 +27,16 @@ test('guide is above logistics and preserves all original planner action IDs',as
  const html=await readFile('public/isle-royale-map/expedition-preview/planner.html','utf8');
  const js=await readFile('public/isle-royale-map/expedition-preview/planner.mjs','utf8');
  const css=await readFile('public/isle-royale-map/expedition-preview/workspace-design.css','utf8');
+ const ui=await readFile('public/isle-royale-map/expedition-preview/journey-ui.mjs','utf8');
  for(const id of ['journey','journey-title','journey-primary','journey-secondary','journey-step-start','journey-step-route','journey-step-camp','journey-step-review','places-panel','place-choice','place-filter','go-place','save-panel'])
   assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1,'exactly one #'+id);
  assert.ok(html.indexOf('id="journey"')<html.indexOf('id="transport-panel"'),'trip building precedes optional logistics');
  assert.ok(html.indexOf('id="places-panel"')<html.indexOf('id="transport-panel"'),'camp picker is accessible before logistics');
- assert.ok(js.includes('journeyDecision('),'guide reads true planner state');
- assert.ok(js.includes("case 'end':$('end').click()"),'end-day guide uses existing editor');
- assert.ok(js.includes("case 'next':$('next').click()"),'next-day guide uses existing editor');
- assert.ok(js.includes("case 'save':$('save-panel').open=true"),'save guide opens real export controls');
+ assert.ok(js.includes('createJourneyUI('),'planner wires real editor state into guide');
+ assert.ok(ui.includes('journeyDecision('),'guide derives decisions from planner state');
+ assert.ok(ui.includes("case 'end':$('end').click()"),'end-day guide uses existing editor');
+ assert.ok(ui.includes("case 'next':$('next').click()"),'next-day guide uses existing editor');
+ assert.ok(ui.includes("case 'save':$('save-panel').open=true"),'save guide opens real export controls');
+ assert.ok(ui.includes("case 'finish':$('finish').click()"),'finish action preserves original day editor');
  assert.ok(css.includes('.journey{'),'journey has dedicated layout');
 });
