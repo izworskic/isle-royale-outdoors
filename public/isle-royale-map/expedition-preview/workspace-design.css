@@ -492,3 +492,47 @@ body[data-layout="map-first"]{padding-bottom:0!important}
  box-shadow:0 2px 9px #102b27a6;white-space:nowrap;cursor:zoom-in;
 }
 .planning-portage-cluster:focus-visible{outline:3px solid #d9c87b;outline-offset:3px}
+
+/* P0: The actual NPS reference point remains the center of every campground
+   touch target. Overlapping sources resolve through an anchored choice popup. */
+.atlas-landmark.camp.reference{
+ width:44px;height:44px;min-width:44px;min-height:44px;
+ border-radius:50%;cursor:pointer;
+}
+.atlas-camp-cluster{
+ display:grid;place-items:center;
+ width:44px;height:44px;border-radius:50%;
+ border:3px solid #fffdf5;background:#245e43;color:#fff;
+ font:800 15px/1 system-ui,sans-serif;
+ box-shadow:0 2px 8px #183a3077;cursor:pointer;
+}
+.atlas-landmark.camp.reference:focus-visible,.atlas-camp-cluster:focus-visible{
+ outline:3px solid #217da1;outline-offset:3px;
+}
+/* P0: On phones, planning decisions precede the companion map. Full-map
+   mode still deliberately fills the viewport when requested. */
+@media(max-width:800px){
+ body[data-concept=atlas][data-layout="full"] .work{
+  grid-template-areas:"side" "map";
+ }
+ body[data-concept=atlas][data-layout="full"] .sidebar{grid-area:side}
+ body[data-concept=atlas][data-layout="full"] .map-wrap{grid-area:map}
+ body[data-concept=atlas] .masthead{padding:6px 10px;gap:6px;min-height:0;align-items:center}
+ body[data-concept=atlas] .masthead>div:first-child{
+  min-width:0;max-width:none;flex:1 1 auto;
+ }
+ body[data-concept=atlas] .masthead .eyebrow{display:none}
+ body[data-concept=atlas] .masthead h1{
+  font-size:16px;line-height:1.15;letter-spacing:-.025em;
+  white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;
+ }
+ body[data-concept=atlas] .masthead-links{flex:0 0 auto;max-width:160px;gap:5px}
+ body[data-concept=atlas] .masthead .back{
+  max-width:51px;flex:0 0 51px;font-size:10px;white-space:normal;
+ }
+ body[data-concept=atlas] #controls-toggle{
+  width:98px;max-width:98px;min-width:0;min-height:44px;
+  white-space:normal;line-height:1.12;padding:5px 6px;font-size:11px;
+ }
+ body[data-concept=atlas][data-layout="full"] .trip-core{border-top:3px solid #527d60}
+}
