@@ -409,8 +409,10 @@ html:has(#full-map[open]){overflow:hidden}
 /* Map-first is genuinely map-dominant. No map symbol, coordinate or
    individual Leaflet marker styling is changed here. */
 .masthead-links{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
-#controls-toggle{background:transparent;color:white;border-color:#a9c4b5;min-height:40px;padding:7px 12px;white-space:nowrap}
-#controls-toggle:hover:not(:disabled){background:#285443}
+#controls-toggle{background:#eaf5e7;color:#193e32;border:2px solid #a9c4b5;font-weight:750;min-height:44px;padding:7px 12px;white-space:nowrap;cursor:pointer}
+#controls-toggle:hover:not(:disabled){background:#d6e8d1;color:#14392d}
+body[data-layout="map-first"] #controls-toggle{background:transparent;color:white;border-color:#a9c4b5;font-weight:650}
+body[data-layout="map-first"] #controls-toggle:hover:not(:disabled){background:#285443;color:white}
 #controls-toggle:focus-visible{outline:3px solid #dceba5;outline-offset:2px}
 .tap-route-bar{grid-area:side;align-self:start;display:flex;flex-direction:column;gap:10px;padding:14px;background:#fffdf7;border:1px solid var(--line);border-radius:12px}
 .tap-route-copy{display:grid;gap:4px;min-width:0}
