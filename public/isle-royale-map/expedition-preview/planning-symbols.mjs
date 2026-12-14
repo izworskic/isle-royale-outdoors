@@ -87,7 +87,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
       keyboard:true,bubblingMouseEvents:false,zIndexOffset:1250,
       title:count===1?'Portage '+representative.port.number+' · zoom to inspect':count+' published portages nearby · zoom to choose',
       icon:L.divIcon({className:'planning-portage-cluster',html:esc(label),iconSize:[width,30],iconAnchor:[width/2,15]})
-     }).addTo(overviewGroup);
+     });
      pin.on('add',()=>{
       const el=pin.getElement();if(el){
        el.dataset.portageCluster=String(count);
@@ -98,6 +98,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
      pin.on('click',()=>{
       map.setView(representative.p.point,Math.max(12,map.getZoom()+2),{animate:false});
      });
+     pin.addTo(overviewGroup);
     }
     return;
    }
