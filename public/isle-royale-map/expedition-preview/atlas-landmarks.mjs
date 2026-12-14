@@ -6,7 +6,7 @@ const core=new Set(['West Chickenbone','Lake Richie Canoe','Intermediate Lake','
 const overview=new Set(['Windigo','Rock Harbor','McCargoe Cove','Chippewa Harbor','Malone Bay','Todd Harbor','Siskiwit Bay']);
 const lakeOverview=new Set(['Siskiwit Lake','Chickenbone Lake','Lake Richie']);
 export async function installLandmarks(L,map,{panel,landmarkState,toggle,directory,campDirectory,onCamp,onPoint}){
- const [ref,official]=await Promise.all([fetch('./atlas-reference.json').then(r=>{if(!r.ok)throw Error('Facility references unavailable');return r.json();}),fetch('../data/official-portages-2026.json').then(r=>{if(!r.ok)throw Error('Portage directory unavailable');return r.json();})]);
+ const [ref,official]=await Promise.all([fetch(new URL('./atlas-reference.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('Facility references unavailable');return r.json();}),fetch(new URL('../data/official-portages-2026.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('Portage directory unavailable');return r.json();})]);
  if(ref.schemaVersion!==1||!Array.isArray(ref.points)||ref.points.length!==38||!Array.isArray(official.portages)||official.portages.length!==16)throw Error('Invalid atlas reference inventory');
  const camps=campgroundInventory(ref);
  const pane=map.createPane('atlasReferencePane');pane.style.zIndex=390;

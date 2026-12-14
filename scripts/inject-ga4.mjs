@@ -20,7 +20,6 @@ const ADSENSE_TAG = `<meta name="google-adsense-account" content="${ADSENSE_PUBL
 // The experimental workspace must not be shipped or tagged in production.
 const previewPath = path.join(ROOT, 'isle-royale-map', 'expedition-preview');
 await activateInteriorPlanner(ROOT);
-if(process.env.VERCEL_ENV==='preview')await (await import('./stage-coastal-preview.mjs')).stageCoastalPreview(ROOT);
 if (process.env.VERCEL_ENV === 'production') await rm(previewPath, { recursive: true, force: true });
 let scanned = 0;
 let ga4Injected = 0;
@@ -66,7 +65,8 @@ async function walk(dir) {
       html = html.replace(/<script\b[^>]*src=["'][^"']*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^"']*["'][^>]*><\/script>/gi, '');
     }
     const needsGa4 = !html.includes(MEASUREMENT_ID);
-    const needsAdsense = !isFerry && !/<script\b[^>]*src=["'][^"']*pagead\/js\/adsbygoogle\.js\b/i.test(html);
+    const isPlanner = html.includes('<body data-paddle-planner ');
+    const needsAdsense = !isPlanner && !isFerry && !/<script\b[^>]*src=["'][^"']*pagead\/js\/adsbygoogle\.js\b/i.test(html);
 
     if (!needsGa4) ga4AlreadyTagged += 1;
     if (!needsAdsense) adsenseAlreadyTagged += 1;

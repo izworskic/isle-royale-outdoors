@@ -46,6 +46,9 @@ button{cursor:pointer}
 .mast-grid{display:flex;align-items:center;justify-content:space-between;gap:18px}
 .mast h1{font-family:Georgia,serif;font-size:clamp(22px,2.8vw,34px);font-weight:500;line-height:1;margin:4px 0 2px}
 .mast p{max-width:760px;font-size:11px;line-height:1.35;color:#e8f0ed;margin:0}
+.mast .paddle-link{display:inline-flex;align-items:center;min-height:44px;padding:0 15px;background:#ffdf9e;color:#17362f;border-radius:8px;font-size:14px;font-weight:700;text-decoration:none}
+.mast .paddle-link:hover,.mast .paddle-link:focus-visible{text-decoration:underline}
+@media(max-width:760px){.mast .mast-grid{flex-direction:column;align-items:flex-start;gap:8px}}
 .mast-note{max-width:250px;color:#e5ece9;font-size:9px;line-height:1.35;text-align:right}
 @media(max-width:980px){.mast-grid{grid-template-columns:1fr}.mast-note{max-width:none;border-left:0;border-top:1px solid rgba(255,255,255,.25);padding:12px 0 0}}
 
@@ -206,7 +209,7 @@ button{cursor:pointer}
       <h1>Isle Royale Map Guide</h1>
       <p>Official NPS portage facts and available visitor-map trails, camps, docks and ferry-route geometry on one map. Tap any feature for sourced detail, and switch between map, satellite, USGS topo and NOAA nautical charts.</p>
     </div>
-    <div class="mast-note"><strong>Planning only.</strong><br>Verify current NPS maps, alerts and marine guidance.</div>
+    <div class="mast-note"><a class="paddle-link" href="/isle-royale-map/">Open paddling planner →</a><br>Planning only. Verify current NPS maps, alerts and marine guidance.</div>
   </div>
 </header>
 <main>
@@ -291,7 +294,7 @@ button{cursor:pointer}
   <div class="guide-grid">
     <article class="guide-card"><h3>First visit</h3><p>Orient Rock Harbor and Windigo, then see how trails, camps, docks and visitor facilities relate to each other before you pick a route.</p><p>Departing from Minnesota? <a href="/isle-royale-ferry/">Compare Grand Portage ferry schedules, costs and Windigo vs. Rock Harbor arrivals</a> before choosing a trail.</p></article>
     <article class="guide-card"><h3>Backpacking</h3><p>Start with the trail/camp network. Use the current NPS mileage table and camping rules for the distances and restrictions that actually govern the trip.</p></article>
-    <article class="guide-card"><h3>Boating & paddling</h3><p>Every designated NPS portage is on the map with its official distance, terrain and both landings, so you can see how the interior lakes connect before committing a day to a carry. Switch on the nautical chart for Lake Superior depths, buoys and hazards.</p><p><a href="/lake-superior-circle-tour/">Driving the big lake instead? Open the Lake Superior Circle Tour planner.</a></p></article>
+    <article class="guide-card"><h3>Boating & paddling</h3><p>Every designated NPS portage is on the map with its official distance, terrain and both landings, so you can see how the interior lakes connect before committing a day to a carry. Switch on the nautical chart for Lake Superior depths, buoys and hazards. <a href="/isle-royale-map/">Sketch a paddling trip</a> to estimate daily travel. Landings are unverified.</p><p><a href="/lake-superior-circle-tour/">Driving the big lake instead? Open the Lake Superior Circle Tour planner.</a></p></article>
     <article class="guide-card"><h3>Deep exploration</h3><p>Start with the lightweight six-class vegetation overview or USGS shaded relief, then step into detailed vegetation, geologic units, 1996–2017 vegetation change and the 2021 Horne Fire with every source date visible.</p></article>
   </div>
   <details class="source-disclosure" id="source-catalog">
