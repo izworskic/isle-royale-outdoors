@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 const path='public/isle-royale-map/expedition-preview/';
-const [html,js,css,markers]=await Promise.all([
+const [html,js,css,markers,landmarks]=await Promise.all([
  readFile(path+'planner.html','utf8'),
  readFile(path+'planner.mjs','utf8'),
  readFile(path+'workspace-design.css','utf8'),
- readFile(path+'planning-symbols.mjs','utf8')
+ readFile(path+'planning-symbols.mjs','utf8'),
+ readFile(path+'atlas-landmarks.mjs','utf8')
 ]);
 
 test('map-only is the default and the original map markup is not replaced',()=>{
@@ -21,14 +22,19 @@ test('map-only is the default and the original map markup is not replaced',()=>{
  assert.match(js,/renderTapRoute\(rows\)/);
 });
 
-test('map-first hides the toolbars, not the markers or canvas',()=>{
- const scope=css.slice(css.indexOf('/* Map-only mode changes'));
- assert.match(scope,/body\[data-layout="map-first"\] \.sidebar/);
- assert.match(scope,/body\[data-layout="map-first"\] \.route-toolbar/);
- assert.doesNotMatch(scope,/body\[data-layout="map-first"\]\s+#map\s*\{/,'Keep default Leaflet viewport dimensions');
- assert.doesNotMatch(scope,/\.planning-place\s*\{|\.planning-carry\s*\{|\.leaflet-marker-icon\s*\{/,'Do not modify the map symbols');
+test('map fills the viewport and all map locations remain anchored to their real coordinates',()=>{
+ assert.match(css,/body\[data-concept=atlas\]\[data-layout="map-first"\] \.work\{/);
+ assert.match(css,/height:calc\(100dvh - 118px\)/);
+ assert.match(css,/width:100%;height:calc\(100dvh - 118px\)/);
+ assert.match(css,/body\[data-layout="map-first"\] \.sidebar,/);
+ assert.match(css,/body\[data-layout="map-first"\] \.route-toolbar,/);
  assert.match(markers,/iconSize:\[28,28\]/);
  assert.match(markers,/iconSize:\[27,24\]/);
+ assert.match(markers,/m\.setLatLng\(p\.point\)/);
+ assert.match(landmarks,/e\.marker\.setLatLng\(e\.point\)/);
+ assert.doesNotMatch(markers,/planning-portage-leader|planning-place-leader/);
+ assert.doesNotMatch(landmarks,/campground-reference-leader/);
+ assert.doesNotMatch(markers,/containerPointToLatLng\(L\.point\(target/,'Do not move icons to free screen cells');
 });
 
 test('tapping an existing campground commits only through the old editor',()=>{
