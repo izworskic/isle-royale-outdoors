@@ -13,7 +13,7 @@ test('guided journey exposes the next valid human task without modifying trip st
   [{loaded:true,started:true,legs:2,atCamp:true},'End day at this campground','end',3],
   [{loaded:true,started:true,legs:2,ended:true},'Start next day','next',3],
   [{loaded:true,started:true,finished:true},'Review & save trip','save',4],
-  [{loaded:true,started:true,selectedPortage:true},'Finish portage selection','portage',2],
+  [{loaded:true,started:true,selectedPortage:true,portageNumber:11},'Confirm opposite end of P11','confirmPortage',2],
   [{loaded:true,started:true,pending:true},'Calculating…',null,2]
  ];
  for(const [input,label,action,step] of cases){
