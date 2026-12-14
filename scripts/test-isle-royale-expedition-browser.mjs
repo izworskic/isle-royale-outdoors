@@ -233,6 +233,35 @@ try{
    await page.locator('#undo').click();await connectCarry(page,p.id);
   await openDisclosure(page,'#days .carry-disclosure');   assert.match(await page.locator('#days').innerText(),/Omitted approach gaps: entry \d+\.\d m \+ exit \d+\.\d m/);
   });
+  await scenario('guided-camp-portage-next-day',viewport,async page=>{
+   await start(page);
+   assert.match(await page.locator('#journey-primary').innerText(),/Choose next stop/);
+   await page.locator('#remaining').fill('24');
+   await page.locator('#find-camps').click();
+   await page.waitForFunction(()=>/Camp travel estimates ready|Camp search not available/.test(document.querySelector('#status').textContent));
+   assert.match(await page.locator('#status').innerText(),/Camp travel estimates ready/);
+   const camp=page.locator('#camp-results article[data-camp-id="camp"]');
+   const entrance=camp.locator('button[data-camp-action="portage"]');
+   assert.equal(await entrance.count(),1,'Camp comparison offers the actual first published portage');
+   await entrance.click();
+   assert.equal((await page.locator('#journey-primary').innerText()).trim(),'Confirm opposite end of P10');
+   assert.equal(await page.locator('#days .day').count(),1,'Entrance selection does not commit an unconfirmed carry');
+   if(viewport.width<=800){
+    const mobile=page.locator('#mobile-guided-action');
+    assert.ok(await mobile.isVisible(),'Portage confirmation remains reachable above the mobile map');
+    assert.equal((await mobile.innerText()).trim(),'Confirm opposite end of P10');
+    await mobile.click();
+   }else await page.locator('#journey-primary').click();
+   await waitExtended(page);
+   assert.equal((await page.locator('#journey-primary').innerText()).trim(),'Route to Fixture camp & end day');
+   await page.locator('#journey-primary').click();
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Day ended at Fixture camp'));
+   assert.match(await page.locator('#journey-primary').innerText(),/Start next day/);
+   await page.locator('#journey-primary').click();
+   assert.match(await page.locator('#status').innerText(),/New day starts at the previous endpoint/);
+   assert.equal(await page.locator('#days .day').count(),2);
+   assert.match(await page.locator('#journey-help').innerText(),/same waterbody/);
+  });
   await scenario('rest-and-persistence',viewport,async page=>{
    await start(page);await choosePlace(page,'camp-a');await waitExtended(page);
   await clickMapAction(page,'map-end');await clickMapAction(page,'map-next');
