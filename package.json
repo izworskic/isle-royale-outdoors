@@ -6,7 +6,11 @@
     "vercel-build": "node scripts/build-vercel.mjs",
     "test": "node --check public/isle-royale-map/expedition-preview/planner.mjs && node --test tests/*.test.js",
     "benchmark": "node scripts/benchmark-isle-royale-map.mjs --check && node scripts/benchmark-grand-portage-ferry.cjs",
-    "benchmark:ferry": "node scripts/benchmark-grand-portage-ferry.cjs"
+    "benchmark:ferry": "node scripts/benchmark-grand-portage-ferry.cjs",
+    "benchmark:planner-value": "node scripts/evaluate-isle-royale-planner-value.mjs",
+    "benchmark:planner-value:check": "node scripts/evaluate-isle-royale-planner-value.mjs --check"
   },
-  "engines": { "node": "22.x" }
+  "engines": {
+    "node": "22.x"
+  }
 }
