@@ -5,7 +5,7 @@ import {campgroundInventory,campgroundKey} from './campground-details.mjs';
 const core=new Set(['West Chickenbone','Lake Richie Canoe','Intermediate Lake','Wood Lake','Lake Whittlesey','McCargoe Cove','Chippewa Harbor']);
 const overview=new Set(['Windigo','Rock Harbor','McCargoe Cove','Chippewa Harbor','Malone Bay','Todd Harbor','Siskiwit Bay']);
 const lakeOverview=new Set(['Siskiwit Lake','Chickenbone Lake','Lake Richie']);
-export async function installLandmarks(L,map,{panel,landmarkState,toggle,directory,campDirectory,onCamp,onPoint}){
+export async function installLandmarks(L,map,{panel,landmarkState,toggle,directory,campDirectory,onCamp,onPoint,onCarry}){
  const [ref,official]=await Promise.all([fetch(new URL('./atlas-reference.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('Facility references unavailable');return r.json();}),fetch(new URL('../data/official-portages-2026.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('Portage directory unavailable');return r.json();})]);
  if(ref.schemaVersion!==1||!Array.isArray(ref.points)||ref.points.length!==38||!Array.isArray(official.portages)||official.portages.length!==16)throw Error('Invalid atlas reference inventory');
  const camps=campgroundInventory(ref);
@@ -64,7 +64,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
     }else e.marker.closeTooltip();
    }
   }
-  landmarkState.textContent='36 campground references · 16 official portages';landmarkState.dataset.state='ready';
+  landmarkState.textContent=routeNetwork?.sketch?'36 campgrounds · 13 mapped carries · 3 with ends you choose':'36 campground references · 16 official portages';landmarkState.dataset.state='ready';
   // Labels must use the final, displaced campground positions after a resize.
   map.fire('atlaslayout');
  }
@@ -73,9 +73,9 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  // Official carry list has real published lengths, but no fabricated line or midpoint.
  for(const p of official.portages){
   const row=document.createElement('li'),button=document.createElement('button');button.type='button';button.textContent='P'+p.number+' · '+p.from+' → '+p.to+' · '+Number(p.distance_miles).toFixed(1)+' mi';
-  button.onclick=()=>{const a=Object.values(official.endpoint_anchors).find(a=>a.label===p.from),b=Object.values(official.endpoint_anchors).find(a=>a.label===p.to);if(a&&b)map.fitBounds([[a.lat,a.lng],[b.lat,b.lng]],{padding:[45,45],maxZoom:13,animate:false});detail('Portage '+p.number+' · '+Number(p.distance_miles).toFixed(1)+' mi',p.from+' to '+p.to+'. Official NPS published distance; map labels are approximate waterbody references, not portage landings.');};const state=document.createElement('small');state.className='fine';row.append(button,state);directory.append(row);directoryRows.push({p,state});
+  button.onclick=()=>{if(routeNetwork?.sketch&&onCarry){onCarry(p.id);return;}const a=Object.values(official.endpoint_anchors).find(a=>a.label===p.from),b=Object.values(official.endpoint_anchors).find(a=>a.label===p.to);if(a&&b)map.fitBounds([[a.lat,a.lng],[b.lat,b.lng]],{padding:[45,45],maxZoom:13,animate:false});detail('Portage '+p.number+' · '+Number(p.distance_miles).toFixed(1)+' mi',p.from+' to '+p.to+'. Official NPS published distance; map labels are approximate waterbody references, not portage landings.');};const state=document.createElement('small');state.className='fine';row.append(button,state);directory.append(row);directoryRows.push({p,state});
  }
  toggle.addEventListener('click',()=>{enabled=!enabled;toggle.setAttribute('aria-pressed',String(enabled));render();});
  const scheduleRender=()=>requestAnimationFrame(render);map.on('zoomend moveend resize',scheduleRender);render();
- return {campgrounds:camps,lookup(name){return camps.get(campgroundKey(name));},setNetwork(network){routeNetwork=network;networkNames=new Set([...network.places.values()].map(p=>cleanName(p.name)));for(const {p,state} of directoryRows){const available=network.ports.has(p.id);state.textContent=network.rehearsal||network.sketch?(available?'Published carry · candidate approaches, not verified landings':'Published carry · excluded from this candidate routing scope'):available?'Published carry · reviewed planning approach, not surveyed access':'Published carry · not included in this release scope';}render();scheduleRender();}};
+ return {campgrounds:camps,lookup(name){return camps.get(campgroundKey(name));},setNetwork(network){routeNetwork=network;networkNames=new Set([...network.places.values()].map(p=>cleanName(p.name)));for(const {p,state} of directoryRows){const available=network.ports.has(p.id);state.textContent=network.rehearsal||network.sketch?(available?'Published carry · candidate approaches, not verified landings':network.manualCarries?.has(p.id)?'Pick both water points · published mileage only':'Published carry · excluded from this candidate routing scope'):available?'Published carry · reviewed planning approach, not surveyed access':'Published carry · not included in this release scope';}render();scheduleRender();}};
 }

@@ -13,10 +13,17 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  // Keep carry marker objects stable across viewport changes. Replacing every
  // marker on moveend can discard an in-flight pointer/focus interaction.
  for(const port of network.ports.values())for(const side of ['entry','exit']){
-  const p=port[side],title='Portage '+port.number+' · '+network.waters.get(p.waterId).name+((network.rehearsal||network.sketch)?' · candidate approach':' · entrance');
+  const p=port[side],title='Portage '+port.number+' · '+(p.areaId??network.waters.get(p.waterId).name)+((network.rehearsal||network.sketch)?' · candidate approach':' · entrance');
   const m=L.marker(p.point,{keyboard:true,title,alt:title,bubblingMouseEvents:false,zIndexOffset:candidateRehearsal?1200:500,icon:L.divIcon({className:'planning-carry'+((network.rehearsal||network.sketch)?' candidate':''),html:'P'+port.number,iconSize:[27,24],iconAnchor:[13,12]})});
   m.on('add',()=>{const el=m.getElement();el.setAttribute('data-portage-id',port.officialPortageId);el.setAttribute('data-side',side);el.setAttribute('role','button');el.setAttribute('aria-label','P'+port.number+' · '+title);});
   m.on('click',()=>onPortage(port,side,m));portMarkers.push({p,m,port,side});
+ }
+ for(const port of network.manualMarkers??[]){
+  const title='P'+port.number+' · '+port.from+' to '+port.to+' · choose water points';
+  const m=L.marker(port.point,{title,keyboard:true,bubblingMouseEvents:false,zIndexOffset:1200,
+   icon:L.divIcon({className:'planning-carry manual-carry',html:'P'+port.number,iconSize:[27,24],iconAnchor:[13,12]})});
+  m.on('add',()=>{const el=m.getElement();el.dataset.portageId=port.id;el.dataset.side='area';el.setAttribute('role','button');el.setAttribute('aria-label',title);});
+  m.on('click',()=>onPortage(port,'area',m));portMarkers.push({p:port,m,port,side:'area'});
  }
  function labels(){
   if(!map.hasLayer(group))return;
@@ -46,7 +53,8 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
    for(const {p} of visiblePlaces)occupied.push(placeRect(p.point));
    const visiblePorts=[];
    for(const item of portMarkers){
-    const show=zoom>=8&&visible(item.p.point);
+    const paired=network.sketch&&zoom<=11&&item.side==='exit'&&visible(item.port.entry.point);
+    const show=!paired&&visible(item.p.point);
     if(show){
      visiblePorts.push({...item,screen:map.latLngToContainerPoint(item.p.point)});
      if(!portGroup.hasLayer(item.m))portGroup.addLayer(item.m);
@@ -164,6 +172,7 @@ export function renderDayRoutes(L,layer,trip,colors,focus,actions={}){
  for(const i of indexes){
   const day=trip.days[i],active=i===selected,muted=selected>=0&&!active,color=colors[i%colors.length];
   for(const leg of day.legs){
+   if(leg.manualCarry)continue; // Never draw a fictitious line across land.
    const dash=leg.mode==='portage'?'7 5':trip.sketch?'10 5':null;
    L.polyline(leg.geometry,{color:'#fffdf5',weight:active?10:6,opacity:muted?.65:.95,dashArray:dash,interactive:false}).addTo(layer);
    const editable=leg.mode==='paddle'&&!!actions.onLine;

@@ -6,6 +6,37 @@ const rawPoint=p=>({id:p.id,waterId:p.waterId,point:[...p.point]});
 const copy=x=>structuredClone(x);
 // Apply one work bound to saved plans and imports, including rest-day starts.
 const MAX_STOPS=2000;
+// Area references for manual carries only, never supplied as landing points.
+// P6 uses the ends of the broader Indian Portage corridor, P12 the NPS
+// campground reference, P16 the vicinity of the Tobin Harbor Cutoff.
+export const carryAreas={
+ 6:{center:[48.031,-88.669],zoom:13,radius:2400,note:'The mapped Indian Portage hiking trail differs from the NPS carry distance. Choose your own water points.'},
+ 12:{center:[48.124083,-88.652312],zoom:15,radius:1200,note:'This is the Pickerel Cove campground area. The carry trail is unresolved.'},
+ 16:{center:[48.13319,-88.51521],zoom:15,radius:600,note:'A charted foul area intersects the approach near the cutoff. No automatic landing or water approach is provided.'}
+};
+export function checkCarryPoint(fact,point,other=null){
+ const {center,radius}=carryAreas[fact.number];
+ const metres=(p,q)=>Math.hypot((p[0]-q[0])*111200,(p[1]-q[1])*74400);
+ if(metres(point.point,center)>radius)throw Error('Choose water near P'+fact.number+'.');
+ const water=point.waterBodyId;
+ if(water!=='lake-superior'&&!(fact.number===6&&water==='lake-richie'))throw Error('Choose water at '+fact.from+' or '+fact.to+'.');
+ if(other){
+  if(fact.number===6&&water===other.waterBodyId)throw Error('Choose the opposite side of P6.');
+  const span=metres(point.point,other.point);
+  if(span<10||span>({6:3500,12:450,16:650})[fact.number])throw Error('Choose a distinct water point across this carry.');
+ }
+}
+export function manualCrossing(network,from,to,id){
+ const fact=network.manualCarries?.get(id);
+ if(!network.sketch||!fact||network.ports.has(id))throw Error('Not a manual sketch carry');
+ const a=network.point(from),b=network.point(to);
+ checkCarryPoint(fact,a);checkCarryPoint(fact,b,a);
+ return {status:'ok',revision:network.revision,destination:b,legs:[{
+  mode:'portage',candidate:true,manualCarry:true,officialPortageId:id,miles:fact.miles,
+  from:a.id,to:b.id,fromPoint:a.point,toPoint:b.point,geometry:[],
+  evidenceId:'NPS Greenstone P'+fact.number+' · user-selected ends, trail and approaches omitted'
+ }]};
+}
 export function candidateIntent(trip,revision){
  if(!trip.sketch&&!trip.rehearsal)throw Error('Not a candidate planning trip');
  if(trip.days.reduce((n,d)=>n+d.waypoints.length,0)>MAX_STOPS)throw Error('Plan exceeds the restore work limit.');
@@ -14,7 +45,7 @@ export function candidateIntent(trip,revision){
   return {ended:d.ended,restDay:d.restDay===true,notes:d.notes??'',steps:d.waypoints.slice(1).map((to,i)=>{
    const carries=extensions[i].filter(l=>l.mode==='portage');
    if(carries.length>1)throw Error('Explicit carry sequence required');
-   return {to:rawPoint(to),...(extensions[i].some(l=>l.preference==='shoreline')?{preference:'shoreline'}:{}),...(carries.length?{portageId:carries[0].officialPortageId}:{})};
+   return {to:rawPoint(to),...(extensions[i].some(l=>l.preference==='shoreline')?{preference:'shoreline'}:{}),...(carries.length?{portageId:carries[0].officialPortageId,...(carries[0].manualCarry?{manualCarry:true}:{})}:{})};
   })};
  }),finished:trip.finished};
 }
@@ -44,7 +75,9 @@ export function rebuildCandidateTrip(network,doc,options={}){
    const to=resolve(step.to),from=trip.days.at(-1).waypoints.at(-1);
    let r;
    if(step.preference!==undefined&&(step.preference!=='shoreline'||step.portageId))throw Error('Invalid route preference');
-   if(step.portageId){
+   if(step.manualCarry===true){
+    r=manualCrossing(network,from,to,step.portageId);
+   }else if(step.portageId){
     const port=network.ports.get(step.portageId);
     if(!port)throw Error('Excluded or unavailable official portage');
     const entry=same(to,port.exit)?port.entry:same(to,port.entry)?port.exit:null;
@@ -70,10 +103,11 @@ function requireSketch(trip){if(trip.rehearsal||!trip.sketch||!trip.days.some(d=
 const xml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 export function sketchGeoJSON(trip,revision){
  requireSketch(trip);
- return {type:'FeatureCollection',properties:{notice:NOTICE,networkRevision:revision,geography:'candidate-only',navigationGrade:false},features:trip.days.flatMap((d,i)=>d.legs.map(l=>({type:'Feature',properties:{notice:NOTICE,day:i+1,mode:l.mode,miles:l.miles,distanceBasis:l.mode==='portage'?'official published carry distance; alignment and approaches candidate-only':'modeled water distance',evidenceId:l.evidenceId,officialPortageId:l.officialPortageId??null,accessGapsMeters:l.accessGapsMeters??null,geography:'candidate-only',navigationGrade:false},geometry:{type:'LineString',coordinates:l.geometry.map(p=>[p[1],p[0]])}})))};
+ return {type:'FeatureCollection',properties:{notice:NOTICE,networkRevision:revision,geography:'candidate-only',navigationGrade:false},features:trip.days.flatMap((d,i)=>d.legs.map(l=>({type:'Feature',properties:{notice:NOTICE,day:i+1,mode:l.mode,miles:l.miles,distanceBasis:l.manualCarry?'NPS mileage only, user-selected ends and no trail geometry':l.mode==='portage'?'official published carry distance; alignment and approaches candidate-only':'modeled water distance',evidenceId:l.evidenceId,officialPortageId:l.officialPortageId??null,accessGapsMeters:l.accessGapsMeters??null,geography:'candidate-only',navigationGrade:false},geometry:l.manualCarry?null:{type:'LineString',coordinates:l.geometry.map(p=>[p[1],p[0]])}})))};
 }
 export function sketchGPX(trip,revision){
  requireSketch(trip);
- const tracks=trip.days.flatMap((d,i)=>d.legs.map((l,j)=>'<trk><name>Planning estimate · day '+(i+1)+' '+xml(l.mode)+' '+(j+1)+'</name><desc>'+xml(NOTICE+'; candidate-only geometry. '+(l.mode==='portage'?'Official carry '+l.officialPortageId+'; approach gaps omitted: '+l.accessGapsMeters?.join(', ')+' m.':'Modeled water leg.'))+'</desc><trkseg>'+l.geometry.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"></trkpt>').join('')+'</trkseg></trk>')).join('');
- return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Isle Royale planning sketch" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>'+xml(NOTICE+'; candidate-only source geometry; '+revision)+'</desc></metadata>'+tracks+'</gpx>';
+ const omitted=trip.days.flatMap(d=>d.legs.filter(l=>l.manualCarry).map(l=>l.officialPortageId));
+ const tracks=trip.days.flatMap((d,i)=>d.legs.filter(l=>!l.manualCarry).map((l,j)=>'<trk><name>Planning estimate · day '+(i+1)+' '+xml(l.mode)+' '+(j+1)+'</name><desc>'+xml(NOTICE+'; candidate-only geometry. '+(l.mode==='portage'?'Official carry '+l.officialPortageId+'; approach gaps omitted: '+l.accessGapsMeters?.join(', ')+' m.':'Modeled water leg.'))+'</desc><trkseg>'+l.geometry.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"></trkpt>').join('')+'</trkseg></trk>')).join('');
+ return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Isle Royale planning sketch" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>'+xml(NOTICE+'; candidate-only source geometry; '+revision+(omitted.length?' Manual carries omitted: '+omitted.join(', '):''))+'</desc></metadata>'+tracks+'</gpx>';
 }
