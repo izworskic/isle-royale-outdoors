@@ -1,5 +1,6 @@
 import {symbols} from './access-symbols.mjs';
 import {createJourneyUI} from './journey-ui.mjs';
+import {nextCampGoal} from './camp-goal.mjs';
 import {drawPlanningPlaces,renderDayRoutes} from './planning-symbols.mjs';
 import {installLandmarks} from './atlas-landmarks.mjs';
 import {candidateCampApproach,campgroundDetails} from './campground-details.mjs';
@@ -19,6 +20,8 @@ const storageKey=publicMode?'isle-royale-planning-v1':params.get('sketch')==='1'
 let activePlan='A';
 const slotKey=slot=>storageKey+(slot==='B'?'-plan-b':'');
 let future=[],preserveDraft=true,editing=null,comparing=false,comparisonLayer=null;
+// Ephemeral camp intent; never a route, overnight reservation, or persisted trip.
+let campGoal=null;
 const $=id=>document.getElementById(id),say=s=>{
  $('status').textContent=s;
  if($('full-map').open)$('full-status').textContent=s;
@@ -152,6 +155,7 @@ function canMoveVia(dayIndex,index){
 }
 function go(point){
  if(!loaded||pending)return;
+ if(campGoal&&point.id!==campGoal.id)campGoal=null;
  if(selectedPortage){say('Finish or cancel the selected portage before choosing another point.');return;}
  if(!routeMode&&!editing){say((point.name??'Water waypoint')+' · '+(candidateMode()?'Candidate reference; not verified access.':'Planning reference. Switch to Route to add this stop.'));return;}
 
@@ -189,6 +193,26 @@ function showComparison(r,request){
  }
  const note=document.createElement('p');note.className='fine';note.textContent=r.notice+' Sampled mapped-boundary distance is not a measure of wave or weather safety.';box.append(note);
 }
+function goalStep(){
+ return nextCampGoal({goal:campGoal,current:last(),places:network?.places,ports:network?.ports});
+}
+function beginGoalPortage(){
+ if(!loaded||pending||editing||comparing||trip.finished||current()?.ended||selectedPortage)return;
+ const step=goalStep();
+ if(step?.kind!=='portage')return;
+ const port=network.ports.get(step.portId);
+ if(!port)return;
+ routeMode=true;editMap=false;
+ // First explicit action: the person still must confirm the opposite end.
+ selectPortageEnd(port,step.from,step.to);
+}
+function completeGoalCamp(){
+ if(!loaded||pending||editing||comparing||selectedPortage||trip.finished||current()?.ended)return;
+ const step=goalStep();
+ if(step?.kind!=='camp')return;
+ const destination=network.places.get(step.goalId);
+ if(destination)chooseCamp(destination,true);
+}
 function showCamps(r){
  const box=$('camp-results'),frag=document.createDocumentFragment();
  const note=document.createElement('p');
@@ -216,22 +240,26 @@ function showCamps(r){
   if(camp.carries.length){
    const numbers=camp.carries.map(id=>'P'+network.ports.get(id).number);
    line('On another lake. '+numbers.join(' → ')+'. Select both ends of each carry to add it.');
-   const first=camp.carries[0];
-   if([...$('portage').options].some(o=>o.value===first)){
-    const review=document.createElement('button');
-    review.type='button';review.textContent='Review '+numbers[0]+' entrance';
+   const first=camp.carries.find(id=>{
+    const port=network.ports.get(id);
+    return port&&[port.entry,port.exit].some(end=>physicalWaterId(end)===physicalWaterId(here));
+   });
+   if(first){
+    const port=network.ports.get(first),review=document.createElement('button');
+    review.type='button';review.dataset.campAction='portage';
+    review.textContent='Select P'+port.number+' entrance toward '+camp.name;
     review.onclick=()=>{
-     $('portage-panel').open=true;
-     $('portage').value=first;
-     focusPlannerTarget($('portage'));
+     campGoal={id:camp.id,name:camp.name,carries:[...camp.carries]};
+     beginGoalPortage();
     };
     item.append(review);
-   }
+   }else line('No portage in this comparison begins on your modeled waterbody; inspect the map.');
   }else if(destination.point.every((v,i)=>v===here.point[i]))line('Current endpoint.');
   else if(network.sketch){
-   for(const [text,closeDay] of [['Add stop',false],['End day here',true]]){
+   for(const [text,closeDay] of [['End day at this camp',true],['Add as waypoint',false]]){
     const button=document.createElement('button');button.type='button';button.textContent=text;
-    button.onclick=()=>chooseCamp(destination,closeDay);item.append(button);
+    button.dataset.campAction=closeDay?'end-day':'waypoint';
+    button.onclick=()=>{campGoal=null;chooseCamp(destination,closeDay);};item.append(button);
    }
   }else if(camp.status==='within-budget'){
    const button=document.createElement('button');button.type='button';
