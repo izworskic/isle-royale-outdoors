@@ -82,13 +82,13 @@ try{
    await page.waitForFunction(()=>['ready','unavailable'].includes(document.querySelector('#landmark-state').dataset.state),{},{timeout:15000});
    const landmarkStatus=await page.locator('#landmark-state').getAttribute('data-state');assert.equal(landmarkStatus,'ready','Island reference load failed: '+JSON.stringify({landmarkStatus,errors,consoleErrors,requestFailures,localResponses}));
    assert.equal(await page.locator('#atlas-portage-directory li').count(),16);
-   assert.ok(await page.locator('.atlas-landmark').count()>=2);
+   assert.ok(await page.locator('.atlas-landmark,.atlas-camp-cluster').count()>=1,'Campground symbols or source-anchored groups exist');
    await inspect(page,'topo','whole-island-topo',width,responses);
    await page.locator('#fit-interior').click();
    await inspect(page,'topo','interior-lakes-topo',width,responses);
-   await page.locator('#landmark-toggle').click();assert.equal(await page.locator('.atlas-landmark').count(),0);
+   await page.locator('#landmark-toggle').click();assert.equal(await page.locator('.atlas-landmark,.atlas-camp-cluster').count(),0,'Landmarks toggle hides individual pins and grouped sites');
    await page.locator('#landmark-toggle').click();
-   assert.ok(await page.locator('.atlas-landmark').count()>0);
+   assert.ok(await page.locator('.atlas-landmark,.atlas-camp-cluster').count()>0,'Landmarks toggle restores source-anchored sites');
    await page.locator('#fit-island').click();
    if(pilot){
     await page.locator('#network').setInputFiles({name:'candidate-rehearsal.json',mimeType:'application/json',buffer:candidate});
