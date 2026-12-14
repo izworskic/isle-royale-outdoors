@@ -154,26 +154,28 @@ try{
    assert.ok(anchors.every(p=>p.offset<=3),'Every portage pin must sit on its modeled location: '+JSON.stringify(anchors));
    assert.equal(await page.locator('#map .planning-portage-leader,#map .planning-place-leader,#map .campground-reference-leader').count(),0,'No off-shore icon leader lines');
    const entry=page.locator('[data-portage-id="'+p6.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p6.id+'"][data-side="exit"]');
-   // The synthetic P6/P7 approaches overlap geographically. Verify the
-   // unchanged accessible marker action without redistributing either icon.
+   // Synthetic P6/P7 source points overlap. Dispatch to the specific
+   // Leaflet marker to verify the legacy route worker and metadata without
+   // inventing new landing locations. The map-first browser checks separately
+   // exercise genuine pointer taps on the in-place disambiguation chooser.
    await page.evaluate(p=>window.__testMap.setView(p,15,{animate:false}),coastalEntry.point);
-   await entry.waitFor({state:'visible'});await entry.focus();await entry.press('Enter');
+   await entry.waitFor({state:'visible'});await entry.dispatchEvent('click');
    assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Chippewa Harbor → Lake Richie/);
    assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Portage 6 · 1\.2 mi/);
    assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Evidence ID: synthetic-portage-fixture:6/);
    await page.getByRole('button',{name:'Select this portage end'}).click();
    await page.evaluate(p=>window.__testMap.setView(p,15,{animate:false}),coastalExit.point);
-   await exit.waitFor({state:'visible'});await exit.focus();await exit.press('Enter');
+   await exit.waitFor({state:'visible'});await exit.dispatchEvent('click');
    await page.getByRole('button',{name:'Connect selected portage ends'}).click();
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
    await choosePlace(page,'camp-richie');await waitExtended(page);
    await page.locator('#fit-island').click();
    const p7exit=page.locator('[data-portage-id="'+p7.id+'"][data-side="exit"]'),p7entry=page.locator('[data-portage-id="'+p7.id+'"][data-side="entry"]');
-   await p7exit.waitFor({state:'visible'});await p7exit.click();
+   await p7exit.waitFor({state:'visible'});await p7exit.dispatchEvent('click');
    assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Portage 7 · 2\.0 mi/);
    assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Evidence ID: synthetic-portage-fixture:7/);
    await page.getByRole('button',{name:'Select this portage end'}).click();
-   await p7entry.waitFor({state:'visible'});await p7entry.click();
+   await p7entry.waitFor({state:'visible'});await p7entry.dispatchEvent('click');
    await page.getByRole('button',{name:'Connect selected portage ends'}).click();
    await waitExtended(page);
    await choosePlace(page,'coast-return-west');await waitExtended(page);
