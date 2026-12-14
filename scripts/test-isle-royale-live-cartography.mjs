@@ -154,7 +154,7 @@ try{
       clusters:map.querySelectorAll('.planning-portage-cluster').length,
       npsCamps:map.querySelectorAll('.atlas-landmark.camp').length,
        campClusters:map.querySelectorAll('[data-campground-cluster]').length,
-       campRepresented:map.querySelectorAll('.atlas-landmark.camp').length+[...map.querySelectorAll('[data-campground-ids]')].reduce((n,e)=>n+e.dataset.campgroundIds.trim().split(/\\s+/).length,0),
+       campRepresented:map.querySelectorAll('.atlas-landmark.camp').length+[...map.querySelectorAll('[data-campground-ids]')].reduce((n,e)=>n+e.dataset.campgroundIds.trim().split(/\s+/).length,0),
       displacements:map.querySelectorAll('.planning-portage-leader,.planning-place-leader,.campground-reference-leader').length,
       sidebarVisible:getComputedStyle(document.querySelector('.sidebar')).display!=='none'};
     });
@@ -171,7 +171,7 @@ try{
     const expanded=await page.evaluate(()=>({portages:document.querySelectorAll('#map .planning-carry').length,
      campgroundPins:document.querySelectorAll('#map .atlas-landmark.camp').length,
       campgroundClusters:document.querySelectorAll('#map [data-campground-cluster]').length,
-      represented:document.querySelectorAll('#map .atlas-landmark.camp').length+[...document.querySelectorAll('#map [data-campground-ids]')].reduce((n,e)=>n+e.dataset.campgroundIds.trim().split(/\\s+/).length,0),
+      represented:document.querySelectorAll('#map .atlas-landmark.camp').length+[...document.querySelectorAll('#map [data-campground-ids]')].reduce((n,e)=>n+e.dataset.campgroundIds.trim().split(/\s+/).length,0),
      nearbyChoices:document.querySelectorAll('#map .planning-portage-cluster').length,
      leaderLines:document.querySelectorAll('#map .planning-portage-leader,#map .planning-place-leader,#map .campground-reference-leader').length}));
     assert.ok(expanded.portages+expanded.nearbyChoices>=1&&expanded.represented===36,'Zoom preserves portage approaches and selectable access to all 36 NPS camps: '+JSON.stringify(expanded));
