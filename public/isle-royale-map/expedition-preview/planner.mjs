@@ -432,7 +432,7 @@ function populatePlaces(){
  const options=matches.map(p=>{const option=document.createElement('option');option.value=p.id;option.textContent=placeName(p)+(p.trailOnly?' · trail only':p.kind==='dock'?' · dock':'');return option;});
  choice.replaceChildren(blank,...options);
  if(matches.some(p=>p.id===previous))choice.value=previous;
- $('place-count').textContent=matches.length+' place'+(matches.length===1?'':'s')+(input?' match your search':' available');
+ $('place-count').textContent=matches.length+' place'+(matches.length===1?'':'s')+(input?' match your search':' modeled choices');
  journeyUI.render();
 }
 function drawNetwork(){
