@@ -1,5 +1,3 @@
-import {loadInteriorRelease} from './interior-release.mjs';
-import {readOwnerReviewNetwork} from './owner-review-network.mjs';
 import {symbols} from './access-symbols.mjs';
 import {drawPlanningPlaces,renderDayRoutes} from './planning-symbols.mjs';
 import {installLandmarks} from './atlas-landmarks.mjs';
@@ -14,7 +12,9 @@ import {pickupCheck} from '../../assets/isle-royale-pickup-check.mjs';
 import {NOTICE,candidateIntent,editCandidateIntent,sketchGeoJSON,sketchGPX} from '../../assets/isle-royale-sketch-edit.mjs';
 let transport=null,weatherRequest=0,selectedPortage=null;
 const publicMode=location.pathname.includes('/expedition/')&&!location.pathname.includes('/expedition-preview/');
-const storageKey=publicMode?'isle-royale-planning-v1':new URLSearchParams(location.search).get('sketch')==='1'?'isle-royale-live-sketch-v1':'isle-royale-expedition-v1';
+const publicSketch=document.body.hasAttribute('data-paddle-planner');
+const params=publicSketch?new URLSearchParams('sketch=1'):new URLSearchParams(location.search);
+const storageKey=publicMode?'isle-royale-planning-v1':params.get('sketch')==='1'?'isle-royale-live-sketch-v1':'isle-royale-expedition-v1';
 let activePlan='A';
 const slotKey=slot=>storageKey+(slot==='B'?'-plan-b':'');
 let future=[],preserveDraft=true,editing=null,comparing=false,comparisonLayer=null;
@@ -22,7 +22,7 @@ const $=id=>document.getElementById(id),say=s=>{
  $('status').textContent=s;
  if($('full-map').open)$('full-status').textContent=s;
 };
-const params=new URLSearchParams(location.search),concept=params.get('concept'),rehearsalMode=!publicMode&&params.get('rehearsal')==='1';
+const concept=params.get('concept'),rehearsalMode=!publicMode&&params.get('rehearsal')==='1';
 const sketchMode=!publicMode&&!rehearsalMode&&params.get('sketch')==='1';
 let queuedSuggestion=null,previewData=null,loadNetwork=null;
 const candidateMode=()=>!!(network?.rehearsal||network?.sketch);
@@ -428,7 +428,7 @@ function focusMobileBoat(){
 }
 function updateMobilePlanner(phase,{hasPlaces=false}={}){
  const button=$('mobile-planner-action');
- button.hidden=phase==='evidence'||phase==='days'||(publicMode&&phase==='load');
+ button.hidden=phase==='evidence'||phase==='days'||((publicMode||publicSketch)&&phase==='load');
  $('mobile-day-status').hidden=phase!=='days';
  $('trip-days-title').hidden=phase!=='days';
  if(phase==='evidence')return;
@@ -658,7 +658,7 @@ try{
  // Reference layer must never prevent startup of the underlying routing editor.
  installLandmarks(L,map,{panel:$('landmark-detail'),landmarkState:$('landmark-state'),toggle:$('landmark-toggle'),directory:$('atlas-portage-directory'),campDirectory:$('atlas-campground-directory'),onPoint:(p)=>{autoExpand(p.point);if($('full-map').open)$('full-status').textContent=p.name+' · Reference only. Landing access unverified.';},onCamp:(record,marker)=>showCamp(record,marker)}).then(a=>{landmarks=a;if(network)a.setNetwork(network);render();}).catch(()=>{$('landmark-state').textContent='Island references unavailable';$('landmark-state').dataset.state='unavailable';$('landmark-toggle').disabled=true;$('campground-directory-state').textContent='Official campground inventory unavailable. See the NPS campground table.';});
  // Research-only overlay is served by the evidence harness, never a routable bundle.
- const evidenceMode=publicMode?null:new URLSearchParams(location.search).get('evidence');
+ const evidenceMode=publicMode?null:params.get('evidence');
  if(['pilot','five-day'].includes(evidenceMode)){
   updateMobilePlanner('evidence');
   const res=await fetch('./pilot-review-map.geojson');
@@ -707,7 +707,7 @@ try{
   // Skip interactive route initialization entirely in evidence mode.
  } else {
  if(rehearsalMode){const warning=document.createElement('p');warning.className='notice';warning.id='rehearsal-warning';warning.textContent='Geographic rehearsal only. Landings and campground approaches are unresolved; route gaps are not drawn. No public route or export.';document.querySelector('.trip-core').prepend(warning);$('availability').textContent='Load the candidate rehearsal artifact (not an accepted network).';$('save-state').textContent='Rehearsal is temporary and cannot be saved or exported.';}
- const response=await fetch('../data/official-portages-2026.json');if(!response.ok)throw Error('Official portage table unavailable');official=await response.json();
+ const response=await fetch(new URL('../data/official-portages-2026.json',import.meta.url));if(!response.ok)throw Error('Official portage table unavailable');official=await response.json();
 loadNetwork=function(candidate){routeMode=true;editMap=false;selectedPortage=null;const compiled=compilePaddleNetwork(candidate,official,{rehearsal:rehearsalMode,sketch:sketchMode,planning:publicMode||candidate.purpose==='accepted-planning-not-navigation'});if(trip.days.length&&!window.confirm('Replace current draft with a new geographic network?'))return false;bundle=candidate;network=compiled;editing=null;clearCamps();trip=newTrip(prefs(),{rehearsal:compiled.rehearsal,sketch:compiled.sketch,planning:compiled.planning});dayFocus=null;past=[];future=[];preserveDraft=true;drawNetwork();$('availability').textContent=(network.sketch?'Candidate-only planning sketch · no geographic acceptance':network.planning?'Development planning preview loaded · not production approval':'Development network loaded')+' · '+network.revision;startWorker();return true;};
  $('network').onchange=async()=>{try{const f=$('network').files[0];if(publicMode||sketchMode||!f||f.size>15000000)throw Error('Network file missing or too large');loadNetwork(JSON.parse(await f.text()));}catch(e){say('Network not accepted: '+e.message);}};
 map.on('click',e=>{if(!loaded||pending)return;if(!routeMode&&!editing){if(!editMap)autoExpand(e.latlng);return;}if(selectedPortage){say('Click the opposite endpoint marker of the selected portage, or cancel the selection.');return;}try{const point=pointAt(e.latlng);autoExpand(point.point);go(point);}catch(e){say(e.message);}});
@@ -791,14 +791,14 @@ $('cancel').onclick=()=>{editing=null;selectedPortage=null;clearComparison();if(
   $('network-panel').hidden=true;$('network').disabled=true;
   $('mobile-coverage').textContent='Interior planning coverage only. Approaches are approximate; portage gaps are not drawn. Confirm actual landings, permits and conditions. Chippewa is not routed.';
   const warning=document.createElement('p');warning.className='notice';warning.textContent='Planning estimates, not navigation. Confirm water access and campground availability independently. Mapped paddle mileage and published carry lengths omit access gaps.';document.querySelector('.trip-core').prepend(warning);
-  try{loadNetwork(await loadInteriorRelease());}catch(e){say('Routing unavailable: '+e.message);$('route-hint').textContent='Verified planning data unavailable; no route will be invented.';$('mobile-planner-action').hidden=true;}
+  try{loadNetwork(await (await import('./interior-release.mjs')).loadInteriorRelease());}catch(e){say('Routing unavailable: '+e.message);$('route-hint').textContent='Verified planning data unavailable; no route will be invented.';$('mobile-planner-action').hidden=true;}
  }else if(sketchMode){
   $('network-panel').hidden=true;$('network').disabled=true;
   $('mobile-coverage').textContent='Live sketch · landings unverified.';
   $('save-state').textContent='Live sketches stay on this device. Export a planning estimate, never a navigation route.';
   try{const data=await getCoastalPreview();loadNetwork(data.bundle);}catch(e){say('Candidate coastal evidence unavailable: '+e.message+'; no route invented.');}
  }else if(rehearsalMode&&params.get('demo')==='1'){
-  try{loadNetwork(await readOwnerReviewNetwork());$('mobile-coverage').textContent='Interior experience rehearsal. Candidate landings and access remain unverified. Chippewa is excluded; this is not a navigation or trip release.';$('rehearsal-warning').textContent='Owner inspection: real source geography, unverified landings and campground approaches. Chippewa connector and pickup excluded. No navigation, save or export.';}catch(e){say('Demo could not load: '+e.message+'. Use the local rehearsal file.');}
+  try{loadNetwork(await (await import('./owner-review-network.mjs')).readOwnerReviewNetwork());$('mobile-coverage').textContent='Interior experience rehearsal. Candidate landings and access remain unverified. Chippewa is excluded; this is not a navigation or trip release.';$('rehearsal-warning').textContent='Owner inspection: real source geography, unverified landings and campground approaches. Chippewa connector and pickup excluded. No navigation, save or export.';}catch(e){say('Demo could not load: '+e.message+'. Use the local rehearsal file.');}
  }
  }
 }catch(e){say(e.message);}
