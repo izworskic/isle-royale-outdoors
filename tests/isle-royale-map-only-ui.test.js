@@ -35,6 +35,11 @@ test('map fills the viewport and all map locations remain anchored to their real
  assert.match(markers,/iconSize:\[27,24\]/);
  assert.match(markers,/m\.setLatLng\(p\.point\)/);
  assert.match(landmarks,/e\.marker\.setLatLng\(e\.point\)/);
+  assert.match(landmarks,/campGroups=L\.layerGroup\(\)\.addTo\(map\)/);
+  assert.match(landmarks,/dataset\.campgroundChoiceId=String\(e\.id\)/);
+  assert.match(landmarks,/marker=L\.marker\(anchor,/);
+  assert.match(css,/body\[data-concept=atlas\]\[data-layout="full"\] \.work\{/);
+  assert.match(css,/grid-template-areas:"side" "map"/);
  assert.doesNotMatch(markers,/planning-portage-leader|planning-place-leader/);
  assert.doesNotMatch(landmarks,/campground-reference-leader/);
  assert.doesNotMatch(markers,/containerPointToLatLng\(L\.point\(target/,'Do not move icons to free screen cells');
@@ -58,7 +63,10 @@ test('overview replaces dense portage stickers with source-anchored zoom control
  assert.match(markers,/m\.setLatLng\(p\.point\)/);
  assert.match(markers,/pin\.on\('click',\(\)=>\{/);
  assert.match(markers,/map\.setView\(representative\.p\.point/);
- assert.match(landmarks,/sparseOverview&&!overview\.has\(e\.name\)/);
+ assert.match(landmarks,/visibleCamps=entries\.filter\(e=>e\.kind==='camp'&&bounds\.contains\(e\.point\)\)/);
+  assert.match(landmarks,/if\(match&&match\.dist<52\)/);
+  assert.match(landmarks,/dataset\.campgroundCluster/);
+  assert.match(landmarks,/onCamp\(camps\.get\(campgroundKey\(e\.name\)\),e\.marker\)/);
  assert.match(css,/\.planning-portage-cluster\{/);
  assert.doesNotMatch(markers,/planning-portage-leader|planning-place-leader/);
  assert.doesNotMatch(landmarks,/campground-reference-leader/);
