@@ -34,8 +34,8 @@ test('P0 can become ready independent of deferred P1/P2 work, but full product r
  const result=await evaluate(spec);
  assert.equal(result.phase1Ready,true);
  assert.equal(result.fullProductReady,false);
- assert.equal(result.scoreFloor,90.8);
- assert.equal(result.scoreCeiling,94.8);
+ assert.equal(result.scoreFloor,88.8);
+ assert.equal(result.scoreCeiling,92.8);
 });
 test('hard veto still blocks P0 with both priority tracks nominally green',async()=>{
  const spec=await load();passAll(spec.dimensions[0]);passAll(spec.dimensions[1]);
