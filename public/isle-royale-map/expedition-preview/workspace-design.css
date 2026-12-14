@@ -405,3 +405,57 @@ html:has(#full-map[open]){overflow:hidden}
 .campground-info .camp-actions button {flex:1 1 auto;min-height:44px;padding:8px 10px;background:#095e53;color:white;border:1px solid #095e53;border-radius:8px;font:600 14px/1.25 system-ui;cursor:pointer}
 .campground-info .camp-actions button+button {background:#edf7f3;color:#07483e}
 .campground-info .camp-actions select {width:100%;min-height:44px}
+
+/* Guided expedition rail: one obvious next action without restricting map-first planning. */
+.journey{
+ display:grid;gap:10px;margin:11px 0 15px;padding:16px;
+ border:1px solid #b7c9b8;border-radius:13px;
+ background:linear-gradient(150deg,#eef3e9 0%,#f9f8f0 76%);
+ box-shadow:0 3px 14px #15382d0d;
+}
+.journey-heading .eyebrow{color:#466c5a;margin:0 0 4px}
+.journey-heading h3{margin:0;font:500 clamp(21px,2vw,26px)/1.2 Georgia,serif;letter-spacing:-.025em;color:#193d31}
+.journey-steps{list-style:none;padding:0;margin:1px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.journey-steps li{
+ display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;
+ padding:9px 2px 8px;border:1px solid #d5dfd2;border-radius:8px;background:#fffefabf;
+ text-align:center;color:#63766a;font-size:10px;font-weight:750;line-height:1.15
+}
+.journey-steps li span{display:grid;place-items:center;width:23px;height:23px;border:1px solid #a6b7a9;border-radius:50%;font-size:11px;font-weight:800;background:#fff}
+.journey-steps li[data-state=current]{background:#e0ede1;color:#194635;border-color:#65947c}
+.journey-steps li[data-state=current] span{background:#183e30;color:#fff;border-color:#183e30}
+.journey-steps li[data-state=complete]{color:#2a6148}
+.journey-steps li[data-state=complete] span{background:#d7e9d7;border-color:#709a7e}
+.journey-help{margin:0;color:#2e4a3b;font-size:13px;line-height:1.48;min-height:39px}
+.journey-chooser{margin:0;padding:0;border:0}
+.journey-chooser>summary{
+ display:block;min-height:44px;margin:0!important;padding:11px 12px;
+ border:1px solid #b4c5b5;border-radius:8px;background:#fffdfa;
+ font-size:13px;font-weight:750;list-style:none
+}
+.journey-chooser>summary::after{content:"⌄";float:right;color:#567263;font-size:17px;line-height:1}
+.journey-chooser[open]>summary{border-radius:8px 8px 0 0;background:#f7f9f4}
+.journey-chooser[open]>summary::after{content:"⌃"}
+.journey-chooser>summary::-webkit-details-marker{display:none}
+.journey-chooser>label,.journey-chooser>#place-count,.journey-chooser>#go-place{margin-left:10px;margin-right:10px}
+.journey-chooser[open]{border:1px solid #b9cbb9;border-radius:8px;background:#fffefb}
+.journey-chooser[open]>summary{border:0;border-bottom:1px solid #dce5da}
+.journey-chooser #place-filter,.journey-chooser #place-choice{background:#fff;min-height:44px;border-color:#9db5a5}
+.journey-chooser #place-count{margin-top:2px;margin-bottom:2px}
+.journey-chooser #go-place{width:calc(100% - 20px);margin-top:4px;margin-bottom:10px;border-color:#72927c;background:#f3f8f0;color:#234b38}
+.journey-actions{display:grid;gap:7px}
+#journey-primary{width:100%;min-height:52px;padding:10px 12px;font-size:14px;font-weight:800;letter-spacing:.005em}
+#journey-primary:disabled{opacity:.6}
+#journey-secondary{width:100%;min-height:44px;background:transparent;border:1px solid #afc3b3;color:#245544}
+.journey-caveat{margin:0;padding-top:7px;border-top:1px solid #d7e2d5;color:#566c5c;font-size:11px;line-height:1.45}
+.journey~.expedition-brief #brief-action{display:none}
+@media(max-width:800px){
+ .journey{padding:12px;margin:8px 0 12px;gap:9px;border-radius:10px}
+ .journey-heading h3{font-size:22px}
+ .journey-steps{gap:4px}
+ .journey-steps li{font-size:9.5px;padding:8px 1px}
+ .journey-help{font-size:12px;min-height:0}
+ #journey-primary{min-height:50px}
+ body[data-concept=atlas] #journey,body[data-concept=atlas] #places-panel{scroll-margin-top:180px}
+}
+@media print{.journey{display:none!important}}
