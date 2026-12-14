@@ -353,7 +353,10 @@ try{
    await groupChoice.focus();await groupChoice.press('Enter');
    assert.equal((await page.locator('.leaflet-popup-content .campground-info-title').innerText()).trim(),choiceName+' · Campground');
    assert.equal(await saved(page),null);
-   await page.locator('.leaflet-popup-close-button').click();
+   // Leaflet briefly retains the group popup during its closing transition.
+   // Verify the old close control is gone before clicking the selected camp popup.
+   await page.waitForFunction(()=>document.querySelectorAll('.leaflet-popup').length===1,null,{timeout:5000});
+   await page.locator('.leaflet-popup').filter({has:page.locator('.campground-info-title')}).locator('.leaflet-popup-close-button').click();
    await selectCamp(campRecords.find(p=>p.name==='Rock Harbor'));
    await page.screenshot({path:out+'/campground-info-'+width+'.png'});
    await page.locator('.leaflet-popup-close-button').click();
