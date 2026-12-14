@@ -102,6 +102,58 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
     }
     return;
    }
+   if(document.body.dataset.layout==='map-first'){
+    // At lake scale, exact source coordinates can still overlap. Consolidate
+    // only the intersecting touch targets. A tap presents a tiny choice list:
+    // no marker is relocated and no fictional path is drawn.
+    for(const {p,m} of portMarkers){m.setLatLng(p.point);if(portGroup.hasLayer(m))portGroup.removeLayer(m);}
+    const bunches=[],distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+    for(const item of portMarkers.filter(({p})=>visible(p.point))){
+     const xy=map.latLngToContainerPoint(item.p.point);
+     const nearest=bunches.map((b,i)=>({i,d:distance(xy,b.center)})).sort((a,b)=>a.d-b.d)[0];
+     if(nearest&&nearest.d<42){
+      const bunch=bunches[nearest.i],n=bunch.items.length;
+      bunch.center={x:(bunch.center.x*n+xy.x)/(n+1),y:(bunch.center.y*n+xy.y)/(n+1)};
+      bunch.items.push(item);
+     }else bunches.push({center:xy,items:[item]});
+    }
+    for(const bunch of bunches){
+     if(bunch.items.length===1){portGroup.addLayer(bunch.items[0].m);continue;}
+     const representative=bunch.items.slice().sort((a,b)=>distance(map.latLngToContainerPoint(a.p.point),bunch.center)-distance(map.latLngToContainerPoint(b.p.point),bunch.center))[0];
+     const count=bunch.items.length,carriers=new Set(bunch.items.map(x=>x.port.number)).size;
+     const label=carriers===1?'P'+representative.port.number+' · 2 ends':carriers+' carries';
+     const marker=L.marker(representative.p.point,{
+      keyboard:true,bubblingMouseEvents:false,zIndexOffset:1260,
+      title:count+' nearby modeled portage endpoints · tap to choose',
+      icon:L.divIcon({className:'planning-portage-cluster',html:esc(label),iconSize:[78,30],iconAnchor:[39,15]})
+     });
+     marker.on('add',()=>{
+      const el=marker.getElement();if(el){
+       el.dataset.portageCluster=String(count);
+       el.setAttribute('role','button');
+       el.setAttribute('aria-label',count+' nearby modeled approaches. Tap to choose the intended portage endpoint.');
+      }
+     });
+     marker.on('click',()=>{
+      const contents=document.createElement('div'),title=document.createElement('strong'),note=document.createElement('p');
+      title.textContent='Which portage endpoint?';
+      note.textContent='Modeled approaches only; landings are not verified.';
+      contents.append(title,note);
+      for(const item of bunch.items){
+       const button=document.createElement('button');
+       button.type='button';
+       const area=item.p.areaId??network.waters.get(item.p.waterId)?.name??'mapped area';
+       button.textContent='P'+item.port.number+' · '+area+(item.side==='area'?' · choose water points':' · '+item.side);
+       button.style.cssText='display:block;width:100%;min-height:44px;margin-top:5px;text-align:left';
+       button.onclick=()=>{map.closePopup();onPortage(item.port,item.side,item.m);};
+       contents.append(button);
+      }
+      L.popup({maxWidth:270,className:'portage-end-choice'}).setLatLng(representative.p.point).setContent(contents).openOn(map);
+     });
+     marker.addTo(overviewGroup);
+    }
+    return;
+   }
    for(const {p,m,port,side} of portMarkers){
     m.setLatLng(p.point);
     // At island overview, two ends of the same carry may occupy one icon:
