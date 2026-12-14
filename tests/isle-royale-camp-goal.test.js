@@ -40,7 +40,7 @@ test('the second carry endpoint remains a distinct mandatory human action',async
  assert.equal(first.action,'goalPortage');
  const second=journeyDecision({loaded:true,started:true,selectedPortage:true,portageNumber:11});
  assert.equal(second.action,'confirmPortage');
- assert.match(second.message,/unverified landings/);
+ assert.match(second.message,/not verified landings/);
  assert.equal(journeyDecision({loaded:true,started:true,selectedPortage:true,portageManual:true}).action,'map');
  assert.equal(journeyDecision({loaded:true,started:true,legs:1,goal:{kind:'camp',name:'Destination Camp'}}).action,'goalCamp');
  assert.equal(journeyDecision({loaded:true,started:true,legs:1,goal:{kind:'unconnected',name:'Destination Camp'}}).action,'map');
