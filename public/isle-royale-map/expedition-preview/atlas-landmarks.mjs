@@ -53,7 +53,10 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
   // Every NPS campsite stays anchored at its own source coordinate. At dense
   // scale one group button replaces hit-target overlap; its popup offers
   // individual choices with their actual NPS record IDs, not moved pins.
-  const visibleCamps=entries.filter(e=>e.kind==='camp');
+  // Island overview keeps seven major references; the full 36-site NPS
+  // inventory remains in the directory and expands on geographic zoom.
+  const sparseOverview=zoom<=11;
+  const visibleCamps=entries.filter(e=>e.kind==='camp'&&(!sparseOverview||overview.has(e.name)));
   const groups=[],distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   for(const e of visibleCamps.sort((a,b)=>a.name.localeCompare(b.name))){
    const xy=map.latLngToContainerPoint(e.point);
