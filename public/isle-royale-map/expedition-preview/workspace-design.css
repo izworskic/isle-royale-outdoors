@@ -437,6 +437,18 @@ body[data-layout="map-first"] #mobile-effort{display:none!important}
 body[data-layout="map-first"] .landmark-detail:not([hidden]){
  padding:10px 16px;background:#f6f8f0;border-top:1px solid #d4e0d6
 }
+/* The preexisting desktop atlas fills the window *minus* its old toolbars.
+   When toolbars disappear, do not let the flexible map stretch and scatter
+   screen-space portage icons: retain the former canvas height. */
+@media(min-width:801px){
+ body[data-concept=atlas][data-layout="map-first"] .map-wrap{
+  display:block;height:auto;max-height:none
+ }
+ body[data-concept=atlas][data-layout="map-first"] .map-wrap>.map-stage #map{
+  height:clamp(420px,calc(100dvh - 414px),900px)
+ }
+}
+body[data-concept=atlas][data-layout="map-first"]{padding-bottom:0}
 @media(max-width:800px){
  .masthead-links{gap:7px}
  #controls-toggle{font-size:12px;min-height:40px;padding:5px 9px}
