@@ -48,3 +48,15 @@ test('tapping an existing campground commits only through the old editor',()=>{
  assert.match(js,/main\.onclick=\(\)=>\$\('next'\)\.click\(\)/);
  assert.match(js,/undo\.disabled=\$\('undo'\)\.disabled/);
 });
+
+test('overview replaces dense portage stickers with source-anchored zoom controls',()=>{
+ assert.match(markers,/overviewGroup=L\.layerGroup\(\)\.addTo\(group\)/);
+ assert.match(markers,/const sparseOverview=document\.body\.dataset\.layout==='map-first'&&zoom<=11/);
+ assert.match(markers,/m\.setLatLng\(p\.point\)/);
+ assert.match(markers,/pin\.on\('click',\(\)=>\{/);
+ assert.match(markers,/map\.setView\(representative\.p\.point/);
+ assert.match(landmarks,/sparseOverview&&!overview\.has\(e\.name\)/);
+ assert.match(css,/\.planning-portage-cluster\{/);
+ assert.doesNotMatch(markers,/planning-portage-leader|planning-place-leader/);
+ assert.doesNotMatch(landmarks,/campground-reference-leader/);
+});
