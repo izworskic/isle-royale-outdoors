@@ -85,18 +85,18 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
      const width=count===1?36:77;
      const pin=L.marker(representative.p.point,{
       keyboard:true,bubblingMouseEvents:false,zIndexOffset:1250,
-      title:count===1?'Portage '+representative.port.number+' · zoom to inspect':count+' published portages nearby · zoom to choose',
+      title:count===1?'Portage '+representative.port.number+' · approach unverified':count+' published portages nearby · zoom to modeled approaches',
       icon:L.divIcon({className:'planning-portage-cluster',html:esc(label),iconSize:[width,30],iconAnchor:[width/2,15]})
      });
      pin.on('add',()=>{
       const el=pin.getElement();if(el){
        el.dataset.portageCluster=String(count);
        el.setAttribute('role','button');
-       el.setAttribute('aria-label',count+' published portage'+(count===1?'':'s')+' nearby. Zoom to choose the exact location.');
+       el.setAttribute('aria-label',count+' published portage'+(count===1?'':'s')+' nearby. Zoom to inspect modeled approaches; landing access unverified.');
       }
      });
      pin.on('click',()=>{
-      map.setView(representative.p.point,Math.max(12,map.getZoom()+2),{animate:false});
+      map.setView(representative.p.point,Math.max(14,map.getZoom()+3),{animate:false});
      });
      pin.addTo(overviewGroup);
     }
