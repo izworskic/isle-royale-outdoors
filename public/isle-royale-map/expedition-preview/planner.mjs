@@ -443,7 +443,15 @@ function drawNetwork(){
   }
  }
  for(const p of network.ports.values())L.polyline(p.geometry,{color:'#a36b2f',weight:3,dashArray:'6 5',interactive:false}).addTo(base);
- planningSymbols=drawPlanningPlaces(L,map,base,network,{onPlace:(point,marker)=>{if(point.kind==='campground')showCamp(landmarks?.lookup(point.name),marker,point);else{autoExpand(point.point);go(point);}},onPortage:(port,side,marker)=>{
+ planningSymbols=drawPlanningPlaces(L,map,base,network,{onPlace:(point,marker)=>{
+    if(document.body.dataset.layout==='map-first'&&point.kind==='campground'&&loaded&&!pending&&!trip.finished&&!current()?.ended&&!editing&&!comparing&&!selectedPortage){routeMode=true;editMap=false;chooseCamp(point);return;}
+    if(point.kind==='campground')showCamp(landmarks?.lookup(point.name),marker,point);
+    else{autoExpand(point.point);go(point);}
+   },onPortage:(port,side,marker)=>{
+   if(document.body.dataset.layout==='map-first'&&side!=='area'&&map.getZoom()>11){
+    const point=port[side],other=port[side==='entry'?'exit':'entry'];
+    routeMode=true;editMap=false;selectPortageEnd(port,point,other);return;
+   }
   if(side==='area'||(network.sketch&&map.getZoom()<=11&&!selectedPortage)){
    showCarry(port.officialPortageId??port.id);return;
   }
@@ -876,7 +884,13 @@ try{
  createAtlas(L,map,{map:$('map'),buttons:document.querySelectorAll('[data-basemap]'),state:$('basemap-state'),retry:$('retry-basemap'),island:$('fit-island')});base=L.featureGroup().addTo(map);lines=L.layerGroup().addTo(map);comparisonLayer=L.layerGroup().addTo(map);
  $('fit-interior').onclick=()=>map.fitBounds([[47.986,-88.815],[48.109,-88.626]],{padding:[20,20],maxZoom:13,animate:false});
  // Reference layer must never prevent startup of the underlying routing editor.
- installLandmarks(L,map,{panel:$('landmark-detail'),landmarkState:$('landmark-state'),toggle:$('landmark-toggle'),directory:$('atlas-portage-directory'),onCarry:showCarry,campDirectory:$('atlas-campground-directory'),onPoint:(p)=>{autoExpand(p.point);if($('full-map').open)$('full-status').textContent=p.name+' · Reference only. Landing access unverified.';},onCamp:(record,marker)=>showCamp(record,marker)}).then(a=>{landmarks=a;if(network)a.setNetwork(network);render();}).catch(()=>{$('landmark-state').textContent='Island references unavailable';$('landmark-state').dataset.state='unavailable';$('landmark-toggle').disabled=true;$('campground-directory-state').textContent='Official campground inventory unavailable. See the NPS campground table.';});
+ installLandmarks(L,map,{panel:$('landmark-detail'),landmarkState:$('landmark-state'),toggle:$('landmark-toggle'),directory:$('atlas-portage-directory'),onCarry:showCarry,campDirectory:$('atlas-campground-directory'),onPoint:(p)=>{autoExpand(p.point);if($('full-map').open)$('full-status').textContent=p.name+' · Reference only. Landing access unverified.';},onCamp:(record,marker)=>{
+   if(document.body.dataset.layout==='map-first'&&loaded&&!pending&&!trip.finished&&!current()?.ended&&!editing&&!comparing&&!selectedPortage&&network){
+    const point=candidateCampApproach(network,record);
+    if(point){routeMode=true;editMap=false;chooseCamp(point);return;}
+   }
+   showCamp(record,marker);
+  }}).then(a=>{landmarks=a;if(network)a.setNetwork(network);render();}).catch(()=>{$('landmark-state').textContent='Island references unavailable';$('landmark-state').dataset.state='unavailable';$('landmark-toggle').disabled=true;$('campground-directory-state').textContent='Official campground inventory unavailable. See the NPS campground table.';});
  // Research-only overlay is served by the evidence harness, never a routable bundle.
  const evidenceMode=publicMode?null:params.get('evidence');
  if(['pilot','five-day'].includes(evidenceMode)){
