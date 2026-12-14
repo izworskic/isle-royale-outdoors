@@ -1,4 +1,5 @@
 import {symbols} from './access-symbols.mjs';
+import {createJourneyUI} from './journey-ui.mjs';
 import {drawPlanningPlaces,renderDayRoutes} from './planning-symbols.mjs';
 import {installLandmarks} from './atlas-landmarks.mjs';
 import {candidateCampApproach,campgroundDetails} from './campground-details.mjs';
@@ -54,7 +55,7 @@ function saveDraft(){
  try{const doc=JSON.stringify(network.sketch?candidateIntent(trip,network.revision):snapshotTrip(trip,network.revision));if(doc.length>2500000)throw Error('Large draft');localStorage.setItem(slotKey(activePlan),doc);$('save-state').textContent='Draft saved on this device.';return true;}
  catch{$('save-state').textContent='Local save unavailable. Export a trip file to keep your work.';return false;}
 }
-function apply(next,{focus=null}={}){dayFocus=focus;editing=null;selectedPortage=null;clearCamps();past.push(trip);if(past.length>100)past.shift();future=[];trip=next;if(trip.days.length||!preserveDraft){preserveDraft=false;saveDraft();}render();}
+function apply(next,{focus=null}={}){dayFocus=focus;editing=null;selectedPortage=null;clearCamps();past.push(trip);if(past.length>100)past.shift();future=[];trip=next;if($('place-choice'))$('place-choice').value='';if(trip.days.length||!preserveDraft){preserveDraft=false;saveDraft();}render();}
 function syncPace(){for(const [k,v] of Object.entries(trip.prefs))if($(k))$(k).value=v;}
 function requestRestore(doc){
  if(!loaded||pending||network.rehearsal)return;
@@ -421,6 +422,19 @@ function manualTap(point){
  say('P'+choice.number+' added · '+fact.miles.toFixed(1)+' mi published carry. Trail and access gaps omitted.');
 }
 
+function populatePlaces(){
+ if(!network)return;
+ const input=$('place-filter').value.trim().toLocaleLowerCase(),choice=$('place-choice'),previous=choice.value;
+ const matches=[...network.places.values(),...network.trailStops.values()]
+  .sort((a,b)=>a.name.localeCompare(b.name))
+  .filter(p=>!input||placeName(p).toLocaleLowerCase().includes(input)||p.kind?.toLocaleLowerCase().includes(input));
+ const blank=document.createElement('option');blank.value='';blank.textContent=matches.length?'Select a campground or dock…':'No matching places';
+ const options=matches.map(p=>{const option=document.createElement('option');option.value=p.id;option.textContent=placeName(p)+(p.trailOnly?' · trail only':p.kind==='dock'?' · dock':'');return option;});
+ choice.replaceChildren(blank,...options);
+ if(matches.some(p=>p.id===previous))choice.value=previous;
+ $('place-count').textContent=matches.length+' place'+(matches.length===1?'':'s')+(input?' match your search':' available');
+ journeyUI.render();
+}
 function drawNetwork(){
  if(network.sketch){
   network.manualMarkers=[...network.manualCarries.values()].map(p=>({...p,point:carryAreas[p.number].center}));
@@ -430,7 +444,7 @@ function drawNetwork(){
 
  planningSymbols?.dispose();base.clearLayers();
  $('places-panel').querySelector('summary').textContent='Choose a campground or dock';
- $('place-choice').replaceChildren(...[...network.places.values(),...network.trailStops.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=placeName(p)+(p.trailOnly?' · trail only':p.kind==='dock'?' · dock':'');return o;}));
+ populatePlaces();
  for(const w of network.waters.values()){
   const polygons=Array.isArray(w.polygons)?w.polygons:[{rings:w.rings??[]}],projected=w.coordinateSystem==='EPSG:32616'&&typeof w.projection?.inverse==='function',hasArtificial=Array.isArray(w.artificialEdges)&&w.artificialEdges.length>0;
   for(const polygon of polygons){
@@ -591,6 +605,15 @@ function focusMobileBoat(){
  markMobileSection('mobile-nav-boat');
  focusPlannerTarget($('transport-edit').querySelector('summary'));
 }
+const journeyUI=createJourneyUI({
+ state:()=>{
+  const d=current();
+  return {loaded,pending:!!pending,selectedPortage:!!selectedPortage,started:!!d,legs:d?.legs.length??0,
+   atCamp:last()?.kind==='campground',ended:!!d?.ended,finished:!!trip.finished,
+   canFindCamps:!$('find-camps').disabled,endpointId:last()?.id};
+ },
+ focus:focusPlannerTarget,boat:focusMobileBoat,announce:say,markMobileSection
+});
 function updateMobilePlanner(phase,{hasPlaces=false}={}){
  const button=$('mobile-planner-action');
  button.hidden=phase==='evidence'||phase==='days'||((publicMode||publicSketch)&&phase==='load');
@@ -812,7 +835,7 @@ $('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','
    }
    block.append(buttons);editBody.append(block);}}
  if(editBody.childElementCount)a.append(editDisclosure);
- return a;}));$('summary').textContent=total.toFixed(2)+' mi · '+duration(hours);updateExpeditionBrief(rows,selected);syncFullMap();
+ return a;}));$('summary').textContent=total.toFixed(2)+' mi · '+duration(hours);updateExpeditionBrief(rows,selected);journeyUI.render();syncFullMap();
 }
 try{
  for(const el of document.querySelectorAll('[data-symbol]'))el.innerHTML=symbols[el.dataset.symbol]??'';
@@ -887,7 +910,7 @@ map.on('click',e=>{if(!loaded||pending)return;
  $('rest-day').onclick=()=>{try{apply(restDay(trip));say(network.sketch?'Candidate rest day recorded. Overnight access is not verified.':'Rest day recorded at this campground. Check stay limits before travelling.');}catch(e){say(e.message);}};
  $('return-start').onclick=()=>{try{const q=returnStart(trip);routeMode=true;editMap=false;go(q.to);}catch(e){say(e.message);}};
  $('route-overview').onclick=()=>{if(dayFocus===-1||trip.finished&&dayFocus===null){dayFocus=trip.days.length-1;const d=trip.days.at(-1),pts=d.legs.flatMap(l=>l.geometry).concat(d.waypoints.map(w=>w.point));if(pts.length)fitTripPoints(pts);}else{dayFocus=-1;$('fit-route').click();}render();};
- $('go-place').onclick=()=>{const id=$('place-choice').value,p=network?.places.get(id)??network?.trailStops.get(id);if(p)network.sketch&&!comparing?chooseCamp(p):go(p);};
+ $('go-place').onclick=()=>{const id=$('place-choice').value,p=network?.places.get(id)??network?.trailStops.get(id);if(p)network.sketch&&!comparing?chooseCamp(p):go(p);else say('Select a campground or dock before starting or extending your trip.');};
  $('fit-route').onclick=()=>{const points=trip.days.flatMap(d=>d.legs.flatMap(l=>l.geometry).concat(d.waypoints.map(w=>w.point)));if(points.length){fitTripPoints(points);if(!$('full-map').open&&matchMedia('(max-width:800px)').matches&&$('map').getBoundingClientRect().bottom>$('mobile-section-nav').getBoundingClientRect().top)focusPlannerTarget($('map'));}else {const b=L.latLngBounds([]);for(const layer of base.getLayers())if(typeof layer.getBounds==='function')b.extend(layer.getBounds());if(b.isValid())map.fitBounds(b,{padding:[20,20]});}};
 $('cross').onclick=()=>{try{if(!loaded||pending||!last())return;routeMode=true;editMap=false;const port=[...network.ports.values()].find(p=>p.officialPortageId===$('portage').value);if(!port)throw Error('Choose a published portage.');if(physicalWaterId(port.entry)===physicalWaterId(port.exit)){showCarry(port.officialPortageId);return;}const side=physicalWaterId(last())===physicalWaterId(port.entry)?'entry':physicalWaterId(last())===physicalWaterId(port.exit)?'exit':null;if(!side)throw Error('Paddle to one of this portage’s two approach waters first.');selectPortageEnd(port,port[side],port[side==='entry'?'exit':'entry']);}catch(e){say(e.message);}};
  $('confirm-portage-end').onclick=()=>{if(!selectedPortage||pending)return;const p=network.ports.get(selectedPortage.id);if(!p)return;const side=p.entry.id===selectedPortage.otherEndId?'entry':'exit';selectPortageEnd(p,p[side],p[side==='entry'?'exit':'entry']);};
@@ -928,6 +951,8 @@ $('cancel').onclick=()=>{editing=null;selectedPortage=null;clearComparison();if(
   }catch(e){if(token===weatherRequest)box.textContent='Regional forecast unavailable. Use the official forecast links; no calm-water assumption has been made.';}
   finally{if(token===weatherRequest)$('weather-load').disabled=false;}
  };
+ $('place-filter').oninput=populatePlaces;
+ $('place-choice').onchange=()=>journeyUI.render();
  $('mobile-logistics').onclick=focusMobileBoat;
  $('mobile-nav-boat').onclick=focusMobileBoat;
  $('mobile-nav-route').onclick=()=>{markMobileSection('mobile-nav-route');focusPlannerTarget($('route-toolbar'));};
