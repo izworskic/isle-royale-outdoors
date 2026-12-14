@@ -235,9 +235,9 @@ try{
   });
   await scenario('guided-camp-portage-next-day',viewport,async page=>{
    await start(page);
-   assert.match(await page.locator('#journey-primary').innerText(),/Choose next stop/);
+   assert.match(await page.locator('#journey-primary').innerText(),/Find first campsite/);
    await page.locator('#remaining').fill('24');
-   await page.locator('#find-camps').click();
+   await page.locator('#journey-primary').click();
    await page.waitForFunction(()=>/Camp travel estimates ready|Camp search not available/.test(document.querySelector('#status').textContent));
    assert.match(await page.locator('#status').innerText(),/Camp travel estimates ready/);
    const camp=page.locator('#camp-results article[data-camp-id="camp"]');
