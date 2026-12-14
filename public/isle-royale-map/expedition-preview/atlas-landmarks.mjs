@@ -10,7 +10,8 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  if(ref.schemaVersion!==1||!Array.isArray(ref.points)||ref.points.length!==38||!Array.isArray(official.portages)||official.portages.length!==16)throw Error('Invalid atlas reference inventory');
  const camps=campgroundInventory(ref);
  const pane=map.createPane('atlasReferencePane');pane.style.zIndex=390;
- const campPane=map.createPane('atlasCampgroundPane');campPane.style.zIndex=705;
+ // Campgrounds beat competing route icons, but popups (700) and tooltips (650) remain usable.
+ const campPane=map.createPane('atlasCampgroundPane');campPane.style.zIndex=640;
  const layer=L.layerGroup().addTo(map),campGroups=L.layerGroup().addTo(map),entries=[];
  let networkNames=new Set(),enabled=true,routeNetwork=null;const directoryRows=[];
  function detail(title,description){
