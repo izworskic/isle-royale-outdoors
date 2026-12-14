@@ -154,11 +154,13 @@ try{
    assert.ok(anchors.every(p=>p.offset<=3),'Every portage pin must sit on its modeled location: '+JSON.stringify(anchors));
    assert.equal(await page.locator('#map .planning-portage-leader,#map .planning-place-leader,#map .campground-reference-leader').count(),0,'No off-shore icon leader lines');
    const entry=page.locator('[data-portage-id="'+p6.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p6.id+'"][data-side="exit"]');
+   await page.evaluate(p=>window.__testMap.setView(p,15,{animate:false}),coastalEntry.point);
    await entry.waitFor({state:'visible'});await entry.click();
    assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Chippewa Harbor → Lake Richie/);
    assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Portage 6 · 1\.2 mi/);
    assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Evidence ID: synthetic-portage-fixture:6/);
    await page.getByRole('button',{name:'Select this portage end'}).click();
+   await page.evaluate(p=>window.__testMap.setView(p,15,{animate:false}),coastalExit.point);
    await exit.waitFor({state:'visible'});await exit.click();
    await page.getByRole('button',{name:'Connect selected portage ends'}).click();
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Route extended'));
