@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "asOf": "2026-12-14",
+  "sourceHead": "a1895a9fd89ab535c322a02092aa355e81f0613a",
+  "scope": "Isle Royale public paddling planner /isle-royale-map/; source-owned at izworskic/isle-royale-outdoors",
+  "purpose": "Value function for prioritizing campground hit-target collisions and mobile-first trip planning before deferred improvements. This is an evidence baseline, not proof of a finished fix.",
+  "formula": "V = 0.45*C + 0.35*M + 0.08*T + 0.06*S + 0.06*I (each dimension 0–100; unknown checks create an evidence interval, not assumed passes)",
+  "phase1": {
+    "required": [
+      "campgroundSelection",
+      "mobilePlanningOrder"
+    ],
+    "eachAtLeast": 95,
+    "allChecksPass": true,
+    "noBlockingVetoes": true,
+    "requiresExactHeadEvidence": true,
+    "notDependentOnDeferredTracks": true
+  },
+  "fullProduct": {
+    "minimumWeightedScore": 90,
+    "phase1Required": true,
+    "noBlockingVetoes": true
+  },
+  "priorityRule": "P0 fixed ordered first: campgroundSelection, mobilePlanningOrder. P1/P2 cannot substitute for P0 completion even if overall score increases. No marker coordinate displacement, fictitious landings, or route regression.",
+  "dimensions": [
+    {
+      "key": "campgroundSelection",
+      "name": "Campground selection and collision handling",
+      "weight": 45,
+      "tier": "P0",
+      "order": 1,
+      "checks": [
+        {
+          "id": "inventory-36",
+          "label": "All 36 NPS campgrounds discoverable in directory and accessible as sites",
+          "weight": 15,
+          "state": "pass",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49287316357"
+          ],
+          "note": "Code and current repository tests expose the 36-record directory; does not prove direct map marker hit targets."
+        },
+        {
+          "id": "wood-lake-hit-target",
+          "label": "Crowded camp pin or consolidated choice can be activated reliably by actual pointer/touch at 768px and 1440px",
+          "weight": 35,
+          "state": "fail",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737"
+          ],
+          "note": "Wood Lake marker click timed out; overlay marker SVG, mobile planner, and imagery evidence intercepted clicks."
+        },
+        {
+          "id": "correct-camp-identity",
+          "label": "After selection the correct campground ID/name is shown, start/stop matches selected site and route is not silently changed on an unsuccessful tap",
+          "weight": 25,
+          "state": "unknown",
+          "evidence": [],
+          "note": "Must be measured in interactive browser after collision fix."
+        },
+        {
+          "id": "coordinates-stay-anchored",
+          "label": "NPS campsite references and portage endpoints remain at published/modeled source coordinates, no leader-line scattering",
+          "weight": 15,
+          "state": "pass",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848611"
+          ],
+          "note": "Exact-head live-map acceptance passed; source anchored positions."
+        },
+        {
+          "id": "keyboard-choice-fallback",
+          "label": "Overlapping markers support keyboard and touch selection; directory chooses the same intended campsite",
+          "weight": 10,
+          "state": "unknown",
+          "evidence": [],
+          "note": "Check tab/Enter/Space, popup focus and return."
+        }
+      ]
+    },
+    {
+      "key": "mobilePlanningOrder",
+      "name": "Mobile trip details before the map",
+      "weight": 35,
+      "tier": "P0",
+      "order": 2,
+      "checks": [
+        {
+          "id": "planning-first-viewport",
+          "label": "At 360px and 390px a visitor sees Trip details and a meaningful start/boat decision before any tall map; no scrolling past map required",
+          "weight": 45,
+          "state": "fail",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737"
+          ],
+          "note": "Default layout is full but DOM/mobile flow places map ahead of sidebar; planning starts below map."
+        },
+        {
+          "id": "header-no-clipping",
+          "label": "At 360px and 390px, heading and Expand full map affordance are readable without clipped title or horizontal overflow",
+          "weight": 15,
+          "state": "fail",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737"
+          ],
+          "note": "Exact-head browser assertion failed for title clipping/overlap."
+        },
+        {
+          "id": "map-expands-and-returns",
+          "label": "Expand full map and Back to trip details remain obvious, keyboard-operable and functional at 360, 390, 768, 1440",
+          "weight": 20,
+          "state": "pass",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737"
+          ],
+          "note": "New toggle scenarios completed before later legacy browser failures."
+        },
+        {
+          "id": "trip-state-preserved",
+          "label": "Map round-trip keeps existing itinerary; reopening/reload starts in Trip details; focus returns to usable control",
+          "weight": 20,
+          "state": "pass",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737"
+          ],
+          "note": "New direct browser scenario passed; verify persistence and focus again at fix exact head."
+        }
+      ]
+    },
+    {
+      "key": "transportPersistence",
+      "name": "Boat/pickup and itinerary persistence",
+      "weight": 8,
+      "tier": "P1",
+      "order": 3,
+      "checks": [
+        {
+          "id": "saved-route",
+          "label": "Trip route save/import/export guards preserve legitimate itinerary",
+          "weight": 50,
+          "state": "pass",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737"
+          ],
+          "note": "Custom loop scenario including save and GPX export passed."
+        },
+        {
+          "id": "transport-data-boundary",
+          "label": "Boat/pickup/dates are retained or explicitly marked unconfirmed after restore or plan change",
+          "weight": 50,
+          "state": "unknown",
+          "evidence": [],
+          "note": "Separate input fields are not in route snapshot; test before any change. Do not invent a booked ferry."
+        }
+      ]
+    },
+    {
+      "key": "dependencyIntegrity",
+      "name": "Dependency integrity and import hardening",
+      "weight": 6,
+      "tier": "P2",
+      "order": 4,
+      "checks": [
+        {
+          "id": "third-party-script-integrity",
+          "label": "Leaflet/script dependencies bundled or pinned with integrity and appropriate deployment policy",
+          "weight": 70,
+          "state": "fail",
+          "evidence": [],
+          "note": "Leaflet CDN in planner HTML has no SRI hash; this is a risk not a demonstrated compromise."
+        },
+        {
+          "id": "untrusted-trip-guard",
+          "label": "Imported trips are bounded and validated; no raw user-provided HTML execution",
+          "weight": 30,
+          "state": "pass",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49287316357"
+          ],
+          "note": "Source has size limits and geometry reconstruction checks; not a penetration-test certification."
+        }
+      ]
+    },
+    {
+      "key": "imageryEvidence",
+      "name": "Imagery provenance and diagnostic reliability",
+      "weight": 6,
+      "tier": "P2",
+      "order": 5,
+      "checks": [
+        {
+          "id": "partial-imagery-honesty",
+          "label": "Historical 73% imagery figure is clearly partial and not current route coverage",
+          "weight": 50,
+          "state": "pass",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49287316357"
+          ],
+          "note": "Product labels missing imagery without fabricating coverage."
+        },
+        {
+          "id": "native-source-audit",
+          "label": "Native imagery audit completes or records honest explicit upstream unavailability",
+          "weight": 50,
+          "state": "fail",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848616"
+          ],
+          "note": "Phase 7 run failed from many HTTP 403 source TIFF downloads (1,101 unconfirmed blocks)."
+        }
+      ]
+    }
+  ],
+  "hardVetoes": [
+    {
+      "id": "invented-landing",
+      "description": "No unverified access/portage coordinate is described as a surveyed landing or navigable route",
+      "status": "unknown",
+      "evidence": []
+    },
+    {
+      "id": "coordinate-displacement",
+      "description": "No unrelated geographic repositioning, free-space ring or leader line introduced",
+      "status": "clear",
+      "evidence": [
+        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848611"
+      ]
+    },
+    {
+      "id": "route-regression",
+      "description": "No changes to routing, save/import behavior, geographic data or published official portage identifiers without separate acceptance",
+      "status": "unknown",
+      "evidence": []
+    },
+    {
+      "id": "canonical-rewrite",
+      "description": "Preserve /isle-royale-map/ canonical URL and deployed build contract",
+      "status": "clear",
+      "evidence": [
+        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49287316357"
+      ]
+    }
+  ],
+  "acceptanceMatrix": {
+    "viewportWidths": [
+      360,
+      390,
+      768,
+      1440
+    ],
+    "campgroundChecks": "Test all 36 site IDs via the directory, plus overlapping high-density reference cases (including Wood Lake) with real mouse, touch and keyboard. At wider island overview, grouped reference targets may zoom; at close zoom, an unobstructed action or explicit choice list must select the intended ID. Require zero intercepted/timeout clicks and zero wrong selections. No invented map coordinates.",
+    "mobileChecks": "360/390: trip context, arrival/boat planning and starting action appear before the map on first load; visible Expand full map and readable heading; no horizontal overflow. Both modes preserve the active trip, mapping, focus and available campsite actions. At 768/1440 preserve existing working desktop/tablet layout.",
+    "phase1Acceptance": "Every P0 check PASS with exact-head browser evidence and score >=95 for each P0 dimension; release hard vetoes CLEAR. Do not mark unknown as green. CI tests and live-map routing regression terminal green. Phase 2 deferred until these pass."
+  },
+  "policy": {
+    "noUIMutationInThisChange": true,
+    "noRebuild": true,
+    "noManufacturedMetrics": true,
+    "noTestWeakening": true,
+    "unknownIsNotPassing": true,
+    "hardP0Order": true
+  }
+}
