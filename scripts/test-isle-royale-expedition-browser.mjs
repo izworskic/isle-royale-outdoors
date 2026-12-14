@@ -57,7 +57,7 @@ const browser=await chromium.launch({headless:true});
 const results=[];
 async function configure(page){
  await routeReferenceData(page);
-  await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
+  await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(name==='leaflet.js'){const js=await readFile('node_modules/leaflet/dist/leaflet.js','utf8');await route.fulfill({body:js+'\nL.Map.addInitHook(function(){window.__testMap=this;});\n',contentType:'text/javascript'});}else if(name==='leaflet.css')await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:'text/css'});else await route.abort();});
   await page.route(/^https:\/\/(?:tile\.openstreetmap\.org|basemap\.nationalmap\.gov)\//,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64')}));
 
 }
@@ -102,9 +102,11 @@ try{
    const restored=await page.locator('#map').boundingBox();
    const markerAfter=await marker.boundingBox();
    assert.ok(original&&advanced&&restored&&markerBefore&&markerAfter);
-   assert.equal(Math.round(original.width),Math.round(advanced.width),'Map width stays unchanged');
-   assert.ok(Math.abs(original.height-advanced.height)<=(viewport.width<=800?16:2),'Map canvas height must remain at its previous size, within mobile safe-area rounding');
-   assert.equal(Math.round(original.width),Math.round(restored.width));
+   assert.ok(original.width>=viewport.width*.95,'The tap map must occupy nearly the full screen width');
+   assert.ok(original.height>=viewport.height*.62,'The tap map must occupy most of the screen height');
+   assert.ok(advanced.width<=original.width,'Advanced controls cannot enlarge the map');
+   assert.equal(Math.round(original.width),Math.round(restored.width),'Map-first width restores correctly');
+   assert.equal(Math.round(original.height),Math.round(restored.height),'Map-first height restores correctly');
    assert.equal(Math.round(markerBefore.width),Math.round(markerAfter.width),'Map icon width stays unchanged');
    assert.equal(Math.round(markerBefore.height),Math.round(markerAfter.height),'Map icon height stays unchanged');
    await marker.click();assert.match(await page.locator('#status').innerText(),/Start set/);
@@ -138,9 +140,19 @@ try{
    await choosePlace(page,'northshore-route-point');await waitExtended(page);
    await page.locator('#fit-island').click();
    await page.waitForFunction(()=>document.querySelectorAll('#map [data-portage-id]').length>=4);
-   const markerGeometry=await page.locator('#map [data-portage-id]').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};}));
-   for(let i=0;i<markerGeometry.length;i++)for(let j=i+1;j<markerGeometry.length;j++)assert.ok(Math.hypot(markerGeometry[i].x-markerGeometry[j].x,markerGeometry[i].y-markerGeometry[j].y)>=28,'candidate portage markers must remain individually selectable');
-   assert.ok(await page.locator('#map .planning-portage-leader').count()>=2);
+   const anchors=await page.evaluate(portages=>{
+    const map=window.__testMap,root=map.getContainer(),box=root.getBoundingClientRect(),result=[];
+    for(const p of portages)for(const side of ['entry','exit']){
+     const point=p[side].point,el=root.querySelector('[data-portage-id="'+p.officialPortageId+'"][data-side="'+side+'"]');
+     if(!el)continue;
+     const rect=el.getBoundingClientRect(),xy=map.latLngToContainerPoint(point);
+     result.push({id:p.officialPortageId,side,offset:Math.hypot(rect.left+rect.width/2-box.left-xy.x,rect.top+rect.height/2-box.top-xy.y)});
+    }
+    return result;
+   },coastalBundle.portages);
+   assert.ok(anchors.length>=4,'Published portage ends remain mapped');
+   assert.ok(anchors.every(p=>p.offset<=3),'Every portage pin must sit on its modeled location: '+JSON.stringify(anchors));
+   assert.equal(await page.locator('#map .planning-portage-leader,#map .planning-place-leader,#map .campground-reference-leader').count(),0,'No off-shore icon leader lines');
    const entry=page.locator('[data-portage-id="'+p6.id+'"][data-side="entry"]'),exit=page.locator('[data-portage-id="'+p6.id+'"][data-side="exit"]');
    await entry.waitFor({state:'visible'});await entry.click();
    assert.match(await page.locator('.leaflet-popup-content:visible').last().innerText(),/Chippewa Harbor → Lake Richie/);
