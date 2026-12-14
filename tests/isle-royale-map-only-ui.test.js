@@ -34,6 +34,7 @@ test('map fills the viewport and all map locations remain anchored to their real
  assert.match(markers,/iconSize:\[28,28\]/);
  assert.match(markers,/iconSize:\[27,24\]/);
  assert.match(markers,/m\.setLatLng\(p\.point\)/);
+  assert.match(markers,/network\.sketch&&\(p\.kind==='campground'\|\|p\.id\.startsWith\('camp-'\)\)/,'one NPS campground marker must own the route and info choice');
  assert.match(landmarks,/e\.marker\.setLatLng\(e\.point\)/);
   assert.match(landmarks,/campGroups=L\.layerGroup\(\)\.addTo\(map\)/);
   assert.match(landmarks,/dataset\.campgroundChoiceId=String\(e\.id\)/);
