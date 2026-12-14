@@ -406,23 +406,33 @@ html:has(#full-map[open]){overflow:hidden}
 .campground-info .camp-actions button+button {background:#edf7f3;color:#07483e}
 .campground-info .camp-actions select {width:100%;min-height:44px}
 
-/* Map-only mode changes the surrounding controls, never Leaflet icon geometry,
-   marker layout, map canvas width/height or map stage. */
-.masthead-links{display:flex;align-items:center;justify-content:flex-end;gap:14px;flex-wrap:wrap}
-#controls-toggle{background:transparent;color:white;border-color:#a9c4b5;min-height:42px;padding:7px 13px;white-space:nowrap}
+/* Map-first is genuinely map-dominant. No map symbol, coordinate or
+   individual Leaflet marker styling is changed here. */
+.masthead-links{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+#controls-toggle{background:transparent;color:white;border-color:#a9c4b5;min-height:40px;padding:7px 12px;white-space:nowrap}
 #controls-toggle:hover:not(:disabled){background:#285443}
 #controls-toggle:focus-visible{outline:3px solid #dceba5;outline-offset:2px}
-.tap-route-bar{
- grid-area:side;align-self:start;display:flex;flex-direction:column;align-items:stretch;gap:16px;
- border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--card);
-}
-.tap-route-copy{display:grid;gap:6px;min-width:0}
-.tap-route-copy strong{font:500 24px/1.2 Georgia,serif;color:#1f4034}
-.tap-route-copy span{font-size:13px;color:#476454;line-height:1.55}
-.tap-route-buttons{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.tap-route-buttons button{flex:1 1 auto;min-height:44px;padding:9px 11px;font-size:12.5px}
+.tap-route-bar{grid-area:side;align-self:start;display:flex;flex-direction:column;gap:10px;padding:14px;background:#fffdf7;border:1px solid var(--line);border-radius:12px}
+.tap-route-copy{display:grid;gap:4px;min-width:0}
+.tap-route-copy strong{font:500 20px/1.2 Georgia,serif;color:#1f4034}
+.tap-route-copy span{font-size:12.5px;color:#476454;line-height:1.35}
+.tap-route-buttons{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tap-route-buttons button{flex:1 1 auto;min-height:44px;padding:8px 11px;font-size:12px}
 .tap-route-buttons button[hidden]{display:none!important}
 body[data-layout="full"] .tap-route-bar{display:none!important}
+body[data-concept=atlas][data-layout="map-first"] .work{
+ display:block;grid-template:none;max-width:none;width:100%;padding:0;margin:0
+}
+body[data-concept=atlas][data-layout="map-first"] .map-wrap{
+ position:relative;top:auto;height:auto;max-height:none;display:block;
+ width:100%;border:0;border-radius:0;overflow:visible
+}
+body[data-concept=atlas][data-layout="map-first"] .map-wrap>.map-stage{
+ display:block;flex:none;min-height:0
+}
+body[data-concept=atlas][data-layout="map-first"] .map-wrap>.map-stage #map{
+ width:100%;height:calc(100dvh - 118px);min-height:460px;max-height:none
+}
 body[data-layout="map-first"] .sidebar,
 body[data-layout="map-first"] .mobile-planner,
 body[data-layout="map-first"] .mobile-section-nav,
@@ -433,36 +443,37 @@ body[data-layout="map-first"] .legend-notes,
 body[data-layout="map-first"] .atlas-context,
 body[data-layout="map-first"] .route-context,
 body[data-layout="map-first"] .campground-directory,
-body[data-layout="map-first"] #mobile-effort{display:none!important}
-body[data-layout="map-first"] .landmark-detail:not([hidden]){
- padding:10px 16px;background:#f6f8f0;border-top:1px solid #d4e0d6
+body[data-layout="map-first"] #mobile-effort,
+body[data-layout="map-first"] #route-hint{display:none!important}
+body[data-layout="map-first"] .map-heading{padding:8px 14px;background:#f6f5ee}
+body[data-layout="map-first"] .map-heading .eyebrow{display:none}
+body[data-layout="map-first"] .landmark-detail:not([hidden]){padding:9px 13px;background:#f6f8f0;border-top:1px solid #d4e0d6}
+body[data-layout="map-first"] .tap-route-bar{
+ position:fixed;z-index:1300;left:50%;bottom:max(12px,env(safe-area-inset-bottom));
+ transform:translateX(-50%);width:min(720px,calc(100% - 24px));
+ box-shadow:0 4px 24px #183a3052;backdrop-filter:blur(6px)
 }
-/* The preexisting desktop atlas fills the window *minus* its old toolbars.
-   When toolbars disappear, do not let the flexible map stretch and scatter
-   screen-space portage icons: retain the former canvas height. */
-@media(min-width:801px){
- body[data-concept=atlas][data-layout="map-first"] .map-wrap{
-  display:block;height:auto;max-height:none
- }
- body[data-concept=atlas][data-layout="map-first"] .map-wrap>.map-stage #map{
-  height:clamp(420px,calc(100dvh - 414px),900px)
- }
-}
-body[data-concept=atlas][data-layout="map-first"]{padding-bottom:0}
+body[data-layout="map-first"]{padding-bottom:0!important}
 @media(max-width:800px){
- .masthead-links{gap:7px}
- #controls-toggle{font-size:12px;min-height:40px;padding:5px 9px}
- body[data-layout="map-first"] .masthead{padding:8px 12px;gap:6px}
- body[data-layout="map-first"] h1{font-size:18px;line-height:1.15}
+ .masthead-links{gap:7px;flex-wrap:nowrap}
+ #controls-toggle{font-size:11px;min-height:40px;padding:5px 9px}
+ body[data-layout="map-first"] .masthead{padding:8px 10px;gap:6px}
+ body[data-layout="map-first"] .masthead>div:first-child{min-width:0;max-width:none}
+ body[data-layout="map-first"] .masthead h1{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  body[data-layout="map-first"] .masthead .eyebrow{display:none}
- body[data-layout="map-first"] .back{font-size:10px}
- body[data-layout="map-first"] .tap-route-bar{
-  grid-area:side;gap:9px;padding:12px;position:relative;
+ body[data-layout="map-first"] .back{font-size:10px;flex:0 0 auto}
+ body[data-layout="map-first"] .map-heading{padding:6px 10px}
+ body[data-concept=atlas][data-layout="map-first"] .map-wrap>.map-stage #map{
+  height:calc(100dvh - 106px);min-height:420px
  }
- body[data-layout="map-first"] .tap-route-copy strong{font-size:19px}
- body[data-layout="map-first"] .tap-route-copy span{font-size:12px}
- body[data-layout="map-first"] .tap-route-buttons{gap:6px}
- body[data-layout="map-first"] .tap-route-buttons button{min-height:44px;padding:7px 10px;font-size:12px}
+ body[data-layout="map-first"] .tap-route-bar{
+  bottom:max(8px,env(safe-area-inset-bottom));width:calc(100% - 16px);
+  gap:7px;padding:9px 11px
+ }
+ body[data-layout="map-first"] .tap-route-copy strong{font-size:17px}
+ body[data-layout="map-first"] .tap-route-copy span{font-size:11px;line-height:1.3}
+ body[data-layout="map-first"] .tap-route-buttons{gap:5px}
+ body[data-layout="map-first"] .tap-route-buttons button{min-height:42px;font-size:11.5px;padding:6px 9px}
 }
 @media print{
  body[data-layout="map-first"] .sidebar{display:grid!important}
