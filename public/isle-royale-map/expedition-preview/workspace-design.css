@@ -468,3 +468,17 @@ html:has(#full-map[open]){overflow:hidden}
 .journey #camp-results .camp-option button{margin:5px 5px 0 0}
 .journey #camp-results:focus-visible{outline:3px solid #217da1;outline-offset:2px}
 body[data-flow-stage="1"] .journey #camp-budget,body[data-flow-stage="2"] .journey #camp-budget{display:none}
+
+/* Keep the one relevant day-building action reachable without scrolling the map. */
+.mobile-guided-action[hidden]{display:none!important}
+@media(max-width:800px){
+ body[data-concept=atlas] .mobile-planner{
+  grid-template-areas:"coverage logistics" "day day" "guided guided";
+ }
+ body[data-concept=atlas] #mobile-guided-action:not([hidden]){
+  grid-area:guided;display:block;min-height:44px;width:100%;
+  padding:8px 12px;border-radius:8px;border-color:#183a30;background:#183a30;
+  color:white;font-size:12.5px;font-weight:800;line-height:1.25;
+ }
+ body[data-concept=atlas] #mobile-guided-action:focus-visible{outline:3px solid #14759a;outline-offset:2px}
+}
