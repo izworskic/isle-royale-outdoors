@@ -451,6 +451,17 @@ function drawNetwork(){
     if(point.kind==='campground')showCamp(landmarks?.lookup(point.name),marker,point);
     else{autoExpand(point.point);go(point);}
    },onPortage:(port,side,marker)=>{
+   if(document.body.dataset.layout==='map-first'&&side!=='area'&&map.getZoom()<=11&&!selectedPortage&&!pending&&!editing&&!comparing){
+    // Nearby published carries can overlap at island scale. Do not move their
+    // markers away from the coordinates: zoom the existing map to this pair.
+    const mobile=matchMedia('(max-width:800px)').matches;
+    map.fitBounds([port.entry.point,port.exit.point],{
+     paddingTopLeft:[35,55],paddingBottomRight:[35,mobile?155:65],
+     maxZoom:15,animate:false
+    });
+    say('P'+port.number+' · zoomed to both mapped ends. Tap the entrance, then the opposite end. Landing approaches remain unverified.');
+    return;
+   }
    if(document.body.dataset.layout==='map-first'&&side!=='area'&&map.getZoom()>11){
     const point=port[side],other=port[side==='entry'?'exit':'entry'];
     routeMode=true;editMap=false;
