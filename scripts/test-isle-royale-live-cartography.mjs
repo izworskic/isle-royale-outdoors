@@ -136,16 +136,27 @@ try{
      const map=document.querySelector('#map'),r=map.getBoundingClientRect();
      return {width:r.width,height:r.height,viewportWidth:innerWidth,viewportHeight:innerHeight,
       portages:map.querySelectorAll('.planning-carry').length,
+      clusters:map.querySelectorAll('.planning-portage-cluster').length,
       npsCamps:map.querySelectorAll('.atlas-landmark.camp').length,
       displacements:map.querySelectorAll('.planning-portage-leader,.planning-place-leader,.campground-reference-leader').length,
       sidebarVisible:getComputedStyle(document.querySelector('.sidebar')).display!=='none'};
     });
     assert.ok(metrics.width>=width*.95&&metrics.height>=page.viewportSize().height*.62,'Map remains the primary viewport: '+JSON.stringify(metrics));
-    assert.ok(metrics.portages>0&&metrics.npsCamps>0,'Both portages and camps remain selectable: '+JSON.stringify(metrics));
+    assert.ok(metrics.clusters>0&&metrics.clusters<=10,'Overview must have only a few grouped portage locations: '+JSON.stringify(metrics));
+    assert.equal(metrics.portages,0,'No overlapping individual portage badges at island overview');
+    assert.ok(metrics.npsCamps>0&&metrics.npsCamps<=7,'Show major campgrounds at overview, not 36 overlapping icons: '+JSON.stringify(metrics));
     assert.equal(metrics.displacements,0,'No scattered marker leaders allowed in map-first view');
     assert.equal(metrics.sidebarVisible,false,'Extra controls do not cover the map');
     await page.screenshot({path:out+'/map-first-anchored-'+width+'.png'});
-    receipts.push({width,status:'map-first-visual-pass',metrics});
+    await page.locator('.planning-portage-cluster').first().click();
+    await page.waitForFunction(()=>document.querySelectorAll('#map .planning-carry').length>=1,null,{timeout:10000});
+    const expanded=await page.evaluate(()=>({portages:document.querySelectorAll('#map .planning-carry').length,
+     campgroundPins:document.querySelectorAll('#map .atlas-landmark.camp').length,
+     leaderLines:document.querySelectorAll('#map .planning-portage-leader,#map .planning-place-leader,#map .campground-reference-leader').length}));
+    assert.ok(expanded.portages>=1&&expanded.campgroundPins===36,'Zoom must reveal real portage ends and 36 NPS campground references: '+JSON.stringify(expanded));
+    assert.equal(expanded.leaderLines,0,'No displaced marker leaders after zoom');
+    await page.screenshot({path:out+'/map-first-zoomed-'+width+'.png'});
+    receipts.push({width,status:'map-first-visual-pass',metrics,expanded});
    }
    assert.deepEqual(errors,[]);
   }catch(e){
