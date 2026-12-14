@@ -15,6 +15,13 @@ export function appendExtension(s,request,result){
  if(result?.status!=='ok'||!Array.isArray(result.legs)||!result.legs.length||result.legs.length>10000)return {status:'unroutable',trip:s};
  let at=request.from.id,point=request.from.point;
  for(const l of result.legs){
+  if(l.mode==='hike'){
+   if(!s.sketch||result.legs.length!==1||!(request.from.trailOnly||request.to.trailOnly)||
+    request.from.kind!=='campground'||request.to.kind!=='campground'||l.from!==at||l.to!==request.to.id||
+    !Array.isArray(l.geometry)||l.geometry.length||!Number.isFinite(l.miles)||l.miles<=0||
+    !same(request.from,{id:l.from,point:l.fromPoint})||!same(request.to,{id:l.to,point:l.toPoint}))return {status:'invalid-route',trip:s};
+   at=l.to;point=l.toPoint;continue;
+  }
   const geometry=l.geometry,logical=l.mode==='portage'&&((!!(s.rehearsal||s.sketch)&&l.candidate===true)||(!!s.planning&&l.planningEstimate===true));
   if((l.candidate&&(!(s.rehearsal||s.sketch)||l.mode!=='portage'))||(l.planningEstimate&&(!s.planning||l.mode!=='portage'))||((s.rehearsal||s.sketch)&&l.mode==='portage'&&l.candidate!==true)||(s.planning&&l.mode==='portage'&&l.planningEstimate!==true))return {status:'invalid-route',trip:s};
   const first=logical?l.fromPoint:geometry?.[0],end=logical?l.toPoint:geometry?.at(-1);
@@ -54,7 +61,12 @@ export function returnStart(s){
  return requestExtension(s,s.days[0].waypoints[0]);
 }
 export function updatePace(s,prefs){const v=next(s);v.prefs=settings({...s.prefs,...prefs});return v;}
-export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,restDay:d.restDay===true,endIsDesignatedCampground:d.waypoints.at(-1)?.kind==='campground'&&d.waypoints.at(-1)?.overnight===true,overnightVerified:d.overnightVerified===true,overnightCandidate:d.overnightCandidate===true,...metrics(d.legs,s.prefs)}));}
+function travelMetrics(legs,prefs){
+ const totals=metrics(legs,{...prefs,hike:prefs.walk});
+ totals.walking+=totals.hike;
+ return totals;
+}
+export function tripSummary(s){return s.days.map((d,i)=>({day:i+1,start:d.waypoints[0],end:d.waypoints.at(-1),ended:d.ended,restDay:d.restDay===true,endIsDesignatedCampground:d.waypoints.at(-1)?.kind==='campground'&&d.waypoints.at(-1)?.overnight===true,overnightVerified:d.overnightVerified===true,overnightCandidate:d.overnightCandidate===true,...travelMetrics(d.legs,s.prefs)}));}
 
 // Explicit edit transaction: split existing day into original user extensions using
 // ordered waypoint identities and exact geometry endpoints. Only the two adjacent
@@ -64,7 +76,7 @@ export function dayExtensions(day,{rehearsal=false,planning=false}={}){
  const out=[];let offset=0;
  for(const to of day.waypoints.slice(1)){
   let end=offset;
-  while(end<day.legs.length&&(day.legs[end].to!==to.id||!same({id:to.id,point:day.legs[end].mode==='portage'&&((rehearsal&&day.legs[end].candidate===true)||(planning&&day.legs[end].planningEstimate===true))?day.legs[end].toPoint:day.legs[end].geometry.at(-1)},to)))end++;
+  while(end<day.legs.length&&(day.legs[end].to!==to.id||!same({id:to.id,point:day.legs[end].mode==='hike'||day.legs[end].mode==='portage'&&((rehearsal&&day.legs[end].candidate===true)||(planning&&day.legs[end].planningEstimate===true))?day.legs[end].toPoint:day.legs[end].geometry.at(-1)},to)))end++;
   if(end===day.legs.length)throw Error('Missing waypoint extension');
   out.push(day.legs.slice(offset,end+1));offset=end+1;
  }

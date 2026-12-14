@@ -263,6 +263,8 @@ try{
     if(!index)await assertFullMap(page,width,'camp');
     const info=page.locator('.leaflet-popup-content .campground-info');
     assert.equal(await info.locator('.campground-info-title').innerText(),camp.name+' · Campground');
+    assert.equal(await info.locator('[data-camp-route]').innerText(),'Start trip here',camp.name);
+    assert.ok(await info.locator('[data-camp-route]').isEnabled(),camp.name);
     assert.match(await info.innerText(),/Stay limit/);
     assert.match(await info.innerText(),/Food lockers/);
     assert.match(await info.innerText(),/NPS campground table/);
@@ -338,7 +340,9 @@ try{
    await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:out+'/live-sketch-suggestion-'+width+'.png',fullPage:true});await page.screenshot({path:out+'/live-sketch-suggestion-viewport-'+width+'.png'});
    await page.locator('#sketch-start-over').click();await choosePlace(page,'arrival');
    await page.locator('#find-camps').click();await waitStatus(page,'Camp travel estimates ready');
-   assert.equal(await page.locator('#camp-results article').count(),4);
+   assert.equal(await page.locator('#camp-results article').count(),8);
+   assert.match(await page.locator('#camp-results').innerText(),/East Chickenbone/);
+   assert.match(await page.locator('#camp-results').innerText(),/Lake Whittlesey/);
    const wood=page.locator('[data-camp-id="wood"]');
    assert.equal(await wood.getAttribute('data-camp-status'),'outside-estimated-budget');
    assert.match(await wood.innerText(),/P11 → P10 → P9 → P8 → P3 → P2/);

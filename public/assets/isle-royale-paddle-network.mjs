@@ -1,7 +1,7 @@
 import {maskFor,distanceMiles} from './isle-royale-water-source.mjs';
 import {compileWaterMask,shoreRoute} from './isle-royale-shore-routing.mjs';
 import {compileWaterMesh,meshWaterRoute} from './isle-royale-water-mesh.mjs';
-import {publishedPortages,metrics,settings} from './isle-royale-expedition-engine.mjs';
+import {publishedPortages,metrics,settings,hikingMatrix} from './isle-royale-expedition-engine.mjs';
 // Release input is a separately reviewed, versioned asset. Candidate harvests must never be passed here.
 const label=x=>typeof x==='string'&&x.trim().length>0;
 const coord=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
@@ -61,13 +61,19 @@ export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=f
  }
  for(const p of bundle.places){
   if(!validEvidence(p)||!['campground','dock','pickup'].includes(p.kind)||places.has(p.id)||!label(p.name))throw Error('Unaccepted place');
-  const q=point(p);places.set(p.id,{...q,name:p.name,kind:p.kind,overnight:p.kind==='campground'&&p.overnight===true&&!candidateTier,overnightCandidate:candidateTier&&p.kind==='campground'&&p.overnightCandidate===true,evidenceId:p.evidenceId});
+  const q=point(p);places.set(p.id,{...q,...(sketch?{trailName:p.trailName}:{}),name:p.name,kind:p.kind,overnight:p.kind==='campground'&&p.overnight===true&&!candidateTier,overnightCandidate:candidateTier&&p.kind==='campground'&&p.overnightCandidate===true,evidenceId:p.evidenceId});
+ }
+ // Trail stops have no water identity. They never enter the paddle graph.
+ const trails=sketch&&bundle.trails?hikingMatrix(bundle.trails):null,trailStops=new Map();
+ if(trails)for(const p of bundle.trailStops){
+  if(!coord(p.point)||!validEvidence(p)||!trails.camps.includes(p.trailName)||places.has(p.id)||waters.has(p.waterId)||trailStops.has(p.id))throw Error('Invalid trail stop');
+  trailStops.set(p.id,{...p,trailOnly:true,candidate:true,overnight:false});
  }
  const manualCarries=new Map();
  if(sketch)for(const fact of inventory.values()){
   if([6,12,16].includes(fact.number)&&!ports.has(fact.id))manualCarries.set(fact.id,fact);
  }
- return {revision:bundle.revision,rehearsal,planning,sketch,manualCarries,waters,ports,seams,places,point,routeCache:new Map(),cacheVertices:0,cacheHits:0};
+ return {revision:bundle.revision,rehearsal,planning,sketch,manualCarries,trailStops,trails,waters,ports,seams,places,point,routeCache:new Map(),cacheVertices:0,cacheHits:0};
 }
 export function clickWaypoint(network,p){
  return network.point(p);
@@ -126,7 +132,7 @@ export function paddleBetween(network,from,to,options={}){
  const a=network.point(from),b=network.point(to);
  if(!network.sketch||a.waterBodyId!=='lake-superior'||b.waterBodyId!==a.waterBodyId||same(a.point,b.point))return paddleBetweenRaw(network,a,b,options);
  const aliases=p=>{
-  if(!p.id.startsWith('waypoint-'))return [p];
+  if(!p.id.startsWith('waypoint-')&&!p.id.startsWith('camp-'))return [p];
   return [p,...[...network.waters.values()].filter(w=>w.id!==p.waterId&&(w.waterBodyId??w.id)===p.waterBodyId&&w.compiled.inside(w.projection.forward(lonlat(p.point)))).map(w=>network.point({...p,waterId:w.id}))];
  };
  const origins=aliases(a),targets=aliases(b),lower=distanceMiles(lonlat(a.point),lonlat(b.point));
@@ -336,7 +342,9 @@ export function reachableCamps(network,from,{hoursRemaining,prefs={},waterOption
  if(!Number.isFinite(hoursRemaining)||hoursRemaining<0||hoursRemaining>24||!Number.isInteger(maxCandidates)||maxCandidates<1||maxCandidates>20||!Number.isInteger(maxTotalSearches)||maxTotalSearches<1||maxTotalSearches>128||!Array.isArray(avoidPortages)||avoidPortages.length>16)throw Error('Invalid reachability request');
  const camps=[...network.places.values()].filter(p=>p.kind==='campground'&&((network.rehearsal||network.sketch)?p.overnightCandidate===true:p.overnight===true));
  const near=p=>distanceMiles(lonlat(start.point),lonlat(p.point));
- camps.sort((a,b)=>near(a)-near(b)||a.id.localeCompare(b.id));
+ const interior=network.sketch&&[...network.ports.values()].some(p=>!p.explicitOnly&&[p.entry.waterId,p.exit.waterId].includes(start.waterId));
+ const priority=p=>interior&&p.waterBodyId==='lake-superior'?1:0;
+ camps.sort((a,b)=>priority(a)-priority(b)||near(a)-near(b)||a.id.localeCompare(b.id));
  const targets=camps.slice(0,maxCandidates),unassessed=camps.slice(maxCandidates).map(p=>p.id);
  const blocked=new Set(avoidPortages),best=new Map(),settled=new Set(),found=new Map();
  const key=p=>JSON.stringify([p.waterId,p.point]);

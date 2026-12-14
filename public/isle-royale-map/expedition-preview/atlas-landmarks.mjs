@@ -21,7 +21,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
   const label=escape(p.name);
   const m=L.marker(p.point,{pane:p.kind==='camp'?'atlasCampgroundPane':'atlasReferencePane',keyboard:true,interactive:true,bubblingMouseEvents:false,title:p.name+' · '+accessLabel(type)+' reference',icon:L.divIcon({className:'atlas-landmark '+type+' reference',html:symbols[type],iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:gateway?60:20});
   m.bindTooltip(label,{direction:'right',offset:[11,0],className:'atlas-name',permanent:false,opacity:1});
-  m.on('add',()=>{if(p.kind==='camp'){const el=m.getElement();el.setAttribute('data-campground-id',String(p.id));el.setAttribute('role','button');el.setAttribute('aria-label',p.name+' campground information');}});
+  m.on('add',()=>{if(p.kind==='camp'){const el=m.getElement();el.setAttribute('data-campground-id',String(p.id));el.setAttribute('role','button');el.setAttribute('aria-label',p.name+' campground information and trip options');}});
   m.on('click',()=>{if(p.kind==='camp'){onCamp(p,m);return;}onPoint?.(p);detail(p.name,(p.kind==='gateway'?'Visitor gateway reference. ': 'NPS campground reference. ')+accessNote(type)+' Reference position, not a verified landing.');if(map.getZoom()<12)map.setView(p.point,12,{animate:false});});
   return m;
  }
@@ -45,7 +45,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
   const zoom=map.getZoom(),size=map.getSize(),bounds=map.getBounds().pad(-.02),occupied=[],mapRect=map.getContainer().getBoundingClientRect(),routeRects=[...map.getContainer().querySelectorAll('.planning-carry,.planning-place')].map(el=>{const r=el.getBoundingClientRect();return [r.left-mapRect.left,r.top-mapRect.top,r.right-mapRect.left,r.bottom-mapRect.top];}),overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
   // Separate overlapping campground references from route/portage markers in
   // screen space only. Keep the NPS source point unchanged and show a leader.
-  const routePixels=routeNetwork?[...routeNetwork.places.values()].map(p=>map.latLngToContainerPoint(p.point)):[];
+  const routePixels=routeNetwork?[...routeNetwork.places.values()].filter(p=>!p.id.startsWith("camp-")).map(p=>map.latLngToContainerPoint(p.point)):[];
   if(routeNetwork)for(const p of routeNetwork.ports.values())for(const side of ['entry','exit'])routePixels.push(map.latLngToContainerPoint(p[side].point));
   map.eachLayer(l=>{const el=l.getElement?.();if(el?.dataset?.portageId||el?.dataset?.placeId)routePixels.push(map.latLngToContainerPoint(l.getLatLng()));});
   const usedCamps=[];
