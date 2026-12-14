@@ -28,7 +28,8 @@ try {
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Planning network ready'),null,{timeout:90000});
    assert.match(await page.locator('#rehearsal-warning').innerText(),/No public route or export/);
    assert.equal(await page.locator('#place-choice option[value="chippewa-area"]').count(),0);
-   assert.equal(await page.locator('#place-choice option').count(),5);
+   assert.equal(await page.locator('#place-choice option[value=""]').count(),1,'Explicit blank prevents accidental first place selection');
+    assert.equal(await page.locator('#place-choice option:not([value=""])').count(),5,'Keep exactly five modeled destinations');
    async function clickCoast(){
     await page.locator('#map').scrollIntoViewIfNeeded();
     await page.evaluate(p=>window.__diagnosticMap.setView(p,15,{animate:false}),plan.coastPoint);
