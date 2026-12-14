@@ -12,7 +12,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  const pane=map.createPane('atlasReferencePane');pane.style.zIndex=390;
  // Campgrounds beat competing route icons, but popups (700) and tooltips (650) remain usable.
  const campPane=map.createPane('atlasCampgroundPane');campPane.style.zIndex=640;
- const layer=L.layerGroup().addTo(map),campGroups=L.layerGroup().addTo(map),entries=[];
+ const layer=L.layerGroup().addTo(map),campGroups=L.layerGroup().addTo(map),campGroupCache=new Map(),entries=[];
  let networkNames=new Set(),enabled=true,routeNetwork=null;const directoryRows=[];
  function detail(title,description){
   panel.replaceChildren();const name=document.createElement('strong');name.textContent=title;const body=document.createElement('p');body.textContent=description;panel.append(name,body);panel.hidden=false;
@@ -73,12 +73,15 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
     if(!layer.hasLayer(e.marker))layer.addLayer(e.marker);
    }else if(layer.hasLayer(e.marker)){e.marker.closeTooltip();layer.removeLayer(e.marker);}
   }
-  campGroups.clearLayers();
+  const activeCampGroups=new Set();
   for(const g of groups){
    if(g.items.length<2){occupied.push([g.center.x-22,g.center.y-22,g.center.x+22,g.center.y+22]);continue;}
    const representative=g.items.slice().sort((a,b)=>distance(map.latLngToContainerPoint(a.point),g.center)-distance(map.latLngToContainerPoint(b.point),g.center))[0];
    const anchor=representative.point;
-   const marker=L.marker(anchor,{pane:'atlasCampgroundPane',keyboard:true,interactive:true,bubblingMouseEvents:false,title:g.items.length+' NPS campgrounds · choose a site',
+   const key=g.items.map(e=>e.id).join('-');
+   let marker=campGroupCache.get(key);
+   if(!marker){
+   marker=L.marker(anchor,{pane:'atlasCampgroundPane',keyboard:true,interactive:true,bubblingMouseEvents:false,title:g.items.length+' NPS campgrounds · choose a site',
     icon:L.divIcon({className:'atlas-camp-cluster',html:'<span class="atlas-camp-core cluster-core">'+g.items.length+'</span>',iconSize:[44,44],iconAnchor:[22,22]})});
    marker.on('add',()=>{
     const el=marker.getElement();
@@ -86,6 +89,10 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
     el.dataset.campgroundIds=g.items.map(e=>e.id).join(' ');
     el.setAttribute('role','button');
     el.setAttribute('aria-label',g.items.length+' nearby NPS campgrounds. Choose a specific campground.');
+    el.addEventListener('keydown',event=>{
+     if(event.key!=='Enter'&&event.key!==' ')return;
+     event.preventDefault();event.stopPropagation();marker.fire('click');
+    });
    });
    marker.on('click',()=>{
     const box=document.createElement('div'),title=document.createElement('strong'),note=document.createElement('p');
@@ -100,13 +107,18 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
      button.onclick=()=>{map.closePopup();onCamp(camps.get(campgroundKey(e.name)),e.marker);};
      box.append(button);
     }
-    L.popup({maxWidth:290,maxHeight:Math.max(185,Math.min(350,map.getSize().y-135)),autoPan:true,autoPanPaddingTopLeft:[12,65],autoPanPaddingBottomRight:[12,55]}).setLatLng(anchor).setContent(box).openOn(map);
+    L.popup({maxWidth:290,maxHeight:Math.max(185,Math.min(350,map.getSize().y-135)),autoPan:true,autoPanPaddingTopLeft:[12,65],autoPanPaddingBottomRight:[12,55]}).setLatLng(marker.getLatLng()).setContent(box).openOn(map);
     requestAnimationFrame(()=>box.querySelector('button')?.focus({preventScroll:true}));
    });
-   marker.addTo(campGroups);
+   campGroupCache.set(key,marker);
+   }
+   marker.setLatLng(anchor);
+   if(!campGroups.hasLayer(marker))marker.addTo(campGroups);
+   activeCampGroups.add(marker);
    const xy=map.latLngToContainerPoint(anchor);
    occupied.push([xy.x-22,xy.y-22,xy.x+22,xy.y+22]);
   }
+  for(const old of campGroups.getLayers())if(!activeCampGroups.has(old))campGroups.removeLayer(old);
   // Retain the original non-camp atlas context and source-label precedence.
   for(const e of entries)if(e.kind!=='camp'&&layer.hasLayer(e.marker))layer.removeLayer(e.marker);
   const others=entries.filter(e=>e.kind!=='camp'&&bounds.contains(e.point)&&!networkNames.has(e.name)&&(zoom>=11||e.kind==='gateway'||overview.has(e.name)||(e.kind==='water'&&lakeOverview.has(e.name))));
