@@ -170,7 +170,7 @@ async function assertMapOverlays(page,width){
  await page.locator('#map').scrollIntoViewIfNeeded();
  const before=await page.locator('#map').evaluate(el=>el.getBoundingClientRect().top);
  await page.locator('#imagery-evidence summary').click();
- assert.match(await page.locator('#imagery-evidence').innerText(),/73\\.03073% opaque/);
+ assert.match(await page.locator('#imagery-evidence').innerText(),/73\.03073% opaque/);
  assert.match(await page.locator('#imagery-evidence').innerText(),/do not verify imagery or landings/);
  const after=await page.locator('#map').evaluate(el=>el.getBoundingClientRect().top);
  assert.ok(Math.abs(after-before)<1,'imagery disclosure must not shift the map');
@@ -180,7 +180,7 @@ async function assertMapOverlays(page,width){
  const zoomBox=await page.locator('.leaflet-control-zoom').boundingBox(),imageryBox=await page.locator('#imagery-evidence summary').boundingBox();
  assert.ok(zoomBox&&imageryBox&&!(zoomBox.x<imageryBox.x+imageryBox.width&&zoomBox.x+zoomBox.width>imageryBox.x&&zoomBox.y<imageryBox.y+imageryBox.height&&zoomBox.y+zoomBox.height>imageryBox.y),'zoom controls avoid imagery disclosure');
  const contrast=await page.locator('#imagery-evidence summary').evaluate(el=>{
-  const rgb=s=>s.match(/[\\d.]+/g).slice(0,3).map(Number);
+  const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
   const lum=s=>{const c=rgb(s).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2];};
   const fg=lum(getComputedStyle(el).color),bg=lum(getComputedStyle(el).backgroundColor);
   return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
@@ -413,7 +413,7 @@ try{
     assert.ok(fixedNav&&fixedNav.y+fixedNav.height<=844,'section navigation remains available beside the active trip summary');
     await page.evaluate(()=>scrollTo(0,0));
     const card=await page.locator('#mobile-day-status').boundingBox(),mapBox=await page.locator('#map').boundingBox();
-    assert.ok(card&&card.y+card.height<=844);assert.ok(mapBox&&mapBox.y<=520&&mapBox.height>=300);
+    assert.ok(card&&card.y+card.height<=844);const side=await page.locator('.sidebar').boundingBox();assert.ok(mapBox&&side&&mapBox.y>side.y&&mapBox.height>=300,'planning details remain ahead of the companion map after restoring the trip');
     assert.equal(await page.locator('#map-actions').evaluate(e=>e.open),false);await page.locator('#map-actions summary').click();assert.ok(await page.locator('#map-end').isVisible());await page.locator('#map-actions summary').click();
    }
    await page.screenshot({path:out+'/live-sketch-'+width+'.png',fullPage:true});await page.screenshot({path:out+'/live-sketch-viewport-'+width+'.png'});
