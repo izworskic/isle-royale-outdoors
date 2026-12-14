@@ -344,13 +344,13 @@ try{
     assert.equal(await saved(page),null,'reading campground information must not modify the route');
     await page.locator('.leaflet-popup-close-button').click();
    }
-   await page.evaluate(()=>window.__diagnosticMap.setView([48.06,-88.75],10,{animate:false}));
+   await page.evaluate(()=>window.__diagnosticMap.setView([48.06,-88.75],8,{animate:false}));
    await page.waitForFunction(()=>document.querySelectorAll('[data-campground-cluster]').length>0,null,{timeout:10000});
    const grouped=page.locator('[data-campground-cluster]').first();
    await grouped.focus();await grouped.press('Enter');
    const groupChoice=page.locator('[data-campground-choice-id]').last();
    const choiceName=(await groupChoice.innerText()).trim();
-   await groupChoice.click();
+   await groupChoice.focus();await groupChoice.press('Enter');
    assert.equal((await page.locator('.leaflet-popup-content .campground-info-title').innerText()).trim(),choiceName+' · Campground');
    assert.equal(await saved(page),null);
    await page.locator('.leaflet-popup-close-button').click();
