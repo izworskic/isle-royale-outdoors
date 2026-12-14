@@ -111,11 +111,23 @@ try{
     assert.ok(await page.locator('[data-route-day="2"][data-route-emphasis="active"]').count()>0);
     await inspect(page,'topo','focused-day-two',width,responses);
     await page.locator('#fit-island').click();
-    const entrance=page.locator('.planning-carry:visible').first();
-    // Source-anchored carry ends may overlap at island scale. Select the
-    // actual published marker via its keyboard interaction; never move it
-    // artificially just to satisfy a synthetic pointer-click test.
-    await entrance.waitFor({state:'visible'});await entrance.focus();await entrance.press('Enter');
+    await page.locator('#map').scrollIntoViewIfNeeded();
+    // A published portage at its real coordinate can be overlapped by a
+    // neighbor. Tap an actually unobstructed portage marker, rather than
+    // forcing a click on an underlying synthetic label.
+    const hit=await page.evaluate(()=>{
+     const root=document.querySelector('#map'),bounds=root.getBoundingClientRect();
+     for(const el of root.querySelectorAll('.planning-carry')){
+      const rect=el.getBoundingClientRect(),x=(rect.left+rect.right)/2,y=(rect.top+rect.bottom)/2;
+      if(x<bounds.left||x>bounds.right||y<bounds.top||y>bounds.bottom||x<0||x>=innerWidth||y<0||y>=innerHeight)continue;
+      const top=document.elementFromPoint(x,y);
+      if(top===el||el.contains(top))return {x,y,id:el.dataset.portageId};
+     }
+     return null;
+    });
+    assert.ok(hit,'A true-position portage must remain reachable by direct map tap');
+    await page.mouse.click(hit.x,hit.y);
+    await page.locator('.leaflet-popup-content').waitFor({state:'visible'});
     assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage \d+.*mi[\s\S]*Candidate approach; access not accepted/);
     assert.equal(await page.locator('.leaflet-popup-content button').isDisabled(),true);
     await page.locator('.leaflet-popup-close-button').click();
