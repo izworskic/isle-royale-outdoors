@@ -40,7 +40,7 @@ export function evaluatePlannerValue(spec){
  const expected=spec.phase1?.required;
  ensure(Array.isArray(expected)&&expected.length===2&&expected[0]==='campgroundSelection'&&expected[1]==='mobilePlanningOrder','campground then mobile P0 must remain fixed');
  const p0=ranked.filter(x=>x.tier==='P0').sort((a,b)=>a.order-b.order);
- ensure(p0.length===2&&p0.map(x=>x.key).join(',')===expected.join(','),'exact ordered P0 tracks required');
+ ensure(p0.length===2&&p0.map(x=>x.key).join(',')===expected.join(',')&&p0.every((x,i)=>x.order===i+1),'exact ordered P0 tracks required');
  for(const v of spec.hardVetoes){
   ensure(typeof v.id==='string'&&['clear','triggered','unknown'].includes(v.status),'hard veto status '+v.id);
   ensure(v.status!=='clear'||Array.isArray(v.evidence)&&v.evidence.length>0,'clear veto must have evidence '+v.id);
