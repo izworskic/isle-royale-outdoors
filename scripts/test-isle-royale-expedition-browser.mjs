@@ -84,6 +84,28 @@ const desktop={width:1440,height:900},mobile={width:390,height:844};
 const coastalViewports=[{width:360,height:844},mobile,{width:768,height:844},desktop];
 try{
  for(const viewport of coastalViewports){
+  await scenario('trip-details-default-map-expansion',viewport,async page=>{
+   await page.goto(url);await loadFixture(page);
+   assert.equal(await page.locator('body').getAttribute('data-layout'),'full','Trip planning details open by default');
+   assert.ok(await page.locator('.sidebar').isVisible(),'Trip details visible initially');
+   assert.ok(await page.locator('#transport-panel').isVisible(),'Boat/arrival/pickup planning available immediately');
+   assert.equal((await page.locator('#controls-toggle').innerText()).trim(),'Expand full map');
+   assert.equal(await page.locator('#controls-toggle').getAttribute('aria-expanded'),'true');
+   await page.locator('#controls-toggle').click();
+   assert.equal(await page.locator('body').getAttribute('data-layout'),'map-first');
+   assert.equal((await page.locator('#controls-toggle').innerText()).trim(),'Back to trip details');
+   assert.ok(await page.locator('#tap-route-bar').isVisible());
+   assert.equal(await page.locator('.sidebar').isVisible(),false);
+   const mapBox=await page.locator('#map').boundingBox();
+   assert.ok(mapBox&&mapBox.width>=viewport.width*.95,'Expanded map fills width: '+JSON.stringify(mapBox));
+   await page.locator('#controls-toggle').click();
+   assert.equal(await page.locator('body').getAttribute('data-layout'),'full');
+   assert.ok(await page.locator('.sidebar').isVisible());
+   await page.reload();
+   assert.equal(await page.locator('body').getAttribute('data-layout'),'full','Reload must start in trip details again');
+  });
+ }
+ for(const viewport of coastalViewports){
   await scenario('map-only-tap-route',viewport,async page=>{
    await page.goto(url+'?controls=map');await loadFixture(page);
    assert.equal(await page.locator('body').getAttribute('data-layout'),'map-first');
