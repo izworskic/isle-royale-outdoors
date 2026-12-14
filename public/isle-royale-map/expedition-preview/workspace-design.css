@@ -389,3 +389,14 @@ html:has(#full-map[open]){overflow:hidden}
  #full-totals{font-size:10px}
  #full-map button,#full-map select,.full-actions label{padding:4px 6px;font-size:11px}
 }
+
+.carry-picker{flex:0 1 124px;width:124px;min-width:0;max-width:100%;font:700 12px system-ui;padding:4px 6px;min-height:42px;background:#ffedc8;color:#543711;border:1px solid #a5793b;border-radius:8px}
+#route-toolbar:has(.carry-picker){grid-template-columns:repeat(2,minmax(0,1fr)) minmax(100px,1.3fr)}
+.route-toolbar .carry-picker{order:0;grid-column:3;grid-row:1;width:100%;min-width:0}
+#route-toolbar:has(.carry-picker) .map-actions{grid-column:2/4}
+#full-map .full-heading .carry-picker{order:-1;width:102px;flex:0 0 102px}
+.full-heading .full-summary{min-width:0;overflow:hidden}
+.carry-card p{margin:5px 0!important}
+.carry-card button{display:block;width:100%;margin:5px 0;min-height:40px;padding:6px;background:#183a30;color:white}
+.planning-carry.manual-carry{background:#f3ecff;color:#483360;border:2px dotted #604c81}
+@media(max-width:800px){#route-toolbar:has(.carry-picker){display:grid}.carry-picker{font-size:11px;min-height:44px}#full-map .full-heading .carry-picker{flex-basis:96px}}

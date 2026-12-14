@@ -18,8 +18,12 @@ export function appendExtension(s,request,result){
   const geometry=l.geometry,logical=l.mode==='portage'&&((!!(s.rehearsal||s.sketch)&&l.candidate===true)||(!!s.planning&&l.planningEstimate===true));
   if((l.candidate&&(!(s.rehearsal||s.sketch)||l.mode!=='portage'))||(l.planningEstimate&&(!s.planning||l.mode!=='portage'))||((s.rehearsal||s.sketch)&&l.mode==='portage'&&l.candidate!==true)||(s.planning&&l.mode==='portage'&&l.planningEstimate!==true))return {status:'invalid-route',trip:s};
   const first=logical?l.fromPoint:geometry?.[0],end=logical?l.toPoint:geometry?.at(-1);
-  if(logical&&(!Array.isArray(first)||!Array.isArray(end)||first.length!==2||end.length!==2||![...first,...end].every(Number.isFinite)||!Array.isArray(l.accessGapsMeters)||l.accessGapsMeters.length!==2||l.accessGapsMeters.some(v=>!Number.isFinite(v)||v<0||v>60)))return {status:'invalid-route',trip:s};
-  if(l.from!==at||!['paddle','portage'].includes(l.mode)||!Number.isFinite(l.miles)||l.miles<=0||typeof l.evidenceId!=='string'||!l.evidenceId||!Array.isArray(geometry)||geometry.length<2||!geometry.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)||first[0]!==point[0]||first[1]!==point[1]||(l.mode==='portage'&&!l.officialPortageId))return {status:'invalid-route',trip:s};
+  // Manual sketch carries have no trail vertices or measured approach gaps.
+  const manual=logical&&s.sketch&&l.manualCarry===true&&Array.isArray(geometry)&&geometry.length===0&&l.accessGapsMeters===undefined&&[
+   'chippewa-harbor-lake-richie','pickerel-cove','tobin-harbor-rock-harbor'
+  ].includes(l.officialPortageId);
+  if(logical&&(!Array.isArray(first)||!Array.isArray(end)||first.length!==2||end.length!==2||![...first,...end].every(Number.isFinite)||(!manual&&(!Array.isArray(l.accessGapsMeters)||l.accessGapsMeters.length!==2||l.accessGapsMeters.some(v=>!Number.isFinite(v)||v<0||v>60)))))return {status:'invalid-route',trip:s};
+  if(l.from!==at||!['paddle','portage'].includes(l.mode)||!Number.isFinite(l.miles)||l.miles<=0||typeof l.evidenceId!=='string'||!l.evidenceId||!Array.isArray(geometry)||(!manual&&geometry.length<2)||!geometry.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)||first[0]!==point[0]||first[1]!==point[1]||(l.mode==='portage'&&!l.officialPortageId))return {status:'invalid-route',trip:s};
   at=l.to;point=end;
  }
  if(at!==request.to.id||point[0]!==request.to.point[0]||point[1]!==request.to.point[1])return {status:'invalid-route',trip:s};

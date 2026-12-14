@@ -35,7 +35,10 @@ export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=f
   if(!validEvidence(p)||!fact||ports.has(p.officialPortageId)||!Array.isArray(p.geometry)||p.geometry.length<2||p.geometry.length>10000||!p.geometry.every(coord))throw Error('Unaccepted portage geometry');
   const a=point(p.entry),z=point(p.exit);
   const samePhysicalWater=a.waterBodyId===z.waterBodyId;
-  if(a.waterId===z.waterId||!validEvidence(p.entry)||!validEvidence(p.exit)||a.id===z.id||samePhysicalWater!==(p.sameWaterBodyTransition===true))throw Error('Unaccepted landing transition');
+  // Opposite bays may share one coastal mesh. Only a deliberate sketch
+  // crossing with distinct named areas may connect them inside that mesh.
+  const namedSketch=sketch&&p.explicitOnly===true&&samePhysicalWater&&a.waterBodyId==='lake-superior'&&!same(a.point,z.point);
+  if((a.waterId===z.waterId&&!namedSketch)||!validEvidence(p.entry)||!validEvidence(p.exit)||a.id===z.id||samePhysicalWater!==(p.sameWaterBodyTransition===true))throw Error('Unaccepted landing transition');
   if(samePhysicalWater&&(!label(a.areaId)||!label(z.areaId)||a.areaId===z.areaId))throw Error('Same-waterbody portage requires distinct named access areas');
   if(bundle.requirePortageAccessAreas===true&&(!label(a.areaId)||!label(z.areaId)))throw Error('Portage requires explicit named access-area identities');
   if(!logicalTransitions&&(!same(p.geometry[0],a.point)||!same(p.geometry.at(-1),z.point)))throw Error('Unaccepted landing transition');
@@ -60,7 +63,11 @@ export function compilePaddleNetwork(bundle,official,{rehearsal=false,planning=f
   if(!validEvidence(p)||!['campground','dock','pickup'].includes(p.kind)||places.has(p.id)||!label(p.name))throw Error('Unaccepted place');
   const q=point(p);places.set(p.id,{...q,name:p.name,kind:p.kind,overnight:p.kind==='campground'&&p.overnight===true&&!candidateTier,overnightCandidate:candidateTier&&p.kind==='campground'&&p.overnightCandidate===true,evidenceId:p.evidenceId});
  }
- return {revision:bundle.revision,rehearsal,planning,sketch,waters,ports,seams,places,point,routeCache:new Map(),cacheVertices:0,cacheHits:0};
+ const manualCarries=new Map();
+ if(sketch)for(const fact of inventory.values()){
+  if([6,12,16].includes(fact.number)&&!ports.has(fact.id))manualCarries.set(fact.id,fact);
+ }
+ return {revision:bundle.revision,rehearsal,planning,sketch,manualCarries,waters,ports,seams,places,point,routeCache:new Map(),cacheVertices:0,cacheHits:0};
 }
 export function clickWaypoint(network,p){
  return network.point(p);
@@ -247,7 +254,7 @@ export function crossPortage(network,from,id,options={}){
   const sameBody=[p.entry,p.exit].filter(x=>x.waterBodyId===a.waterBodyId);
   const exact=[p.entry,p.exit].find(x=>x.waterId===a.waterId);
   if(sameBody.length===1)entry=sameBody[0];
-  else if(exact)entry=exact;
+  else if(exact&&p.entry.waterId!==p.exit.waterId)entry=exact;
   else return {status:sameBody.length>1?'select-portage-entry':'wrong-waterbody',legs:[]};
   exit=entry.id===p.entry.id?p.exit:p.entry;
  }
@@ -308,7 +315,7 @@ export function expeditionRoute(network,from,to,{prefs={},waterOptions={},maxSea
    if(r.status==='ok')relax(k,r.destination,r.legs,s);else incomplete=true;
   }
   for(const p of network.ports.values()){
-   if(blocked.has(p.officialPortageId)||![p.entry.waterId,p.exit.waterId].includes(s.point.waterId))continue;
+   if(p.explicitOnly||blocked.has(p.officialPortageId)||![p.entry.waterId,p.exit.waterId].includes(s.point.waterId))continue;
    const exit=s.point.waterId===p.entry.waterId?p.exit:p.entry,k=keyOf(exit);
    if(done.has(k))continue;
    if(searches>=maxSearches)return {status:'budget-exceeded',legs:[],searches};
@@ -372,7 +379,7 @@ export function reachableCamps(network,from,{hoursRemaining,prefs={},waterOption
   }
   if(targets.every(c=>found.get(c.id)?.hours<=state.hours))break;
   for(const port of network.ports.values()){
-   if(blocked.has(port.officialPortageId))continue;
+   if(port.explicitOnly||blocked.has(port.officialPortageId))continue;
    const entry=[port.entry,port.exit].find(p=>p.waterId===at.waterId);
    if(!entry)continue;
    relax(state,entry===port.entry?port.exit:port.entry,()=>crossPortage(network,at,port.officialPortageId,{...waterOptions,entryId:entry.id}));
