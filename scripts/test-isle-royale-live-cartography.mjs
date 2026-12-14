@@ -110,6 +110,7 @@ try{
     await page.locator('#days .day-focus').nth(1).click();
     assert.ok(await page.locator('[data-route-day="2"][data-route-emphasis="active"]').count()>0);
     await inspect(page,'topo','focused-day-two',width,responses);
+    await page.locator('#fit-island').click();
     const entrance=page.locator('.planning-carry:visible').first();
     await entrance.waitFor({state:'visible'});await entrance.click();
     assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage \d+.*mi[\s\S]*Candidate approach; access not accepted/);
