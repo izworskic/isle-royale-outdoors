@@ -111,7 +111,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
     for(const item of portMarkers.filter(({p})=>visible(p.point))){
      const xy=map.latLngToContainerPoint(item.p.point);
      const nearest=bunches.map((b,i)=>({i,d:distance(xy,b.center)})).sort((a,b)=>a.d-b.d)[0];
-     if(nearest&&nearest.d<42){
+     if(nearest&&nearest.d<68){
       const bunch=bunches[nearest.i],n=bunch.items.length;
       bunch.center={x:(bunch.center.x*n+xy.x)/(n+1),y:(bunch.center.y*n+xy.y)/(n+1)};
       bunch.items.push(item);
