@@ -19,7 +19,10 @@ const storageKey=publicMode?'isle-royale-planning-v1':params.get('sketch')==='1'
 let activePlan='A';
 const slotKey=slot=>storageKey+(slot==='B'?'-plan-b':'');
 let future=[],preserveDraft=true,editing=null,comparing=false,comparisonLayer=null;
+let mapFirstRouteError=null;
 const $=id=>document.getElementById(id),say=s=>{
+ if(/^(?:Route not added:|Route rejected:|To cross to another lake|No connected estimate)/.test(s))mapFirstRouteError={message:s,revision:trip.revision};
+ else mapFirstRouteError=null;
  $('status').textContent=s;
  if(document.body.dataset.layout==='map-first'&&$('tap-route-note'))$('tap-route-note').textContent=s;
  if($('full-map').open)$('full-status').textContent=s;
@@ -450,7 +453,10 @@ function drawNetwork(){
    },onPortage:(port,side,marker)=>{
    if(document.body.dataset.layout==='map-first'&&side!=='area'&&map.getZoom()>11){
     const point=port[side],other=port[side==='entry'?'exit':'entry'];
-    routeMode=true;editMap=false;selectPortageEnd(port,point,other);return;
+    routeMode=true;editMap=false;
+    if(!last())go(point);
+    if(last())selectPortageEnd(port,point,other);
+    return;
    }
   if(side==='area'||(network.sketch&&map.getZoom()<=11&&!selectedPortage)){
    showCarry(port.officialPortageId??port.id);return;
@@ -721,6 +727,7 @@ function renderTapRoute(rows){
   d?.ended?'Day '+trip.days.length+' recorded. Continue from this endpoint.':
   !d?'Tap a campground or water point, then tap each next stop on the existing map.':
   'Next: tap a campground, water point or portage. Endpoint: '+placeName(p)+'.';
+ if(mapFirstRouteError?.revision===trip.revision&&!pending)note.textContent=mapFirstRouteError.message;
  undo.hidden=!ready||!past.length||!!selectedPortage;
  undo.disabled=$('undo').disabled;
  finish.hidden=!ready||!d||d.ended||trip.finished||!d.legs.length||!!selectedPortage;
