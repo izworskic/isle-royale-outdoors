@@ -125,6 +125,27 @@ try{
     await page.locator('#fit-island').click();
     await inspect(page,'topo','returned-to-island',width,responses);
    }
+   // Inspect the actual public map-first sketch with real USGS tiles, not
+   // only synthetic fixture rectangles. Keep a visual receipt at phone and desktop.
+   if(!pilot&&(width===390||width===1440)){
+    await page.goto(url+'?sketch=1&controls=map');
+    await page.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('Planning network ready'),null,{timeout:90000});
+    await page.waitForFunction(()=>document.querySelectorAll('#map .leaflet-tile-loaded').length>=2,null,{timeout:20000});
+    const metrics=await page.evaluate(()=>{
+     const map=document.querySelector('#map'),r=map.getBoundingClientRect();
+     return {width:r.width,height:r.height,viewportWidth:innerWidth,viewportHeight:innerHeight,
+      portages:map.querySelectorAll('.planning-carry').length,
+      npsCamps:map.querySelectorAll('.atlas-landmark.camp').length,
+      displacements:map.querySelectorAll('.planning-portage-leader,.planning-place-leader,.campground-reference-leader').length,
+      sidebarVisible:getComputedStyle(document.querySelector('.sidebar')).display!=='none'};
+    });
+    assert.ok(metrics.width>=width*.95&&metrics.height>=page.viewportSize().height*.62,'Map remains the primary viewport: '+JSON.stringify(metrics));
+    assert.ok(metrics.portages>0&&metrics.npsCamps>0,'Both portages and camps remain selectable: '+JSON.stringify(metrics));
+    assert.equal(metrics.displacements,0,'No scattered marker leaders allowed in map-first view');
+    assert.equal(metrics.sidebarVisible,false,'Extra controls do not cover the map');
+    await page.screenshot({path:out+'/map-first-anchored-'+width+'.png'});
+    receipts.push({width,status:'map-first-visual-pass',metrics});
+   }
    assert.deepEqual(errors,[]);
   }catch(e){
    await page.screenshot({path:out+'/failed-'+width+'.png',fullPage:true}).catch(()=>{});
