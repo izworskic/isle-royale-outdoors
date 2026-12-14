@@ -41,13 +41,16 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  function render(){
   if(!enabled){layer.clearLayers();map.fire('atlaslayout');return;}
   // Keep campground marker objects on the map across moves and popup auto-pan.
-  for(const e of entries)if(e.kind!=='camp'&&layer.hasLayer(e.marker))layer.removeLayer(e.marker);
+  const sparseOverview=document.body.dataset.layout==='map-first'&&map.getZoom()<=11;
+  for(const e of entries)if((e.kind!=='camp'||sparseOverview&&!overview.has(e.name))&&layer.hasLayer(e.marker))layer.removeLayer(e.marker);
   const zoom=map.getZoom(),size=map.getSize(),bounds=map.getBounds().pad(-.02),occupied=[],mapRect=map.getContainer().getBoundingClientRect(),routeRects=[...map.getContainer().querySelectorAll('.planning-carry,.planning-place')].map(el=>{const r=el.getBoundingClientRect();return [r.left-mapRect.left,r.top-mapRect.top,r.right-mapRect.left,r.bottom-mapRect.top];}),overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
   // Keep NPS campground pins at the actual reference point, even when
   // nearby sites overlap. Zoom reveals separate targets; invented screen-space
   // displacements and dashed leaders must never be used.
   const separateCamp=e=>{e.marker.setLatLng(e.point);return map.latLngToContainerPoint(e.point);};
-  const eligible=entries.filter(e=>e.kind==='camp'||bounds.contains(e.point)&&!networkNames.has(e.name)&&(zoom>=11||e.kind==='gateway'||overview.has(e.name)||(e.kind==='water'&&lakeOverview.has(e.name))));
+  // Seven island-scale campground waypoints remain; zoom reveals all 36 NPS references.
+  // Never hide a mapped campground after zooming in or move its pin to free space.
+  const eligible=entries.filter(e=>e.kind==='camp'?(!sparseOverview||overview.has(e.name)):bounds.contains(e.point)&&!networkNames.has(e.name)&&(zoom>=11||e.kind==='gateway'||overview.has(e.name)||(e.kind==='water'&&lakeOverview.has(e.name))));
   for(const e of eligible.sort((a,b)=>b.priority-a.priority||a.name.localeCompare(b.name))){
    const p=e.kind==='camp'?separateCamp(e):map.latLngToContainerPoint(e.point),w=e.kind==='water'?108:24,h=24,rect=[p.x-w/2,p.y-h/2,p.x+w/2,p.y+h/2];
    if(e.kind!=='camp'&&occupied.some(b=>rect[0]<b[2]+3&&rect[2]>b[0]-3&&rect[1]<b[3]+3&&rect[3]>b[1]-3))continue;
