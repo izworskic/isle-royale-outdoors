@@ -251,6 +251,7 @@ function showCamps(r){
     review.type='button';review.dataset.campAction='portage';
     review.textContent='Select P'+port.number+' entrance toward '+camp.name;
     review.onclick=()=>{
+     if(!loaded||pending||selectedPortage||editing||comparing||trip.finished||current()?.ended)return;
      campGoal={id:camp.id,name:camp.name,carries:[...camp.carries]};
      beginGoalPortage();
     };
@@ -463,6 +464,7 @@ function populatePlaces(){
  choice.replaceChildren(blank,...options);
  if(matches.some(p=>p.id===previous))choice.value=previous;
  $('place-count').textContent=matches.length+' place'+(matches.length===1?'':'s')+(input?' match your search':' modeled choices');
+ $('go-place').disabled=choice.disabled||!choice.value;
  journeyUI.render();
 }
 function drawNetwork(){
@@ -760,7 +762,7 @@ function render(){
  $('pace-chip').textContent=trip.prefs.paddle+' mph · '+(['','single','double','triple'][trip.prefs.carries]??'')+' carry';
  $('fit-route').disabled=!loaded;
  $('place-choice').disabled=!ready||!network?.places.size||!!editing||!!trip.finished||!!d?.ended||!!selectedPortage;
- $('go-place').disabled=$('place-choice').disabled;
+ $('go-place').disabled=$('place-choice').disabled||!$('place-choice').value;
  if(network?.sketch)$('go-place').textContent=d?'Add stop':'Start trip here';
  updateMobilePlanner(d?'days':loaded?'start':'load',{hasPlaces:!$('place-choice').disabled});
  $('mobile-planner-action').disabled=!d&&Boolean(pending);
@@ -788,6 +790,7 @@ $('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','
  $('load-suggested').disabled=!!pending;$('sketch-start-over').disabled=!active||!d;$('sketch-start-over').hidden=$('sketch-start-over').disabled;$('load-suggested').hidden=$('load-suggested').disabled;$('fit-route').hidden=$('fit-route').disabled;$('edit-mode').hidden=$('edit-mode').disabled;for(const [row,ids] of [['primary-actions',['end','next','finish']],['trip-actions',['rest-day','return-start']],['edit-actions',['undo','redo','cancel']]]){$(row).hidden=ids.every(id=>$(id).disabled);for(const id of ids)$(id).hidden=$(id).disabled;}$('find-camps').hidden=$('find-camps').disabled;$('compare').hidden=$('compare').disabled;$('discovery-actions').hidden=$('find-camps').disabled&&$('compare').disabled;
  for(const k of ['paddle','walk','carries','handling'])$(k).disabled=!!pending||!!editing||comparing||!!selectedPortage;
  for(const k of ['wind-from','wind-speed'])$(k).disabled=!!pending;
+ for(const button of $('camp-results').querySelectorAll('button'))button.disabled=!open||!!selectedPortage;
  const selected=lines?renderDayRoutes(L,lines,trip,colors,dayFocus,editMap&&active?{onLine:routeLineEdit,onMove:moveOnMap,canMove:canMoveVia}:{}):-1;
  $('route-focus').textContent=selected<0?'Full expedition':selected===trip.days.length-1&&!trip.finished?'Active day · '+(selected+1):'Viewing day '+(selected+1);
  $('route-overview').hidden=trip.days.length<2;
@@ -984,7 +987,7 @@ $('cancel').onclick=()=>{editing=null;selectedPortage=null;clearComparison();if(
   finally{if(token===weatherRequest)$('weather-load').disabled=false;}
  };
  $('place-filter').oninput=populatePlaces;
- $('place-choice').onchange=()=>journeyUI.render();
+ $('place-choice').onchange=()=>{$('go-place').disabled=$('place-choice').disabled||!$('place-choice').value;journeyUI.render();};
  $('mobile-logistics').onclick=focusMobileBoat;
  $('mobile-nav-boat').onclick=focusMobileBoat;
  $('mobile-nav-route').onclick=()=>{markMobileSection('mobile-nav-route');focusPlannerTarget($('route-toolbar'));};
