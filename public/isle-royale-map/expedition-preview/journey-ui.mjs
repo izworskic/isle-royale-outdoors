@@ -22,6 +22,7 @@ export function createJourneyUI({state,focus,boat,announce,markMobileSection}){
     return;
    case 'end':$('end').click();return;
    case 'next':$('next').click();return;
+   case 'finish':$('finish').click();return;
    case 'save':$('save-panel').open=true;focus($('save-panel').querySelector('summary'));return;
    case 'days':focus($('trip-days-title'));return;
    case 'portage':$('portage-panel').open=true;focus($('confirm-portage-end').hidden?$('map'):$('confirm-portage-end'));return;
