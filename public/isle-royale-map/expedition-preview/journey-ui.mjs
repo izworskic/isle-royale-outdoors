@@ -1,7 +1,7 @@
 import {journeyDecision} from './journey-flow.mjs';
 
 // Small DOM adapter: existing planner/editor buttons remain the only mutation path.
-export function createJourneyUI({state,focus,boat,announce,markMobileSection}){
+export function createJourneyUI({state,focus,boat,announce,markMobileSection,beginGoalPortage,completeGoalCamp}){
  const $=id=>document.getElementById(id);
  const chooser=()=>{ $('places-panel').open=true;if(matchMedia('(max-width:800px)').matches)markMobileSection('mobile-nav-camps');focus($('place-choice'));};
  function act(action){
@@ -22,6 +22,9 @@ export function createJourneyUI({state,focus,boat,announce,markMobileSection}){
     return;
    case 'end':$('end').click();return;
    case 'next':$('next').click();return;
+   case 'confirmPortage':if(!$('confirm-portage-end').disabled)$('confirm-portage-end').click();return;
+   case 'goalPortage':beginGoalPortage();return;
+   case 'goalCamp':completeGoalCamp();return;
    case 'finish':$('finish').click();return;
    case 'save':$('save-panel').open=true;focus($('save-panel').querySelector('summary'));return;
    case 'days':focus($('trip-days-title'));return;
