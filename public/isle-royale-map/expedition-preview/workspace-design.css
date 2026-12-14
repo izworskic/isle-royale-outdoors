@@ -479,3 +479,14 @@ body[data-layout="map-first"]{padding-bottom:0!important}
  body[data-layout="map-first"] .sidebar{display:grid!important}
  body[data-layout="map-first"] .tap-route-bar,#controls-toggle{display:none!important}
 }
+
+/* Island overview: a handful of geographically anchored portage groups, not
+   thirty individually scattered badges. Tap a group to zoom to its source. */
+.planning-portage-cluster{
+ display:grid;place-items:center;
+ background:#264f41;color:#fffdf4;
+ font:800 11px/1.1 system-ui,sans-serif;letter-spacing:.01em;
+ border:2px solid #fffdf4;border-radius:9px;
+ box-shadow:0 2px 9px #102b27a6;white-space:nowrap;cursor:zoom-in;
+}
+.planning-portage-cluster:focus-visible{outline:3px solid #d9c87b;outline-offset:3px}
