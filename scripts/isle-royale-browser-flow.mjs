@@ -18,9 +18,14 @@ export async function openDisclosure(page,target){
 }
 export async function openControl(page,selector){
  const control=page.locator(selector);
- const closed=page.locator('details:not([open])').filter({has:control});
- if(await closed.count())await closed.first().locator('summary').click();
- return control;
+ // Reveal nested controls from outside in; inner summaries are otherwise
+ // hidden by their closed ancestor and cannot receive a pointer click.
+ for(let i=0;i<12;i++){
+  const closed=page.locator('details:not([open])').filter({has:control});
+  if(!await closed.count())return control;
+  await closed.first().locator(':scope > summary').click();
+ }
+ throw new Error('Too many closed disclosures around '+selector);
 }
 export async function choosePlace(page,id){
  const choice=await openControl(page,'#place-choice');

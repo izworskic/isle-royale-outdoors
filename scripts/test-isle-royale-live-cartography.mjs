@@ -78,7 +78,7 @@ try{
   await page.route('https://unpkg.com/leaflet@1.9.4/dist/**',async route=>{const name=route.request().url().split('/').at(-1);if(['leaflet.js','leaflet.css'].includes(name))await route.fulfill({path:path.resolve('node_modules/leaflet/dist',name),contentType:name.endsWith('.js')?'text/javascript':'text/css'});else await route.abort();});
   try{
    await routeReferenceData(page);
-   await page.goto(url+(pilot?'?rehearsal=1':''));
+   await page.goto(url+(pilot?'?rehearsal=1':'?controls=full'));
    await page.waitForFunction(()=>['ready','unavailable'].includes(document.querySelector('#landmark-state').dataset.state),{},{timeout:15000});
    const landmarkStatus=await page.locator('#landmark-state').getAttribute('data-state');assert.equal(landmarkStatus,'ready','Island reference load failed: '+JSON.stringify({landmarkStatus,errors,consoleErrors,requestFailures,localResponses}));
    assert.equal(await page.locator('#atlas-portage-directory li').count(),16);
@@ -110,8 +110,24 @@ try{
     await page.locator('#days .day-focus').nth(1).click();
     assert.ok(await page.locator('[data-route-day="2"][data-route-emphasis="active"]').count()>0);
     await inspect(page,'topo','focused-day-two',width,responses);
-    const entrance=page.locator('.planning-carry:visible').first();
-    await entrance.waitFor({state:'visible'});await entrance.click();
+    await page.locator('#fit-island').click();
+    await page.locator('#map').scrollIntoViewIfNeeded();
+    // A published portage at its real coordinate can be overlapped by a
+    // neighbor. Tap an actually unobstructed portage marker, rather than
+    // forcing a click on an underlying synthetic label.
+    const hit=await page.evaluate(()=>{
+     const root=document.querySelector('#map'),bounds=root.getBoundingClientRect();
+     for(const el of root.querySelectorAll('.planning-carry')){
+      const rect=el.getBoundingClientRect(),x=(rect.left+rect.right)/2,y=(rect.top+rect.bottom)/2;
+      if(x<bounds.left||x>bounds.right||y<bounds.top||y>bounds.bottom||x<0||x>=innerWidth||y<0||y>=innerHeight)continue;
+      const top=document.elementFromPoint(x,y);
+      if(top===el||el.contains(top))return {x,y,id:el.dataset.portageId};
+     }
+     return null;
+    });
+    assert.ok(hit,'A true-position portage must remain reachable by direct map tap');
+    await page.mouse.click(hit.x,hit.y);
+    await page.locator('.leaflet-popup-content').waitFor({state:'visible'});
     assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage \d+.*mi[\s\S]*Candidate approach; access not accepted/);
     assert.equal(await page.locator('.leaflet-popup-content button').isDisabled(),true);
     await page.locator('.leaflet-popup-close-button').click();
@@ -124,6 +140,50 @@ try{
     await page.locator('button[data-basemap="topo"]').click();
     await page.locator('#fit-island').click();
     await inspect(page,'topo','returned-to-island',width,responses);
+   }
+   // Inspect the actual public map-first sketch with real USGS tiles, not
+   // only synthetic fixture rectangles. Keep a visual receipt at phone and desktop.
+   if(!pilot&&(width===390||width===1440)){
+    await page.goto(url+'?sketch=1&controls=map');
+    await page.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('Planning network ready'),null,{timeout:90000});
+    await page.waitForFunction(()=>document.querySelectorAll('#map .leaflet-tile-loaded').length>=2,null,{timeout:20000});
+    const metrics=await page.evaluate(()=>{
+     const map=document.querySelector('#map'),r=map.getBoundingClientRect();
+     return {width:r.width,height:r.height,viewportWidth:innerWidth,viewportHeight:innerHeight,
+      portages:map.querySelectorAll('.planning-carry').length,
+      clusters:map.querySelectorAll('.planning-portage-cluster').length,
+      npsCamps:map.querySelectorAll('.atlas-landmark.camp').length,
+      displacements:map.querySelectorAll('.planning-portage-leader,.planning-place-leader,.campground-reference-leader').length,
+      sidebarVisible:getComputedStyle(document.querySelector('.sidebar')).display!=='none'};
+    });
+    assert.ok(metrics.width>=width*.95&&metrics.height>=page.viewportSize().height*.62,'Map remains the primary viewport: '+JSON.stringify(metrics));
+    assert.ok(metrics.clusters>0&&metrics.clusters<=10,'Overview must have only a few grouped portage locations: '+JSON.stringify(metrics));
+    assert.equal(metrics.portages,0,'No overlapping individual portage badges at island overview');
+    assert.ok(metrics.npsCamps>0&&metrics.npsCamps<=7,'Show major campgrounds at overview, not 36 overlapping icons: '+JSON.stringify(metrics));
+    assert.equal(metrics.displacements,0,'No scattered marker leaders allowed in map-first view');
+    assert.equal(metrics.sidebarVisible,false,'Extra controls do not cover the map');
+    await page.screenshot({path:out+'/map-first-anchored-'+width+'.png'});
+    await page.locator('.planning-portage-cluster').first().click();
+    await page.waitForFunction(()=>document.querySelectorAll('#map .planning-carry').length>=1,null,{timeout:10000});
+    const expanded=await page.evaluate(()=>({portages:document.querySelectorAll('#map .planning-carry').length,
+     campgroundPins:document.querySelectorAll('#map .atlas-landmark.camp').length,
+     nearbyChoices:document.querySelectorAll('#map .planning-portage-cluster').length,
+     leaderLines:document.querySelectorAll('#map .planning-portage-leader,#map .planning-place-leader,#map .campground-reference-leader').length}));
+    assert.ok(expanded.portages+expanded.nearbyChoices>=1&&expanded.campgroundPins===36,'Zoom must reveal portage approaches and 36 NPS campground references: '+JSON.stringify(expanded));
+    assert.equal(expanded.leaderLines,0,'No displaced marker leaders after zoom');
+    await page.screenshot({path:out+'/map-first-zoomed-'+width+'.png'});
+    let chooser=null;
+    if(expanded.nearbyChoices){
+     await page.locator('#map .planning-portage-cluster').first().click();
+     const popup=page.locator('.portage-end-choice');
+     await popup.waitFor({state:'visible'});
+     chooser={options:await popup.locator('button').count(),title:await popup.locator('strong').innerText()};
+     assert.ok(chooser.options>=2,'Overlapping mapped endpoints must open an explicit accessible choice');
+     await popup.locator('button').first().click();
+     assert.match(await page.locator('#tap-route-title').innerText(),/Day 1/);
+     assert.match(await page.locator('#tap-route-note').innerText(),/P\d+|portage/i);
+    }
+    receipts.push({width,status:'map-first-visual-pass',metrics,expanded,chooser});
    }
    assert.deepEqual(errors,[]);
   }catch(e){

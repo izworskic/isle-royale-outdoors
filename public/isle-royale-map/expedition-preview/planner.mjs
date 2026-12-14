@@ -14,12 +14,17 @@ let transport=null,weatherRequest=0,selectedPortage=null;
 const publicMode=location.pathname.includes('/expedition/')&&!location.pathname.includes('/expedition-preview/');
 const publicSketch=document.body.hasAttribute('data-paddle-planner');
 const params=publicSketch?new URLSearchParams('sketch=1'):new URLSearchParams(location.search);
+const layoutQuery=new URLSearchParams(location.search);
 const storageKey=publicMode?'isle-royale-planning-v1':params.get('sketch')==='1'?'isle-royale-live-sketch-v1':'isle-royale-expedition-v1';
 let activePlan='A';
 const slotKey=slot=>storageKey+(slot==='B'?'-plan-b':'');
 let future=[],preserveDraft=true,editing=null,comparing=false,comparisonLayer=null;
+let mapFirstRouteError=null;
 const $=id=>document.getElementById(id),say=s=>{
+ if(/^(?:Route not added:|Route rejected:|To cross to another lake|No connected estimate)/.test(s))mapFirstRouteError={message:s,revision:trip.revision};
+ else mapFirstRouteError=null;
  $('status').textContent=s;
+ if(document.body.dataset.layout==='map-first'&&$('tap-route-note'))$('tap-route-note').textContent=s;
  if($('full-map').open)$('full-status').textContent=s;
 };
 const concept=params.get('concept'),rehearsalMode=!publicMode&&params.get('rehearsal')==='1';
@@ -37,6 +42,8 @@ function renderBooking(){const el=$('booking-check');if(!el)return;const selecte
  el.textContent=untouched?'Pickup is not confirmed. Choose your boat and pickup dock to check the schedule.':pickupCheck({service:$('pickup-service').value,dock:$('pickup-dock').value,date:$('depart-date').value,boat:$('trip-boat').value,reservation:$('pickup-reservation').value,endpointId:last()?.id??null}).join(' ');}
 
 if(['atlas','daybook','gateway'].includes(concept))document.body.dataset.concept=concept;
+// The legacy editor is available on demand; actual trips open map-first.
+document.body.dataset.layout=layoutQuery.get('controls')==='full'||(layoutQuery.get('controls')!=='map'&&(rehearsalMode||!!concept))?'full':'map-first';
 if(concept==='gateway')$('transport-panel').open=true;
 let landmarks=null,planningSymbols=null,dayFocus=null,routeMode=true,editMap=false;
 let map,base,lines,network,bundle,official,worker,pending=null,loaded=false,seq=0,trip=newTrip(),past=[];
@@ -439,7 +446,29 @@ function drawNetwork(){
   }
  }
  for(const p of network.ports.values())L.polyline(p.geometry,{color:'#a36b2f',weight:3,dashArray:'6 5',interactive:false}).addTo(base);
- planningSymbols=drawPlanningPlaces(L,map,base,network,{onPlace:(point,marker)=>{if(point.kind==='campground')showCamp(landmarks?.lookup(point.name),marker,point);else{autoExpand(point.point);go(point);}},onPortage:(port,side,marker)=>{
+ planningSymbols=drawPlanningPlaces(L,map,base,network,{onPlace:(point,marker)=>{
+    if(document.body.dataset.layout==='map-first'&&point.kind==='campground'&&loaded&&!pending&&!trip.finished&&!current()?.ended&&!editing&&!comparing&&!selectedPortage){routeMode=true;editMap=false;chooseCamp(point);return;}
+    if(point.kind==='campground')showCamp(landmarks?.lookup(point.name),marker,point);
+    else{autoExpand(point.point);go(point);}
+   },onPortage:(port,side,marker)=>{
+   if(document.body.dataset.layout==='map-first'&&side!=='area'&&map.getZoom()<=11&&!selectedPortage&&!pending&&!editing&&!comparing){
+    // Nearby published carries can overlap at island scale. Do not move their
+    // markers away from the coordinates: zoom the existing map to this pair.
+    const mobile=matchMedia('(max-width:800px)').matches;
+    map.fitBounds([port.entry.point,port.exit.point],{
+     paddingTopLeft:[35,55],paddingBottomRight:[35,mobile?155:65],
+     maxZoom:15,animate:false
+    });
+    say('P'+port.number+' · zoomed to both mapped ends. Tap the entrance, then the opposite end. Landing approaches remain unverified.');
+    return;
+   }
+   if(document.body.dataset.layout==='map-first'&&side!=='area'&&map.getZoom()>11){
+    const point=port[side],other=port[side==='entry'?'exit':'entry'];
+    routeMode=true;editMap=false;
+    if(!last())go(point);
+    if(last())selectPortageEnd(port,point,other);
+    return;
+   }
   if(side==='area'||(network.sketch&&map.getZoom()<=11&&!selectedPortage)){
    showCarry(port.officialPortageId??port.id);return;
   }
@@ -693,6 +722,56 @@ function updateExpeditionBrief(rows,selected){
   focusPlannerTarget($('map'));
  };
 }
+// The minimal strip adapts existing editor actions. It never changes route
+// geometry, symbol sizing, map layers, campground markers, or calculations.
+function renderTapRoute(rows){
+ const d=current(),p=last(),ready=loaded&&!pending&&!editing&&!comparing;
+ const title=$('tap-route-title'),note=$('tap-route-note');
+ const main=$('tap-route-next'),finish=$('tap-route-finish'),undo=$('tap-route-undo');
+ const totals=rows.reduce((n,row)=>n+row.paddle+row.portage+row.hike,0);
+ title.textContent=!loaded?'Loading planning map…':trip.finished?'Trip complete · '+totals.toFixed(1)+' mi':
+  !d?'Tap your starting point': 'Day '+trip.days.length+' · '+totals.toFixed(1)+' mi planned';
+ note.textContent=!loaded?'Preparing campground and portage markers.':
+  pending?'Calculating your route; your existing stops are retained.':
+  selectedPortage?'P'+selectedPortage.number+' · Tap the opposite portage end on the map. No crossing has been added yet.':
+  trip.finished?'Review your days, confirm landings and pickup, and save your plan.':
+  d?.ended?'Day '+trip.days.length+' recorded. Continue from this endpoint.':
+  !d?'Tap a campground or water point, then tap each next stop on the existing map.':
+  'Next: tap a campground, water point or portage. Endpoint: '+placeName(p)+'.';
+ if(mapFirstRouteError?.revision===trip.revision&&!pending)note.textContent=mapFirstRouteError.message;
+ undo.hidden=!ready||!past.length||!!selectedPortage;
+ undo.disabled=$('undo').disabled;
+ finish.hidden=!ready||!d||d.ended||trip.finished||!d.legs.length||!!selectedPortage;
+ finish.disabled=$('finish').disabled;
+ main.hidden=true;main.disabled=true;main.onclick=null;
+ if(ready&&selectedPortage){
+  main.hidden=false;main.disabled=$('cancel').disabled;main.textContent='Cancel portage';
+  main.onclick=()=>$('cancel').click();
+ }else if(ready&&trip.finished){
+  main.hidden=false;main.disabled=false;main.textContent='Save / export';
+  main.onclick=()=>{
+   setMapFirstLayout(true);
+   const panel=$('export-trip').closest('details');
+   panel.open=true;
+   panel.scrollIntoView({block:'start',behavior:'instant'});
+   panel.querySelector('summary').focus();
+  };
+ }else if(ready&&d?.ended){
+  main.hidden=false;main.disabled=$('next').disabled;main.textContent='Next day';
+  main.onclick=()=>$('next').click();
+ }else if(ready&&d?.legs.length){
+  main.hidden=false;main.disabled=$('end').disabled;main.textContent='End day here';
+  main.onclick=()=>$('end').click();
+ }
+}
+function setMapFirstLayout(full){
+ document.body.dataset.layout=full?'full':'map-first';
+ const button=$('controls-toggle');
+ button.setAttribute('aria-expanded',String(full));
+ button.textContent=full?'Back to map':'Trip details';
+ if(!full&&(!routeMode||editMap)&&!pending&&!editing&&!comparing)$('route-mode').click();
+ requestAnimationFrame(()=>map?.invalidateSize({animate:false,debounceMoveend:true}));
+}
 function render(){
  for(const el of document.querySelectorAll('.carry-picker'))el.disabled=!loaded||!!pending||!!editing||!!comparing;
  const ready=loaded&&!pending,active=ready&&!editing&&!comparing,d=current(),p=last(),open=active&&d&&!d.ended&&!trip.finished;
@@ -812,7 +891,7 @@ $('cancel').disabled=!selectedPortage&&!editing&&!comparing&&!['route','camps','
    }
    block.append(buttons);editBody.append(block);}}
  if(editBody.childElementCount)a.append(editDisclosure);
- return a;}));$('summary').textContent=total.toFixed(2)+' mi · '+duration(hours);updateExpeditionBrief(rows,selected);syncFullMap();
+ return a;}));$('summary').textContent=total.toFixed(2)+' mi · '+duration(hours);updateExpeditionBrief(rows,selected);renderTapRoute(rows);syncFullMap();
 }
 try{
  for(const el of document.querySelectorAll('[data-symbol]'))el.innerHTML=symbols[el.dataset.symbol]??'';
@@ -823,7 +902,13 @@ try{
  createAtlas(L,map,{map:$('map'),buttons:document.querySelectorAll('[data-basemap]'),state:$('basemap-state'),retry:$('retry-basemap'),island:$('fit-island')});base=L.featureGroup().addTo(map);lines=L.layerGroup().addTo(map);comparisonLayer=L.layerGroup().addTo(map);
  $('fit-interior').onclick=()=>map.fitBounds([[47.986,-88.815],[48.109,-88.626]],{padding:[20,20],maxZoom:13,animate:false});
  // Reference layer must never prevent startup of the underlying routing editor.
- installLandmarks(L,map,{panel:$('landmark-detail'),landmarkState:$('landmark-state'),toggle:$('landmark-toggle'),directory:$('atlas-portage-directory'),onCarry:showCarry,campDirectory:$('atlas-campground-directory'),onPoint:(p)=>{autoExpand(p.point);if($('full-map').open)$('full-status').textContent=p.name+' · Reference only. Landing access unverified.';},onCamp:(record,marker)=>showCamp(record,marker)}).then(a=>{landmarks=a;if(network)a.setNetwork(network);render();}).catch(()=>{$('landmark-state').textContent='Island references unavailable';$('landmark-state').dataset.state='unavailable';$('landmark-toggle').disabled=true;$('campground-directory-state').textContent='Official campground inventory unavailable. See the NPS campground table.';});
+ installLandmarks(L,map,{panel:$('landmark-detail'),landmarkState:$('landmark-state'),toggle:$('landmark-toggle'),directory:$('atlas-portage-directory'),onCarry:showCarry,campDirectory:$('atlas-campground-directory'),onPoint:(p)=>{autoExpand(p.point);if($('full-map').open)$('full-status').textContent=p.name+' · Reference only. Landing access unverified.';},onCamp:(record,marker)=>{
+   if(document.body.dataset.layout==='map-first'&&loaded&&!pending&&!trip.finished&&!current()?.ended&&!editing&&!comparing&&!selectedPortage&&network){
+    const point=candidateCampApproach(network,record);
+    if(point){routeMode=true;editMap=false;chooseCamp(point);return;}
+   }
+   showCamp(record,marker);
+  }}).then(a=>{landmarks=a;if(network)a.setNetwork(network);render();}).catch(()=>{$('landmark-state').textContent='Island references unavailable';$('landmark-state').dataset.state='unavailable';$('landmark-toggle').disabled=true;$('campground-directory-state').textContent='Official campground inventory unavailable. See the NPS campground table.';});
  // Research-only overlay is served by the evidence harness, never a routable bundle.
  const evidenceMode=publicMode?null:params.get('evidence');
  if(['pilot','five-day'].includes(evidenceMode)){
@@ -928,6 +1013,11 @@ $('cancel').onclick=()=>{editing=null;selectedPortage=null;clearComparison();if(
   }catch(e){if(token===weatherRequest)box.textContent='Regional forecast unavailable. Use the official forecast links; no calm-water assumption has been made.';}
   finally{if(token===weatherRequest)$('weather-load').disabled=false;}
  };
+ $('controls-toggle').onclick=()=>setMapFirstLayout(document.body.dataset.layout!=='full');
+ $('controls-toggle').setAttribute('aria-expanded',String(document.body.dataset.layout==='full'));
+ $('controls-toggle').textContent=document.body.dataset.layout==='full'?'Back to map':'Trip details';
+ $('tap-route-undo').onclick=()=>$('undo').click();
+ $('tap-route-finish').onclick=()=>$('finish').click();
  $('mobile-logistics').onclick=focusMobileBoat;
  $('mobile-nav-boat').onclick=focusMobileBoat;
  $('mobile-nav-route').onclick=()=>{markMobileSection('mobile-nav-route');focusPlannerTarget($('route-toolbar'));};

@@ -11,7 +11,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  const camps=campgroundInventory(ref);
  const pane=map.createPane('atlasReferencePane');pane.style.zIndex=390;
  const campPane=map.createPane('atlasCampgroundPane');campPane.style.zIndex=590;
- const layer=L.layerGroup().addTo(map),campLeaders=L.layerGroup().addTo(map),entries=[];
+ const layer=L.layerGroup().addTo(map),entries=[];
  let networkNames=new Set(),enabled=true,routeNetwork=null;const directoryRows=[];
  function detail(title,description){
   panel.replaceChildren();const name=document.createElement('strong');name.textContent=title;const body=document.createElement('p');body.textContent=description;panel.append(name,body);panel.hidden=false;
@@ -39,19 +39,18 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
   }
  }
  function render(){
-  campLeaders.clearLayers();if(!enabled){layer.clearLayers();map.fire('atlaslayout');return;}
+  if(!enabled){layer.clearLayers();map.fire('atlaslayout');return;}
   // Keep campground marker objects on the map across moves and popup auto-pan.
-  for(const e of entries)if(e.kind!=='camp'&&layer.hasLayer(e.marker))layer.removeLayer(e.marker);
+  const sparseOverview=document.body.dataset.layout==='map-first'&&map.getZoom()<=11;
+  for(const e of entries)if((e.kind!=='camp'||sparseOverview&&!overview.has(e.name))&&layer.hasLayer(e.marker))layer.removeLayer(e.marker);
   const zoom=map.getZoom(),size=map.getSize(),bounds=map.getBounds().pad(-.02),occupied=[],mapRect=map.getContainer().getBoundingClientRect(),routeRects=[...map.getContainer().querySelectorAll('.planning-carry,.planning-place')].map(el=>{const r=el.getBoundingClientRect();return [r.left-mapRect.left,r.top-mapRect.top,r.right-mapRect.left,r.bottom-mapRect.top];}),overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
-  // Separate overlapping campground references from route/portage markers in
-  // screen space only. Keep the NPS source point unchanged and show a leader.
-  const routePixels=routeNetwork?[...routeNetwork.places.values()].filter(p=>!p.id.startsWith("camp-")).map(p=>map.latLngToContainerPoint(p.point)):[];
-  if(routeNetwork)for(const p of routeNetwork.ports.values())for(const side of ['entry','exit'])routePixels.push(map.latLngToContainerPoint(p[side].point));
-  map.eachLayer(l=>{const el=l.getElement?.();if(el?.dataset?.portageId||el?.dataset?.placeId)routePixels.push(map.latLngToContainerPoint(l.getLatLng()));});
-  const usedCamps=[];
-  const offsets=[[0,0],...[32,48,64,80].flatMap(r=>Array.from({length:8},(_,i)=>[Math.round(r*Math.cos(i*Math.PI/4)),Math.round(r*Math.sin(i*Math.PI/4))]))];
-  function separateCamp(e){const origin=map.latLngToContainerPoint(e.point);if(!bounds.contains(e.point)){e.marker.setLatLng(e.point);return origin;}const others=routePixels.concat(usedCamps),rectAt=q=>[q.x-11,q.y-11,q.x+11,q.y+11],free=q=>q.x>=22&&q.x<=size.x-22&&q.y>=22&&q.y<=size.y-22&&others.every(v=>Math.hypot(v.x-q.x,v.y-q.y)>=32)&&!occupied.some(b=>overlaps(rectAt(q),b))&&!routeRects.some(b=>overlaps(rectAt(q),b));const target=offsets.map(([x,y])=>L.point(origin.x+x,origin.y+y)).find(free)??origin;usedCamps.push(target);const display=map.containerPointToLatLng(target);e.marker.setLatLng(target.equals(origin)?e.point:display);if(!target.equals(origin))L.polyline([e.point,display],{color:'#41664d',weight:1.5,dashArray:'2 3',interactive:false,className:'campground-reference-leader'}).addTo(campLeaders);return target;}
-  const eligible=entries.filter(e=>e.kind==='camp'||bounds.contains(e.point)&&!networkNames.has(e.name)&&(zoom>=11||e.kind==='gateway'||overview.has(e.name)||(e.kind==='water'&&lakeOverview.has(e.name))));
+  // Keep NPS campground pins at the actual reference point, even when
+  // nearby sites overlap. Zoom reveals separate targets; invented screen-space
+  // displacements and dashed leaders must never be used.
+  const separateCamp=e=>{e.marker.setLatLng(e.point);return map.latLngToContainerPoint(e.point);};
+  // Seven island-scale campground waypoints remain; zoom reveals all 36 NPS references.
+  // Never hide a mapped campground after zooming in or move its pin to free space.
+  const eligible=entries.filter(e=>e.kind==='camp'?(!sparseOverview||overview.has(e.name)):bounds.contains(e.point)&&!networkNames.has(e.name)&&(zoom>=11||e.kind==='gateway'||overview.has(e.name)||(e.kind==='water'&&lakeOverview.has(e.name))));
   for(const e of eligible.sort((a,b)=>b.priority-a.priority||a.name.localeCompare(b.name))){
    const p=e.kind==='camp'?separateCamp(e):map.latLngToContainerPoint(e.point),w=e.kind==='water'?108:24,h=24,rect=[p.x-w/2,p.y-h/2,p.x+w/2,p.y+h/2];
    if(e.kind!=='camp'&&occupied.some(b=>rect[0]<b[2]+3&&rect[2]>b[0]-3&&rect[1]<b[3]+3&&rect[3]>b[1]-3))continue;
@@ -65,7 +64,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
    }
   }
   landmarkState.textContent=routeNetwork?.sketch?'36 campgrounds · 13 mapped carries · 3 with ends you choose':'36 campground references · 16 official portages';landmarkState.dataset.state='ready';
-  // Labels must use the final, displaced campground positions after a resize.
+  // Reference marker positions stay true through zoom, pan, and resize.
   map.fire('atlaslayout');
  }
  // A directory also exposes every campground when symbols overlap at island scale.
