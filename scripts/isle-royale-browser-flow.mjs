@@ -18,8 +18,14 @@ export async function openDisclosure(page,target){
 }
 export async function openControl(page,selector){
  const control=page.locator(selector);
- const closed=page.locator('details:not([open])').filter({has:control});
- if(await closed.count())await closed.first().locator('summary').click();
+ // An input may be nested inside several closed disclosures. Open the
+ // outermost one first, then its child; never select descendant summaries.
+ for(let depth=0;depth<8;depth++){
+  const closed=page.locator('details:not([open])').filter({has:control});
+  if(!await closed.count())return control;
+  await closed.first().locator(':scope > summary').click();
+ }
+ assert.equal(await page.locator('details:not([open])').filter({has:control}).count(),0,'All enclosing disclosures should be open');
  return control;
 }
 export async function choosePlace(page,id){
