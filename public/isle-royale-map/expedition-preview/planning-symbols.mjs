@@ -50,97 +50,28 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
    }
   };
   if(candidateRehearsal){
-   // Candidate portage labels are interactive, so place every endpoint in a
-   // collision-free screen-space slot and retain a leader to its source point.
-   for(const {p} of visiblePlaces)occupied.push(placeRect(p.point));
-   const visiblePorts=[];
-   for(const item of portMarkers){
-    const paired=network.sketch&&zoom<=11&&item.side==='exit'&&visible(item.port.entry.point);
-    const show=!paired&&visible(item.p.point);
+   // Never distribute portage endpoints around the screen. The old collision
+   // algorithm moved their displayed locations by hundreds of pixels and
+   // drew leader lines ("porcupine"). That was misleading and hard to tap.
+   // Preserve the actual modeled coordinates at every zoom level.
+   for(const {p,m,port,side} of portMarkers){
+    m.setLatLng(p.point);
+    // At island overview, two ends of the same carry may occupy one icon:
+    // reveal both in place as the user zooms. Do not scatter either end.
+    const paired=network.sketch&&zoom<=11&&side==='exit'&&visible(port.entry.point);
+    const show=visible(p.point)&&!paired;
+    if(show&&!portGroup.hasLayer(m))portGroup.addLayer(m);
+    else if(!show&&portGroup.hasLayer(m))portGroup.removeLayer(m);
     if(show){
-     visiblePorts.push({...item,screen:map.latLngToContainerPoint(item.p.point)});
-     if(!portGroup.hasLayer(item.m))portGroup.addLayer(item.m);
-    }else{
-     item.m.setLatLng(item.p.point);
-     if(portGroup.hasLayer(item.m))portGroup.removeLayer(item.m);
+     const xy=map.latLngToContainerPoint(p.point);
+     occupied.push([xy.x-14,xy.y-13,xy.x+14,xy.y+13]);
     }
    }
-   const markerRect=(x,y)=>[x-13.5,y-12,x+13.5,y+12];
-   const intersects=(a,b)=>a[0]<b[2]+3&&a[2]>b[0]-3&&a[1]<b[3]+3&&a[3]>b[1]-3;
-   const distance2=(a,b)=>(a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y);
-   const remaining=new Set(visiblePorts);
-   while(remaining.size){
-    const seed=remaining.values().next().value;remaining.delete(seed);
-    const cluster=[seed];let expanded=true;
-    while(expanded){
-     expanded=false;
-     for(const item of [...remaining]){
-      if(item.port===seed.port&&Math.hypot(item.screen.x-seed.screen.x,item.screen.y-seed.screen.y)<34){
-       cluster.push(item);remaining.delete(item);expanded=true;
-      }
-     }
-    }
-    cluster.sort((a,b)=>a.screen.x-b.screen.x||a.screen.y-b.screen.y);
-    const center={x:cluster.reduce((sum,item)=>sum+item.screen.x,0)/cluster.length,y:cluster.reduce((sum,item)=>sum+item.screen.y,0)/cluster.length};
-    const columns=cluster.length===1?1:Math.min(5,Math.ceil(Math.sqrt(cluster.length*1.4)));
-    const rows=Math.ceil(cluster.length/columns);
-    const anchors=[center];
-    // Keep each carry near its real approach, even in a dense chain of lakes.
-    for(let y=16;y<=size.y-16;y+=16)for(let x=16;x<=size.x-16;x+=16)anchors.push({x,y});
-    anchors.sort((a,b)=>distance2(a,center)-distance2(b,center));
-    let placement=null;
-    for(const [cellX,cellY] of [[36,34],[40,38],[44,42]]){
-     for(const rotated of [false,true]){
-      const offsets=cluster.map((_,i)=>{
-       const x=(i%columns-(columns-1)/2)*cellX,y=(Math.floor(i/columns)-(rows-1)/2)*cellY;
-       return rotated?{x:-y,y:x}:{x,y};
-      });
-      for(const anchor of anchors){
-       const targets=offsets.map(offset=>({x:anchor.x+offset.x,y:anchor.y+offset.y}));
-       const rects=targets.map(point=>markerRect(point.x,point.y));
-       if(rects.some(r=>r[0]<2||r[1]<2||r[2]>size.x-2||r[3]>size.y-2||collides(r)))continue;
-       let overlap=false;
-       for(let i=0;i<rects.length&&!overlap;i++)for(let j=i+1;j<rects.length;j++)if(intersects(rects[i],rects[j])){overlap=true;break;}
-       if(!overlap){placement=targets;break;}
-      }
-      if(placement)break;
-     }
-     if(placement)break;
-    }
-    if(!placement){
-     const free=[];
-     for(let y=16;y<=size.y-16;y+=30)for(let x=16;x<=size.x-16;x+=34){const r=markerRect(x,y);if(!collides(r))free.push({x,y});}
-     free.sort((a,b)=>distance2(a,center)-distance2(b,center));
-     if(free.length>=cluster.length)placement=free.slice(0,cluster.length);
-    }
-    if(!placement)placement=cluster.map(item=>item.screen);
-    for(const [index,item] of cluster.entries()){
-     const target=placement[index],display=map.containerPointToLatLng(L.point(target.x,target.y));
-     item.m.setLatLng(display);
-     occupied.push(markerRect(target.x,target.y));
-     if(Math.hypot(target.x-item.screen.x,target.y-item.screen.y)>8)L.polyline([item.p.point,display],{color:'#946b35',weight:1,dashArray:'2 3',opacity:.85,interactive:false,className:'planning-portage-leader'}).addTo(leaderGroup);
-    }
-   }
-   // Use a bounded global label layout in the remaining map space. The
-   // dashed leader preserves the relationship to the actual candidate point.
-   const orderedPlaces=visiblePlaces.slice().sort((a,b)=>Number(b.p.kind!=='campground')-Number(a.p.kind!=='campground')||a.p.name.localeCompare(b.p.name));
-   const maxLabels=size.x<500?2:size.x<800?3:5,maxDistance=Math.max(120,Math.min(240,Math.min(size.x,size.y)*.55));
-   let labelCount=0;
-   for(const {p} of orderedPlaces){
-    if(labelCount>=maxLabels)break;
-    const xy=map.latLngToContainerPoint(p.point),name=p.name.replace(/ \(candidate\)$/,'').replace(/ area$/,''),w=Math.min(150,name.length*6.5+14),h=20;
-    let best=null,bestDistance=Infinity;
-    for(let y=4;y<=size.y-h-4;y+=12)for(let x=4;x<=size.x-w-4;x+=12){
-     const rect=[x,y,x+w,y+h];if(collides(rect))continue;
-     const center={x:x+w/2,y:y+h/2},distance=Math.hypot(center.x-xy.x,center.y-xy.y);
-     if(distance<bestDistance){best={rect,center};bestDistance=distance;}
-    }
-    if(!best||bestDistance>maxDistance)continue;
-    occupied.push(best.rect);
-    const labelPoint=map.containerPointToLatLng(L.point(best.center.x,best.center.y));
-    L.marker(labelPoint,{interactive:false,keyboard:false,zIndexOffset:900,icon:L.divIcon({className:'planning-place-label',html:esc(name),iconSize:[w,h],iconAnchor:[w/2,h/2]})}).addTo(labelGroup);
-    if(bestDistance>24)L.polyline([p.point,labelPoint],{color:'#56765e',weight:1,dashArray:'2 3',opacity:.78,interactive:false,className:'planning-place-leader'}).addTo(leaderGroup);
-    labelCount++;
+   // Only show contextual labels at close zoom, anchored to their exact
+   // source points. No free-floating labels or leader lines across water.
+   if(zoom>=13){
+    for(const {p} of visiblePlaces)occupied.push(placeRect(p.point));
+    drawPlaceLabels();
    }
    return;
   }
