@@ -32,6 +32,8 @@ test('guide is above logistics and preserves all original planner action IDs',as
   assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1,'exactly one #'+id);
  assert.ok(html.indexOf('id="journey"')<html.indexOf('id="transport-panel"'),'trip building precedes optional logistics');
  assert.ok(html.indexOf('id="places-panel"')<html.indexOf('id="transport-panel"'),'camp picker is accessible before logistics');
+ assert.ok(html.indexOf('id="camp-results"')<html.indexOf('id="transport-panel"'),'camp comparison appears with guided controls');
+ assert.equal((html.match(/id="camp-results"/g)??[]).length,1,'one camp result region');
  assert.ok(js.includes('createJourneyUI('),'planner wires real editor state into guide');
  assert.ok(ui.includes('journeyDecision('),'guide derives decisions from planner state');
  assert.ok(ui.includes("case 'end':$('end').click()"),'end-day guide uses existing editor');
