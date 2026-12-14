@@ -79,10 +79,47 @@ async function scenario(name,viewport,run){
  finally{await page.close();console.log(JSON.stringify(results.at(-1)));}
 }
 async function clickMapAction(page,id){await openControl(page,'#'+id);await page.locator('#'+id).click();}
-async function start(page){await page.goto(url);await loadFixture(page);await choosePlace(page,'start');assert.match(await page.locator('#status').innerText(),/Start set/);}
+async function start(page){await page.goto(url+'?controls=full');await loadFixture(page);await choosePlace(page,'start');assert.match(await page.locator('#status').innerText(),/Start set/);}
 const desktop={width:1440,height:900},mobile={width:390,height:844};
 const coastalViewports=[{width:360,height:844},mobile,{width:768,height:844},desktop];
 try{
+ for(const viewport of coastalViewports){
+  await scenario('map-only-tap-route',viewport,async page=>{
+   await page.goto(url+'?controls=map');await loadFixture(page);
+   assert.equal(await page.locator('body').getAttribute('data-layout'),'map-first');
+   assert.equal(await page.locator('.sidebar').isVisible(),false,'Editor controls stay out of the initial view');
+   assert.equal(await page.locator('#route-toolbar').isVisible(),false,'Route/explore/edit toolbar must not surround the map');
+   assert.ok(await page.locator('#tap-route-bar').isVisible());
+   const original=await page.locator('#map').boundingBox();
+   const marker=page.locator('[data-place-id="start"]');
+   await marker.waitFor({state:'visible'});
+   const markerBefore=await marker.boundingBox();
+   await page.locator('#controls-toggle').click();
+   assert.equal(await page.locator('.sidebar').isVisible(),true,'Advanced editor is available deliberately');
+   const advanced=await page.locator('#map').boundingBox();
+   await page.locator('#controls-toggle').click();
+   assert.equal(await page.locator('body').getAttribute('data-layout'),'map-first');
+   const restored=await page.locator('#map').boundingBox();
+   const markerAfter=await marker.boundingBox();
+   assert.ok(original&&advanced&&restored&&markerBefore&&markerAfter);
+   assert.equal(Math.round(original.width),Math.round(advanced.width),'Map width stays unchanged');
+   assert.equal(Math.round(original.height),Math.round(advanced.height),'Map height stays unchanged');
+   assert.equal(Math.round(original.width),Math.round(restored.width));
+   assert.equal(Math.round(markerBefore.width),Math.round(markerAfter.width),'Map icon width stays unchanged');
+   assert.equal(Math.round(markerBefore.height),Math.round(markerAfter.height),'Map icon height stays unchanged');
+   await marker.click();assert.match(await page.locator('#status').innerText(),/Start set/);
+   assert.match(await page.locator('#tap-route-title').innerText(),/Day 1/);
+   await page.locator('[data-place-id="camp-a"]').click();
+   await waitExtended(page);
+   assert.match(await page.locator('#tap-route-note').innerText(),/Route extended|Next: tap/);
+   assert.equal((await page.locator('#tap-route-next').innerText()).trim(),'End day here');
+   await page.locator('#tap-route-next').click();
+   assert.match(await page.locator('#tap-route-next').innerText(),/Next day/);
+   await page.locator('#tap-route-next').click();
+   assert.match(await page.locator('#status').innerText(),/New day starts at the previous endpoint/);
+   assert.equal(await page.locator('#days .day').count(),2);
+  });
+ }
  for(const viewport of coastalViewports){
   await scenario('coastal-mixed-itinerary',viewport,async page=>{
    await page.goto(url+'?rehearsal=1');
@@ -131,7 +168,7 @@ try{
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   });
   await scenario('map-and-portage',viewport,async page=>{
-   await page.goto(url);
+   await page.goto(url+'?controls=full');
   const small=viewport.width<=800,shortcut=page.locator('#mobile-planner-action');
   async function initialFold(label){
    await page.evaluate(()=>window.scrollTo(0,0));
