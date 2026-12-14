@@ -42,8 +42,9 @@ function renderBooking(){const el=$('booking-check');if(!el)return;const selecte
  el.textContent=untouched?'Pickup is not confirmed. Choose your boat and pickup dock to check the schedule.':pickupCheck({service:$('pickup-service').value,dock:$('pickup-dock').value,date:$('depart-date').value,boat:$('trip-boat').value,reservation:$('pickup-reservation').value,endpointId:last()?.id??null}).join(' ');}
 
 if(['atlas','daybook','gateway'].includes(concept))document.body.dataset.concept=concept;
-// The legacy editor is available on demand; actual trips open map-first.
-document.body.dataset.layout=layoutQuery.get('controls')==='full'||(layoutQuery.get('controls')!=='map'&&(rehearsalMode||!!concept))?'full':'map-first';
+// Start in trip details so boat, pickup, itinerary and planning controls are visible.
+// A deliberate ?controls=map link may open the large map directly for inspection.
+document.body.dataset.layout=layoutQuery.get('controls')==='map'?'map-first':'full';
 if(concept==='gateway')$('transport-panel').open=true;
 let landmarks=null,planningSymbols=null,dayFocus=null,routeMode=true,editMap=false;
 let map,base,lines,network,bundle,official,worker,pending=null,loaded=false,seq=0,trip=newTrip(),past=[];
@@ -768,7 +769,7 @@ function setMapFirstLayout(full){
  document.body.dataset.layout=full?'full':'map-first';
  const button=$('controls-toggle');
  button.setAttribute('aria-expanded',String(full));
- button.textContent=full?'Back to map':'Trip details';
+ button.textContent=full?'Expand full map':'Back to trip details';
  if(!full&&(!routeMode||editMap)&&!pending&&!editing&&!comparing)$('route-mode').click();
  requestAnimationFrame(()=>map?.invalidateSize({animate:false,debounceMoveend:true}));
 }
@@ -1015,7 +1016,7 @@ $('cancel').onclick=()=>{editing=null;selectedPortage=null;clearComparison();if(
  };
  $('controls-toggle').onclick=()=>setMapFirstLayout(document.body.dataset.layout!=='full');
  $('controls-toggle').setAttribute('aria-expanded',String(document.body.dataset.layout==='full'));
- $('controls-toggle').textContent=document.body.dataset.layout==='full'?'Back to map':'Trip details';
+ $('controls-toggle').textContent=document.body.dataset.layout==='full'?'Expand full map':'Back to trip details';
  $('tap-route-undo').onclick=()=>$('undo').click();
  $('tap-route-finish').onclick=()=>$('finish').click();
  $('mobile-logistics').onclick=focusMobileBoat;
