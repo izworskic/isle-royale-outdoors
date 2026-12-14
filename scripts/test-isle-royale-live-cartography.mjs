@@ -153,13 +153,16 @@ try{
       portages:map.querySelectorAll('.planning-carry').length,
       clusters:map.querySelectorAll('.planning-portage-cluster').length,
       npsCamps:map.querySelectorAll('.atlas-landmark.camp').length,
+       campClusters:map.querySelectorAll('[data-campground-cluster]').length,
+       campRepresented:map.querySelectorAll('.atlas-landmark.camp').length+[...map.querySelectorAll('[data-campground-ids]')].reduce((n,e)=>n+e.dataset.campgroundIds.trim().split(/\\s+/).length,0),
       displacements:map.querySelectorAll('.planning-portage-leader,.planning-place-leader,.campground-reference-leader').length,
       sidebarVisible:getComputedStyle(document.querySelector('.sidebar')).display!=='none'};
     });
     assert.ok(metrics.width>=width*.95&&metrics.height>=page.viewportSize().height*.62,'Map remains the primary viewport: '+JSON.stringify(metrics));
     assert.ok(metrics.clusters>0&&metrics.clusters<=10,'Overview must have only a few grouped portage locations: '+JSON.stringify(metrics));
     assert.equal(metrics.portages,0,'No overlapping individual portage badges at island overview');
-    assert.ok(metrics.npsCamps>0&&metrics.npsCamps<=7,'Show major campgrounds at overview, not 36 overlapping icons: '+JSON.stringify(metrics));
+    assert.equal(metrics.campRepresented,36,'All NPS campgrounds remain represented by source-anchored markers or choice groups');
+     assert.ok(metrics.npsCamps+metrics.campClusters<=10,'Keep the island overview free of overlapping campsite icons: '+JSON.stringify(metrics));
     assert.equal(metrics.displacements,0,'No scattered marker leaders allowed in map-first view');
     assert.equal(metrics.sidebarVisible,false,'Extra controls do not cover the map');
     await page.screenshot({path:out+'/map-first-anchored-'+width+'.png'});
@@ -167,9 +170,11 @@ try{
     await page.waitForFunction(()=>document.querySelectorAll('#map .planning-carry').length>=1,null,{timeout:10000});
     const expanded=await page.evaluate(()=>({portages:document.querySelectorAll('#map .planning-carry').length,
      campgroundPins:document.querySelectorAll('#map .atlas-landmark.camp').length,
+      campgroundClusters:document.querySelectorAll('#map [data-campground-cluster]').length,
+      represented:document.querySelectorAll('#map .atlas-landmark.camp').length+[...document.querySelectorAll('#map [data-campground-ids]')].reduce((n,e)=>n+e.dataset.campgroundIds.trim().split(/\\s+/).length,0),
      nearbyChoices:document.querySelectorAll('#map .planning-portage-cluster').length,
      leaderLines:document.querySelectorAll('#map .planning-portage-leader,#map .planning-place-leader,#map .campground-reference-leader').length}));
-    assert.ok(expanded.portages+expanded.nearbyChoices>=1&&expanded.campgroundPins===36,'Zoom must reveal portage approaches and 36 NPS campground references: '+JSON.stringify(expanded));
+    assert.ok(expanded.portages+expanded.nearbyChoices>=1&&expanded.represented===36,'Zoom preserves portage approaches and selectable access to all 36 NPS camps: '+JSON.stringify(expanded));
     assert.equal(expanded.leaderLines,0,'No displaced marker leaders after zoom');
     await page.screenshot({path:out+'/map-first-zoomed-'+width+'.png'});
     let chooser=null;
