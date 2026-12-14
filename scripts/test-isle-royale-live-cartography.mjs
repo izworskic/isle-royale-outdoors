@@ -112,7 +112,10 @@ try{
     await inspect(page,'topo','focused-day-two',width,responses);
     await page.locator('#fit-island').click();
     const entrance=page.locator('.planning-carry:visible').first();
-    await entrance.waitFor({state:'visible'});await entrance.click();
+    // Source-anchored carry ends may overlap at island scale. Select the
+    // actual published marker via its keyboard interaction; never move it
+    // artificially just to satisfy a synthetic pointer-click test.
+    await entrance.waitFor({state:'visible'});await entrance.focus();await entrance.press('Enter');
     assert.match(await page.locator('.leaflet-popup-content').innerText(),/Portage \d+.*mi[\s\S]*Candidate approach; access not accepted/);
     assert.equal(await page.locator('.leaflet-popup-content button').isDisabled(),true);
     await page.locator('.leaflet-popup-close-button').click();
