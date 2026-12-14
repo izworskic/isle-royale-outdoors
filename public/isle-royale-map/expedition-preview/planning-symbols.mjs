@@ -2,7 +2,7 @@
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 import {accessType,accessLabel,symbols} from './access-symbols.mjs';
 export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
- const labelGroup=L.layerGroup().addTo(group),leaderGroup=L.layerGroup().addTo(group),portGroup=L.layerGroup().addTo(group);
+ const labelGroup=L.layerGroup().addTo(group),leaderGroup=L.layerGroup().addTo(group),portGroup=L.layerGroup().addTo(group),overviewGroup=L.layerGroup().addTo(group);
  const places=[],portMarkers=[],candidateRehearsal=!!(network.rehearsal||network.sketch);
  for(const p of network.places.values()){
   // Existing atlas pins handle the additional sites without duplicate icons.
@@ -29,7 +29,7 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  }
  function labels(){
   if(!map.hasLayer(group))return;
-  labelGroup.clearLayers();leaderGroup.clearLayers();
+  labelGroup.clearLayers();leaderGroup.clearLayers();overviewGroup.clearLayers();
   const size=map.getSize(),zoom=map.getZoom(),mapRect=map.getContainer().getBoundingClientRect();
   const visible=point=>map.getBounds().pad(-.015).contains(point);
   const occupied=[];
@@ -54,6 +54,53 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
    // algorithm moved their displayed locations by hundreds of pixels and
    // drew leader lines ("porcupine"). That was misleading and hard to tap.
    // Preserve the actual modeled coordinates at every zoom level.
+   const sparseOverview=document.body.dataset.layout==='map-first'&&zoom<=11;
+   if(sparseOverview){
+    // At island scale, many exact portage anchors occupy the same few pixels.
+    // Show geographical groups instead of 30+ colliding P1–P16 stickers.
+    // Every group is anchored to an actual source point, never a shifted pin.
+    for(const {p,m} of portMarkers){
+     m.setLatLng(p.point);
+     if(portGroup.hasLayer(m))portGroup.removeLayer(m);
+    }
+    const unique=new Map();
+    for(const item of portMarkers){
+     const key=item.port.officialPortageId??item.port.id;
+     if(!unique.has(key)&&visible(item.p.point))unique.set(key,item);
+    }
+    const clusters=[],distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+    for(const item of [...unique.values()].sort((a,b)=>String(a.port.number).localeCompare(String(b.port.number),'en',{numeric:true}))){
+     const xy=map.latLngToContainerPoint(item.p.point);
+     const closest=clusters.map((c,i)=>({i,d:distance(c.center,xy)})).sort((a,b)=>a.d-b.d)[0];
+     if(closest&&closest.d<110){
+      const c=clusters[closest.i],n=c.items.length;
+      c.center={x:(c.center.x*n+xy.x)/(n+1),y:(c.center.y*n+xy.y)/(n+1)};
+      c.items.push(item);
+     }else clusters.push({center:xy,items:[item]});
+    }
+    for(const c of clusters){
+     // The pin is the nearest published coordinate to the group center.
+     const representative=c.items.slice().sort((a,b)=>distance(map.latLngToContainerPoint(a.p.point),c.center)-distance(map.latLngToContainerPoint(b.p.point),c.center))[0];
+     const count=c.items.length,label=count===1?'P'+representative.port.number:count+' portages';
+     const width=count===1?36:77;
+     const pin=L.marker(representative.p.point,{
+      keyboard:true,bubblingMouseEvents:false,zIndexOffset:1250,
+      title:count===1?'Portage '+representative.port.number+' · zoom to inspect':count+' published portages nearby · zoom to choose',
+      icon:L.divIcon({className:'planning-portage-cluster',html:esc(label),iconSize:[width,30],iconAnchor:[width/2,15]})
+     }).addTo(overviewGroup);
+     pin.on('add',()=>{
+      const el=pin.getElement();if(el){
+       el.dataset.portageCluster=String(count);
+       el.setAttribute('role','button');
+       el.setAttribute('aria-label',count+' published portage'+(count===1?'':'s')+' nearby. Zoom to choose the exact location.');
+      }
+     });
+     pin.on('click',()=>{
+      map.setView(representative.p.point,Math.max(12,map.getZoom()+2),{animate:false});
+     });
+    }
+    return;
+   }
    for(const {p,m,port,side} of portMarkers){
     m.setLatLng(p.point);
     // At island overview, two ends of the same carry may occupy one icon:
