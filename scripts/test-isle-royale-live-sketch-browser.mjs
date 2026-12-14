@@ -288,14 +288,29 @@ try{
    if(width<=800){const logistics=page.locator('#mobile-logistics'),box=await logistics.boundingBox();assert.ok(box&&box.height>=44&&box.y>=0&&box.y+box.height<=844,'mobile boat/arrival/pickup shortcut must be visible and at least 44px tall');await logistics.click();assert.equal(await page.locator('#transport-panel').evaluate(el=>el.open),true,'mobile logistics shortcut must retain the compact summary');assert.equal(await page.locator('#transport-edit').evaluate(el=>el.open),false,'logistics shortcut must reveal the compact summary, not a form wall');assert.equal(await page.locator('#transport-edit summary').evaluate(el=>document.activeElement===el),true,'mobile logistics shortcut must focus the edit disclosure');}else{assert.equal(await page.locator('#transport-panel').evaluate(el=>el.open),true,'desktop compact logistics summary must already be open');}
    assert.ok(await page.locator('#transport-summary').isVisible());const summaryBox=await page.locator('#transport-summary').boundingBox(),maxSummaryHeight=width<=390?260:220;assert.ok(summaryBox&&summaryBox.height<=maxSummaryHeight,'compact logistics summary must stay concise at '+width+'px: '+JSON.stringify({height:summaryBox?.height,maxSummaryHeight}));assert.match(await page.locator('#transport-summary-main').innerText(),/Boat: Not selected/);assert.match(await page.locator('#booking-check').innerText(),/not confirmed/i);assert.equal(await page.locator('#trip-boat').isVisible(),false,'full logistics fields stay collapsed until requested');await page.locator('#transport-edit summary').click();assert.equal(await page.locator('#trip-boat').isVisible(),true);await page.locator('#trip-boat').selectOption('Sea kayak');await page.locator('#arrive-date').fill('2027-09-08');await page.locator('#arrive-time').fill('09:30');await page.locator('#depart-time').fill('14:00');assert.match(await page.locator('#transport-summary-main').innerText(),/Sea kayak/);assert.match(await page.locator('#transport-summary-time').innerText(),/Sep 8 09:30/);assert.match(await page.locator('#transport-summary-time').innerText(),/pickup not set/);
    await page.locator('#pickup-service').selectOption('voyageur');await page.locator('#pickup-dock').selectOption('McCargoe Cove');await page.locator('#depart-date').fill('2027-09-12');assert.match(await page.locator('#transport-summary-time').innerText(),/Sep 12 14:00/);assert.match(await page.locator('#booking-check').innerText(),/after September 11/);assert.match(await page.locator('#booking-check').innerText(),/not confirmed/);assert.match(await page.locator('#transport-summary-main').innerText(),/Voyageur II.*McCargoe Cove/);await page.locator('#pickup-reservation').selectOption('reserved');assert.match(await page.locator('#booking-check').innerText(),/not verified the booking/);assert.match(await page.locator('#transport-summary-main').innerText(),/Reserved/);await page.locator('#depart-date').fill('2027-09-11');assert.match(await page.locator('#booking-check').innerText(),/not confirmed/);assert.match(await page.locator('#booking-check').innerText(),/matches the published remote-stop pattern only/);assert.match(await page.locator('#transport-summary-main').innerText(),/Not confirmed/);await page.locator('#transport-panel > summary').click();assert.ok(await page.locator('#open-live-sketch').isHidden());
-   await page.waitForFunction(()=>document.querySelectorAll('[data-campground-id]').length===36);assert.equal(await page.locator('[data-campground-directory-id]').count(),36);
-   const atlas=JSON.parse(await readFile(dir+'atlas-reference.json','utf8'));const campRecords=atlas.points.filter(p=>p.kind==='camp');
-   // Every actual campground icon is a clickable information target. Use high
-   // zoom to separate nearby reference / approach / gateway markers.
-   for(const [index,camp] of campRecords.entries()){
+   await page.waitForFunction(()=>document.querySelectorAll('[data-campground-directory-id]').length===36);
+   assert.equal(await page.locator('[data-campground-directory-id]').count(),36);
+   const atlas=JSON.parse(await readFile(dir+'atlas-reference.json','utf8'));
+   const campRecords=atlas.points.filter(p=>p.kind==='camp');
+   // Source-anchored map pins or choice lists must select every real NPS ID.
+   async function selectCamp(camp){
     await page.locator('#map').scrollIntoViewIfNeeded();
     await page.evaluate(p=>window.__diagnosticMap.setView(p,18,{animate:false}),camp.point);
-    await page.locator('[data-campground-id="'+camp.id+'"]').click();
+    await page.waitForFunction(id=>!!document.querySelector('[data-campground-id="'+id+'"],[data-campground-ids~="'+id+'"]'),String(camp.id),{timeout:10000});
+    const single=page.locator('[data-campground-id="'+camp.id+'"]');
+    if(await single.count()){
+     await single.click({timeout:10000});
+    }else{
+     const cluster=page.locator('[data-campground-ids~="'+camp.id+'"]');
+     assert.ok(await cluster.count(),'dense campsite has anchored cluster: '+camp.name);
+     await cluster.click({timeout:10000});
+     const choice=page.locator('[data-campground-choice-id="'+camp.id+'"]');
+     assert.ok(await choice.isVisible(),'cluster exposes intended NPS campground '+camp.name);
+     await choice.click({timeout:10000});
+    }
+   }
+   for(const [index,camp] of campRecords.entries()){
+    await selectCamp(camp);
     if(!index)await assertFullMap(page,width,'camp');
     const info=page.locator('.leaflet-popup-content .campground-info');
     assert.equal(await info.locator('.campground-info-title').innerText(),camp.name+' · Campground');
@@ -304,11 +319,20 @@ try{
     assert.match(await info.innerText(),/Stay limit/);
     assert.match(await info.innerText(),/Food lockers/);
     assert.match(await info.innerText(),/NPS campground table/);
-    assert.equal(await saved(page),null);
+    assert.equal(await saved(page),null,'reading campground information must not modify the route');
     await page.locator('.leaflet-popup-close-button').click();
    }
-   await page.evaluate(p=>window.__diagnosticMap.setView(p,18,{animate:false}),campRecords.find(p=>p.name==='Rock Harbor').point);
-   await page.locator('[data-campground-id="16723"]').click();
+   await page.evaluate(()=>window.__diagnosticMap.setView([48.06,-88.75],10,{animate:false}));
+   await page.waitForFunction(()=>document.querySelectorAll('[data-campground-cluster]').length>0,null,{timeout:10000});
+   const grouped=page.locator('[data-campground-cluster]').first();
+   await grouped.focus();await grouped.press('Enter');
+   const groupChoice=page.locator('[data-campground-choice-id]').last();
+   const choiceName=(await groupChoice.innerText()).trim();
+   await groupChoice.click();
+   assert.equal((await page.locator('.leaflet-popup-content .campground-info-title').innerText()).trim(),choiceName+' · Campground');
+   assert.equal(await saved(page),null);
+   await page.locator('.leaflet-popup-close-button').click();
+   await selectCamp(campRecords.find(p=>p.name==='Rock Harbor'));
    await page.screenshot({path:out+'/campground-info-'+width+'.png'});
    await page.locator('.leaflet-popup-close-button').click();
    await page.keyboard.press('Escape');
