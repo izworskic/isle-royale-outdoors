@@ -467,7 +467,7 @@ html:has(#full-map[open]){overflow:hidden}
 .journey #camp-results .camp-option{padding:10px;border:1px solid #e2e8df;border-radius:7px;background:#f8faf5}
 .journey #camp-results .camp-option button{margin:5px 5px 0 0}
 .journey #camp-results:focus-visible{outline:3px solid #217da1;outline-offset:2px}
-body[data-flow-stage="1"] .journey #camp-budget,body[data-flow-stage="2"] .journey #camp-budget{display:none}
+body[data-flow-stage="1"] .journey #camp-budget{display:none}
 
 /* Keep the one relevant day-building action reachable without scrolling the map. */
 .mobile-guided-action[hidden]{display:none!important}
