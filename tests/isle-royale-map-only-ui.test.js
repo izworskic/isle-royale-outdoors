@@ -34,7 +34,9 @@ test('map-first hides the toolbars, not the markers or canvas',()=>{
 test('tapping an existing campground commits only through the old editor',()=>{
  assert.match(js,/document\.body\.dataset\.layout==='map-first'&&point\.kind==='campground'/);
  assert.match(js,/routeMode=true;editMap=false;chooseCamp\(point\);return;/);
- assert.match(js,/selectPortageEnd\(port,point,other\);return;/);
+ assert.match(js,/if\(!last\(\)\)go\(point\);/);
+ assert.match(js,/if\(last\(\)\)selectPortageEnd\(port,point,other\);/);
+ assert.match(js,/if\(mapFirstRouteError\?\.revision===trip\.revision&&!pending\)note\.textContent=mapFirstRouteError\.message/);
  assert.match(js,/physicalWaterId\(last\(\)\)!==physicalWaterId\(point\)/);
  assert.match(js,/main\.onclick=\(\)=>\$\('end'\)\.click\(\)/);
  assert.match(js,/main\.onclick=\(\)=>\$\('next'\)\.click\(\)/);
