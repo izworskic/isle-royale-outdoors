@@ -63,7 +63,8 @@ test('overview replaces dense portage stickers with source-anchored zoom control
  assert.match(markers,/m\.setLatLng\(p\.point\)/);
  assert.match(markers,/pin\.on\('click',\(\)=>\{/);
  assert.match(markers,/map\.setView\(representative\.p\.point/);
- assert.match(landmarks,/visibleCamps=entries\.filter\(e=>e\.kind==='camp'\)/);
+ assert.match(landmarks,/const sparseOverview=zoom<=11/);
+  assert.match(landmarks,/visibleCamps=entries\.filter\(e=>e\.kind==='camp'&&\(!sparseOverview\|\|overview\.has\(e\.name\)\)\)/);
   assert.match(landmarks,/if\(match&&match\.dist<\(zoom<=11\?82:52\)\)/);
   assert.match(landmarks,/campPane\.style\.zIndex=zoom>=13\?640:575/);
   assert.match(landmarks,/maxHeight:Math\.max\(185,Math\.min\(350,map\.getSize\(\)\.y-135\)\)/);
