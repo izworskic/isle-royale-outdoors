@@ -459,3 +459,12 @@ html:has(#full-map[open]){overflow:hidden}
  body[data-concept=atlas] #journey,body[data-concept=atlas] #places-panel{scroll-margin-top:180px}
 }
 @media print{.journey{display:none!important}}
+
+/* Camp comparisons stay with the decision panel, not below the editor ledger. */
+.journey #camp-budget{padding:8px 10px;border:1px solid #d4dfd2;border-radius:8px;background:#fffefa}
+.journey #camp-budget label{margin:0;font-size:12px}
+.journey #camp-results:not(:empty){display:grid;gap:7px;padding:10px;border:1px solid #b7cdbd;border-radius:9px;background:#fffdfa}
+.journey #camp-results .camp-option{padding:10px;border:1px solid #e2e8df;border-radius:7px;background:#f8faf5}
+.journey #camp-results .camp-option button{margin:5px 5px 0 0}
+.journey #camp-results:focus-visible{outline:3px solid #217da1;outline-offset:2px}
+body[data-flow-stage="1"] .journey #camp-budget,body[data-flow-stage="2"] .journey #camp-budget{display:none}
