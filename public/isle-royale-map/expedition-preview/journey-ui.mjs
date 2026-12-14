@@ -49,6 +49,15 @@ export function createJourneyUI({state,focus,boat,announce,markMobileSection,beg
   secondary.textContent=decision.secondary;
   secondary.disabled=!decision.secondaryAction;
   secondary.onclick=()=>act(decision.secondaryAction);
+  // A single mirrored action remains visible above the map on a phone.
+  // It delegates to the same editor control; there is no separate mobile state.
+  const mobile=$('mobile-guided-action');
+  if(mobile){
+   mobile.hidden=!snapshot.started||!decision.action;
+   mobile.disabled=primary.disabled;
+   mobile.textContent=primary.textContent;
+   mobile.onclick=()=>act(decision.action);
+  }
  }
  return {render};
 }
