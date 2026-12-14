@@ -161,8 +161,9 @@ try{
     assert.ok(metrics.width>=width*.95&&metrics.height>=page.viewportSize().height*.62,'Map remains the primary viewport: '+JSON.stringify(metrics));
     assert.ok(metrics.clusters>0&&metrics.clusters<=10,'Overview must have only a few grouped portage locations: '+JSON.stringify(metrics));
     assert.equal(metrics.portages,0,'No overlapping individual portage badges at island overview');
-    assert.equal(metrics.campRepresented,36,'All NPS campgrounds remain represented by source-anchored markers or choice groups');
-     assert.ok(metrics.npsCamps+metrics.campClusters<=10,'Keep the island overview free of overlapping campsite icons: '+JSON.stringify(metrics));
+    assert.ok(metrics.campRepresented>0&&metrics.campRepresented<=7,'Island overview shows a small set of actual NPS references; all 36 remain in the directory');
+     assert.equal(await page.locator('[data-campground-directory-id]').count(),36,'Full campground inventory remains available');
+     assert.ok(metrics.npsCamps+metrics.campClusters<=7,'Keep the island overview free of crowded campground choices: '+JSON.stringify(metrics));
     assert.equal(metrics.displacements,0,'No scattered marker leaders allowed in map-first view');
     assert.equal(metrics.sidebarVisible,false,'Extra controls do not cover the map');
     await page.screenshot({path:out+'/map-first-anchored-'+width+'.png'});
