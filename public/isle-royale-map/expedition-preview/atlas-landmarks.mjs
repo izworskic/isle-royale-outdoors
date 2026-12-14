@@ -20,7 +20,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  function marker(p){
   const type=p.kind==='camp'?'camp':accessType(p.name,p.kind),gateway=type==='ferry';
   const label=escape(p.name);
-  const m=L.marker(p.point,{pane:p.kind==='camp'?'atlasCampgroundPane':'atlasReferencePane',keyboard:true,interactive:true,bubblingMouseEvents:false,title:p.name+' · '+accessLabel(type)+' reference',icon:L.divIcon({className:'atlas-landmark '+type+' reference',html:symbols[type],iconSize:p.kind==='camp'?[44,44]:[22,22],iconAnchor:p.kind==='camp'?[22,22]:[11,11]}),zIndexOffset:gateway?60:20});
+  const m=L.marker(p.point,{pane:p.kind==='camp'?'atlasCampgroundPane':'atlasReferencePane',keyboard:true,interactive:true,bubblingMouseEvents:false,title:p.name+' · '+accessLabel(type)+' reference',icon:L.divIcon({className:'atlas-landmark '+type+' reference',html:p.kind==='camp'?'<span class="atlas-camp-core">'+symbols[type]+'</span>':symbols[type],iconSize:p.kind==='camp'?[44,44]:[22,22],iconAnchor:p.kind==='camp'?[22,22]:[11,11]}),zIndexOffset:gateway?60:20});
   m.bindTooltip(label,{direction:'right',offset:[11,0],className:'atlas-name',permanent:false,opacity:1});
   m.on('add',()=>{if(p.kind==='camp'){const el=m.getElement();el.setAttribute('data-campground-id',String(p.id));el.setAttribute('role','button');el.setAttribute('aria-label',p.name+' campground information and trip options');}});
   m.on('click',()=>{if(p.kind==='camp'){onCamp(p,m);return;}onPoint?.(p);detail(p.name,(p.kind==='gateway'?'Visitor gateway reference. ': 'NPS campground reference. ')+accessNote(type)+' Reference position, not a verified landing.');if(map.getZoom()<12)map.setView(p.point,12,{animate:false});});
@@ -42,6 +42,9 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
  function render(){
   if(!enabled){layer.clearLayers();campGroups.clearLayers();map.fire('atlaslayout');return;}
   const zoom=map.getZoom(),size=map.getSize(),bounds=map.getBounds().pad(-.02);
+  // At overview, published carries must remain tappable ahead of campsite references.
+  // At campsite zoom, give camp choices precedence over nearby planning symbols.
+  campPane.style.zIndex=zoom>=13?640:575;
   const occupied=[],mapRect=map.getContainer().getBoundingClientRect();
   const routeRects=[...map.getContainer().querySelectorAll('.planning-carry,.planning-place')].map(el=>{
    const r=el.getBoundingClientRect();return [r.left-mapRect.left,r.top-mapRect.top,r.right-mapRect.left,r.bottom-mapRect.top];
@@ -55,7 +58,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
   for(const e of visibleCamps.sort((a,b)=>a.name.localeCompare(b.name))){
    const xy=map.latLngToContainerPoint(e.point);
    const match=groups.map((g,i)=>({g,i,dist:distance(g.center,xy)})).sort((a,b)=>a.dist-b.dist)[0];
-   if(match&&match.dist<52){
+   if(match&&match.dist<(zoom<=11?82:52)){
     const n=match.g.items.length;match.g.center={x:(match.g.center.x*n+xy.x)/(n+1),y:(match.g.center.y*n+xy.y)/(n+1)};match.g.items.push(e);
    }else groups.push({center:xy,items:[e]});
   }
@@ -73,7 +76,7 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
    const representative=g.items.slice().sort((a,b)=>distance(map.latLngToContainerPoint(a.point),g.center)-distance(map.latLngToContainerPoint(b.point),g.center))[0];
    const anchor=representative.point;
    const marker=L.marker(anchor,{pane:'atlasCampgroundPane',keyboard:true,interactive:true,bubblingMouseEvents:false,title:g.items.length+' NPS campgrounds · choose a site',
-    icon:L.divIcon({className:'atlas-camp-cluster',html:String(g.items.length),iconSize:[44,44],iconAnchor:[22,22]})});
+    icon:L.divIcon({className:'atlas-camp-cluster',html:'<span class="atlas-camp-core cluster-core">'+g.items.length+'</span>',iconSize:[44,44],iconAnchor:[22,22]})});
    marker.on('add',()=>{
     const el=marker.getElement();
     el.dataset.campgroundCluster=String(g.items.length);
@@ -94,7 +97,8 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
      button.onclick=()=>{map.closePopup();onCamp(camps.get(campgroundKey(e.name)),e.marker);};
      box.append(button);
     }
-    L.popup({maxWidth:290,autoPan:true}).setLatLng(anchor).setContent(box).openOn(map);
+    L.popup({maxWidth:290,maxHeight:Math.max(185,Math.min(350,map.getSize().y-135)),autoPan:true,autoPanPaddingTopLeft:[12,65],autoPanPaddingBottomRight:[12,55]}).setLatLng(anchor).setContent(box).openOn(map);
+    requestAnimationFrame(()=>box.querySelector('button')?.focus({preventScroll:true}));
    });
    marker.addTo(campGroups);
    const xy=map.latLngToContainerPoint(anchor);
