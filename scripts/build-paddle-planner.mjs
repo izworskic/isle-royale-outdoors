@@ -9,7 +9,7 @@ export async function buildPaddlePlanner(root) {
   const dest = path.join(map, 'planner');
   await mkdir(path.join(dest, 'engine'), {recursive:true});
   for (const name of [
-    'workspace-design.css', 'journey-flow.mjs', 'journey-ui.mjs', 'planning-symbols.mjs', 'access-symbols.mjs',
+    'workspace-design.css', 'journey-flow.mjs', 'journey-ui.mjs', 'camp-goal.mjs', 'planning-symbols.mjs', 'access-symbols.mjs',
     'atlas-landmarks.mjs', 'campground-details.mjs', 'camp-stops.mjs', 'atlas-reference.json',
     'cartography.mjs', 'portage-traces.mjs', 'coastal-preview.mjs', 'coastal-preview-network.json',
     'coastal-preview-plan.json'
