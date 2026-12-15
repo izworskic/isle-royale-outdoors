@@ -89,6 +89,7 @@ try{
    assert.equal(await page.locator('body').getAttribute('data-layout'),'full','Trip planning details open by default');
    assert.ok(await page.locator('.sidebar').isVisible(),'Trip details visible initially');
    assert.ok(await page.locator('#transport-panel').isVisible(),'Boat/arrival/pickup planning available immediately');
+    if(viewport.width<=800){const side=await page.locator('.sidebar').boundingBox(),map=await page.locator('.map-wrap').boundingBox(),summary=await page.locator('#transport-summary').boundingBox();assert.ok(side&&map&&summary&&side.y<map.y&&summary.y<viewport.height,'Plan and boat choices precede map on mobile');}
    assert.equal((await page.locator('#controls-toggle').innerText()).trim(),'Expand full map');
    assert.equal(await page.locator('#controls-toggle').getAttribute('aria-expanded'),'true');
    await page.locator('#controls-toggle').click();
@@ -243,7 +244,7 @@ try{
    assert.match(await page.locator('#mobile-day-title').innerText(),/Day 1 · Planning/);
    assert.match(await page.locator('#mobile-day-route').innerText(),/Fixture drop-off/);
    assert.match(await page.locator('#mobile-day-metrics').innerText(),/mi paddle · .*mi carry/);
-   assert.ok(mapBox&&mapBox.y<=520&&mapBox.height>=300,'map remains the dominant first-screen work surface');
+   const sideBox=await page.locator('.sidebar').boundingBox();assert.ok(mapBox&&sideBox&&mapBox.y>sideBox.y&&mapBox.height>=300,'map follows trip planning details and remains available');
    assert.equal(await page.locator('#map-actions').evaluate(el=>el.open),false,'secondary map actions start collapsed');
    assert.equal(await page.locator('#mobile-planner-action').isHidden(),true,'large Trip Days button is replaced by the compact day card');
    await page.locator('#mobile-day-details').click();
@@ -367,7 +368,7 @@ try{
    const card=page.locator('#mobile-day-status'),bounds=await card.boundingBox(),mapBounds=await page.locator('#map').boundingBox();
    assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=844);
    assert.match(await page.locator('#mobile-day-title').innerText(),/Day \d+ · Planning/);
-   assert.ok(mapBounds&&mapBounds.y<=520);
+   const sidebarBounds=await page.locator('.sidebar').boundingBox();assert.ok(mapBounds&&sidebarBounds&&mapBounds.y>sidebarBounds.y,'mobile map follows planning details');
    if(width<=390){const hint=await page.locator('#route-hint').boundingBox(),scale=await page.locator('.leaflet-control-scale').boundingBox();assert.ok(hint&&scale,'map hint and scale control render');assert.ok(hint.y+hint.height<=scale.y||scale.y+scale.height<=hint.y,'map instruction does not overlap the scale control');}
    assert.ok(await page.locator('#mobile-planner-action').isHidden());
    await page.locator('#mobile-day-details').press('Enter');

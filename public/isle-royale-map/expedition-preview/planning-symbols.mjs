@@ -5,8 +5,11 @@ export function drawPlanningPlaces(L,map,group,network,{onPlace,onPortage}){
  const labelGroup=L.layerGroup().addTo(group),leaderGroup=L.layerGroup().addTo(group),portGroup=L.layerGroup().addTo(group),overviewGroup=L.layerGroup().addTo(group);
  const places=[],portMarkers=[],candidateRehearsal=!!(network.rehearsal||network.sketch);
  for(const p of network.places.values()){
-  // Existing atlas pins handle the additional sites without duplicate icons.
-  if(network.sketch&&p.id.startsWith('camp-'))continue;
+  // Official NPS campground markers are the single interaction target in
+  // live sketch mode. They already expose candidate route actions through
+  // the campground popup; do not stack a second hidden approach icon above
+  // or below that same site. Keep the route point in the network/chooser.
+  if(network.sketch&&(p.kind==='campground'||p.id.startsWith('camp-')))continue;
   const candidate=(network.rehearsal||network.sketch),type=p.kind==='campground'?'camp':accessType(p.name,p.kind),icon=L.divIcon({className:'planning-place '+type+(candidate?' candidate':''),html:symbols[type],iconSize:[28,28],iconAnchor:[14,14]});
   const m=L.marker(p.point,{icon,keyboard:true,title:p.name+' · '+accessLabel(type)+(candidate?' · Unverified approach':''),alt:p.name,bubblingMouseEvents:false,zIndexOffset:1000}).addTo(group);
   const el=m.getElement();el.setAttribute('data-place-id',p.id);el.setAttribute('role','button');el.setAttribute('aria-label',p.name+', '+accessLabel(type)+(candidate?', unverified access':''));

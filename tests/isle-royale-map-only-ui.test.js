@@ -34,7 +34,13 @@ test('map fills the viewport and all map locations remain anchored to their real
  assert.match(markers,/iconSize:\[28,28\]/);
  assert.match(markers,/iconSize:\[27,24\]/);
  assert.match(markers,/m\.setLatLng\(p\.point\)/);
+  assert.match(markers,/network\.sketch&&\(p\.kind==='campground'\|\|p\.id\.startsWith\('camp-'\)\)/,'one NPS campground marker must own the route and info choice');
  assert.match(landmarks,/e\.marker\.setLatLng\(e\.point\)/);
+  assert.match(landmarks,/campGroups=L\.layerGroup\(\)\.addTo\(map\)/);
+  assert.match(landmarks,/dataset\.campgroundChoiceId=String\(e\.id\)/);
+  assert.match(landmarks,/marker=L\.marker\(anchor,/);
+  assert.match(css,/body\[data-concept=atlas\]\[data-layout="full"\] \.work\{/);
+  assert.match(css,/grid-template-areas:"side" "map"/);
  assert.doesNotMatch(markers,/planning-portage-leader|planning-place-leader/);
  assert.doesNotMatch(landmarks,/campground-reference-leader/);
  assert.doesNotMatch(markers,/containerPointToLatLng\(L\.point\(target/,'Do not move icons to free screen cells');
@@ -58,7 +64,13 @@ test('overview replaces dense portage stickers with source-anchored zoom control
  assert.match(markers,/m\.setLatLng\(p\.point\)/);
  assert.match(markers,/pin\.on\('click',\(\)=>\{/);
  assert.match(markers,/map\.setView\(representative\.p\.point/);
- assert.match(landmarks,/sparseOverview&&!overview\.has\(e\.name\)/);
+ assert.match(landmarks,/const sparseOverview=zoom<=11/);
+  assert.match(landmarks,/visibleCamps=entries\.filter\(e=>e\.kind==='camp'&&\(!sparseOverview\|\|overview\.has\(e\.name\)\)\)/);
+  assert.match(landmarks,/if\(match&&match\.dist<\(zoom<=11\?82:52\)\)/);
+  assert.match(landmarks,/campPane\.style\.zIndex=zoom>=13\?640:575/);
+  assert.match(landmarks,/maxHeight:Math\.max\(185,Math\.min\(350,map\.getSize\(\)\.y-135\)\)/);
+  assert.match(landmarks,/dataset\.campgroundCluster/);
+  assert.match(landmarks,/onCamp\(camps\.get\(campgroundKey\(e\.name\)\),e\.marker\)/);
  assert.match(css,/\.planning-portage-cluster\{/);
  assert.doesNotMatch(markers,/planning-portage-leader|planning-place-leader/);
  assert.doesNotMatch(landmarks,/campground-reference-leader/);
