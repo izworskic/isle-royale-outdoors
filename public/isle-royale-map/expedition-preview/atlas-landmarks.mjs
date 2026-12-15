@@ -108,7 +108,10 @@ export async function installLandmarks(L,map,{panel,landmarkState,toggle,directo
      box.append(button);
     }
     L.popup({maxWidth:290,maxHeight:Math.max(185,Math.min(350,map.getSize().y-135)),autoPan:true,autoPanPaddingTopLeft:[12,65],autoPanPaddingBottomRight:[12,55]}).setLatLng(marker.getLatLng()).setContent(box).openOn(map);
-    requestAnimationFrame(()=>box.querySelector('button')?.focus({preventScroll:true}));
+    // Focus the first option once after openOn mounts the popup. Deferring
+    // focus to the next frame steals it back after the visitor chooses
+    // another campsite, so Enter can select the wrong (first) campground.
+    box.querySelector('button')?.focus({preventScroll:true});
    });
    campGroupCache.set(key,marker);
    }
