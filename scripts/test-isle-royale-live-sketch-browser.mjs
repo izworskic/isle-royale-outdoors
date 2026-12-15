@@ -350,7 +350,9 @@ try{
    await grouped.focus();await grouped.press('Enter');
    const groupChoice=page.locator('[data-campground-choice-id]').last();
    const choiceName=(await groupChoice.innerText()).trim();
-   await groupChoice.focus();await groupChoice.press('Enter');
+   await groupChoice.focus();
+   assert.equal(await groupChoice.evaluate(el=>document.activeElement===el),true,'keyboard focus must remain on the visitor-selected campground, not jump back to the first option');
+   await groupChoice.press('Enter');
    assert.equal((await page.locator('.leaflet-popup-content .campground-info-title').innerText()).trim(),choiceName+' · Campground');
    assert.equal(await saved(page),null);
    // Leaflet briefly retains the group popup during its closing transition.
