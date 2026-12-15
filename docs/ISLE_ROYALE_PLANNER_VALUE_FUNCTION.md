@@ -6,7 +6,7 @@ Baseline: **December 14, 2026**, merge on `main` `a1895a9fd89ab535c322a02092aa35
 
 ## Purpose
 
-**Keep the planner. Fix the two things visitors must be able to do before expanding scope.** This is a prioritization contract and evidence score, **not** authorization to change the interface, route model, data, or external dependencies in this PR.
+**Keep the planner. Fix the two things visitors must be able to do before expanding scope.** The original value-function PR defined prioritization without changing the interface. Focused implementation was subsequently accepted in [PR #45](https://github.com/izworskic/isle-royale-outdoors/pull/45); route model and geographic sources remain unchanged.
 
 ### Ordered work
 
@@ -67,13 +67,26 @@ Test a blank trip, started itinerary, selected campground and long itinerary. To
 - Never weaken existing routing, save/import and source-truth tests to make the score green.
 - Keep public canonical `/isle-royale-map/` and the production packaging contract. Do not claim `main` implies a verified production deployment.
 
-## Evidence baseline and known issues
+## Historical red baseline (before PR #45)
 
-This baseline is **not** a post-fix score. The P0 tracks fail today.
+The following issues were the **pre-remediation baseline** used to prioritize work. They are not the current P0 verdict.
 
 - **Campground:** [PR #43 expedition browser run](https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737) logged Wood Lake campground clicks blocked by other marker SVGs and foreground sections at 768 and 1440 px. Direct marker selection remains unproven for all 36. [Live-map cartography](https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848611) passed source-pinned marker assertions.
 - **Mobile:** The same browser run failed title fitting at 360/390 px. The default Trip details layout is enabled on production, but the mobile DOM/CSS order leaves the tall map above the details sidebar. New toggle regression scenarios passed; a new meaningful first-viewport test has not.
 - **Later:** A custom long-route save/export scenario passed, but combined transportation persistence is unverified. Leaflet is CDN-loaded without SRI in source. [Phase 7 native imagery diagnostics](https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848616) failed after upstream TIFF HTTP 403s; do not treat unknown pixels as opaque.
+
+
+## P0 milestone: accepted on implementation head
+
+**Status: campground selection and mobile planning order ACCEPTED** at exact implementation head `a3dd6871a621309cea537498da2990af338667af`, merged to `main` as `8fe17d4fe19d61cce7cb02321c800b6cba012a0e` on December 14, 2026 (Detroit local time).
+
+- **Campground selection:** all 36 campground IDs were selected through map pins or geographically anchored grouped-choice controls at 360, 390, 768, and 1440 px; selected site identity, no accidental route start, and a non-first group selection by keyboard were asserted. Candidate approach and physical NPS reference markers no longer compete at the same point.
+- **Mobile-first:** planning controls and boat orientation precede the map at phone widths. The heading is readable; expanding/returning the map, trip state, route editing, and portage interaction were exercised.
+- **Truth and regression vetoes:** no invented landings, screen-space marker relocation, route engine mutation, or canonical rewrite. All 179 unit/repository tests, production build, expedition browser, live cartography, retained pilot, and phase 6/7 diagnostics passed at the implementation head.
+
+[Expedition browser evidence](https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457) · [Live-map/retained-pilot acceptance](https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992456) · [Repository tests and build](https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992499).
+
+**Measured scenario coverage:** C = 100/100, M = 100/100; P0 milestone ready. Portfolio evidence floor = **88.8/100** and unknown-inclusive ceiling = **92.8/100**, with P1 transport persistence and P2 dependency/imagery weaknesses still deferred. These are evidence coverage scores, **not** a claim of 95+ subjective Experience OS quality. The test matrix uses mobile-width browser pointer actions and keyboard access; actual device-hardware touch testing and post-merge production deployment remain separate from this CI receipt.
 
 ## Usage and evidence updates
 
@@ -81,10 +94,10 @@ Run:
 
 ```sh
 npm run benchmark:planner-value
-npm run benchmark:planner-value:check  # intentionally fails until both P0 tracks and vetoes are cleared
+npm run benchmark:planner-value:check  # passes with the accepted P0 evidence after PR #45
 npm test
 ```
 
-When implementing a candidate fix, update scenario states and exact-head URLs **only when supported by browser/CI evidence**. Keep UNKNOWN when not measured. The benchmark `--check` is **not currently wired as a required CI release check**, because this branch creates the red baseline rather than implementing the UX repair.
+P0 scenario states now reference completed browser and CI evidence at the implementation head; P1/P2 UNKNOWN and FAIL remain untouched. Keep UNKNOWN when not measured. The CLI `--check` checks the evidence-backed P0/veto portion, while the GitHub CI receipts are still the independent release check.
 
 Do not rewrite the older informational-map benchmark `benchmarks/isle-royale-map.json` or its historical 2026 retirement language; this new benchmark governs the currently released **paddling planner** specifically. Reconcile any larger product-level rubric independently instead of pretending the two documents cover the same product state.
