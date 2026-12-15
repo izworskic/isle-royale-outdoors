@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "asOf": "2026-12-14",
-  "sourceHead": "a1895a9fd89ab535c322a02092aa355e81f0613a",
+  "sourceHead": "a3dd6871a621309cea537498da2990af338667af",
   "scope": "Isle Royale public paddling planner /isle-royale-map/; source-owned at izworskic/isle-royale-outdoors",
-  "purpose": "Value function for prioritizing campground hit-target collisions and mobile-first trip planning before deferred improvements. This is an evidence baseline, not proof of a finished fix.",
+  "purpose": "Post-implementation P0 acceptance evidence for campground selection and mobile planning order, PR #45; P1/P2 remain independently deferred.",
   "formula": "V = 0.45*C + 0.35*M + 0.08*T + 0.06*S + 0.06*I (each dimension 0–100; unknown checks create an evidence interval, not assumed passes)",
   "phase1": {
     "required": [
@@ -36,27 +36,31 @@
           "weight": 15,
           "state": "pass",
           "evidence": [
-            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49287316357"
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457",
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992499"
           ],
-          "note": "Code and current repository tests expose the 36-record directory; does not prove direct map marker hit targets."
+          "note": "Accepted for PR #45 at implementation head a3dd6871a621 based on exact-head CI/browser evidence; preserves original NPS coordinates and the public planner's route/data boundary."
         },
         {
           "id": "wood-lake-hit-target",
           "label": "Crowded camp pin or consolidated choice can be activated reliably by actual pointer/touch at 768px and 1440px",
           "weight": 35,
-          "state": "fail",
+          "state": "pass",
           "evidence": [
-            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737"
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457",
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992456"
           ],
-          "note": "Wood Lake marker click timed out; overlay marker SVG, mobile planner, and imagery evidence intercepted clicks."
+          "note": "Accepted for PR #45 at implementation head a3dd6871a621 based on exact-head CI/browser evidence; preserves original NPS coordinates and the public planner's route/data boundary."
         },
         {
           "id": "correct-camp-identity",
           "label": "After selection the correct campground ID/name is shown, start/stop matches selected site and route is not silently changed on an unsuccessful tap",
           "weight": 25,
-          "state": "unknown",
-          "evidence": [],
-          "note": "Must be measured in interactive browser after collision fix."
+          "state": "pass",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457"
+          ],
+          "note": "Accepted for PR #45 at implementation head a3dd6871a621 based on exact-head CI/browser evidence; preserves original NPS coordinates and the public planner's route/data boundary."
         },
         {
           "id": "coordinates-stay-anchored",
@@ -64,17 +68,20 @@
           "weight": 15,
           "state": "pass",
           "evidence": [
-            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848611"
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992456",
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457"
           ],
-          "note": "Exact-head live-map acceptance passed; source anchored positions."
+          "note": "Accepted for PR #45 at implementation head a3dd6871a621 based on exact-head CI/browser evidence; preserves original NPS coordinates and the public planner's route/data boundary."
         },
         {
           "id": "keyboard-choice-fallback",
           "label": "Overlapping markers support keyboard and touch selection; directory chooses the same intended campsite",
           "weight": 10,
-          "state": "unknown",
-          "evidence": [],
-          "note": "Check tab/Enter/Space, popup focus and return."
+          "state": "pass",
+          "evidence": [
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457"
+          ],
+          "note": "Accepted for PR #45 at implementation head a3dd6871a621 based on exact-head CI/browser evidence; preserves original NPS coordinates and the public planner's route/data boundary."
         }
       ]
     },
@@ -89,21 +96,21 @@
           "id": "planning-first-viewport",
           "label": "At 360px and 390px a visitor sees Trip details and a meaningful start/boat decision before any tall map; no scrolling past map required",
           "weight": 45,
-          "state": "fail",
+          "state": "pass",
           "evidence": [
-            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737"
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457"
           ],
-          "note": "Default layout is full but DOM/mobile flow places map ahead of sidebar; planning starts below map."
+          "note": "Accepted for PR #45 at implementation head a3dd6871a621 based on exact-head CI/browser evidence; preserves original NPS coordinates and the public planner's route/data boundary."
         },
         {
           "id": "header-no-clipping",
           "label": "At 360px and 390px, heading and Expand full map affordance are readable without clipped title or horizontal overflow",
           "weight": 15,
-          "state": "fail",
+          "state": "pass",
           "evidence": [
-            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737"
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457"
           ],
-          "note": "Exact-head browser assertion failed for title clipping/overlap."
+          "note": "Accepted for PR #45 at implementation head a3dd6871a621 based on exact-head CI/browser evidence; preserves original NPS coordinates and the public planner's route/data boundary."
         },
         {
           "id": "map-expands-and-returns",
@@ -111,9 +118,9 @@
           "weight": 20,
           "state": "pass",
           "evidence": [
-            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737"
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457"
           ],
-          "note": "New toggle scenarios completed before later legacy browser failures."
+          "note": "Accepted for PR #45 at implementation head a3dd6871a621 based on exact-head CI/browser evidence; preserves original NPS coordinates and the public planner's route/data boundary."
         },
         {
           "id": "trip-state-preserved",
@@ -121,9 +128,10 @@
           "weight": 20,
           "state": "pass",
           "evidence": [
-            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848737"
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457",
+            "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992499"
           ],
-          "note": "New direct browser scenario passed; verify persistence and focus again at fix exact head."
+          "note": "Accepted for PR #45 at implementation head a3dd6871a621 based on exact-head CI/browser evidence; preserves original NPS coordinates and the public planner's route/data boundary."
         }
       ]
     },
@@ -215,29 +223,38 @@
     {
       "id": "invented-landing",
       "description": "No unverified access/portage coordinate is described as a surveyed landing or navigable route",
-      "status": "unknown",
-      "evidence": []
+      "status": "clear",
+      "evidence": [
+        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457",
+        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992456"
+      ]
     },
     {
       "id": "coordinate-displacement",
       "description": "No unrelated geographic repositioning, free-space ring or leader line introduced",
       "status": "clear",
       "evidence": [
-        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49286848611"
+        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992456"
       ]
     },
     {
       "id": "route-regression",
       "description": "No changes to routing, save/import behavior, geographic data or published official portage identifiers without separate acceptance",
-      "status": "unknown",
-      "evidence": []
+      "status": "clear",
+      "evidence": [
+        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457",
+        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992499",
+        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992477",
+        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992455"
+      ]
     },
     {
       "id": "canonical-rewrite",
       "description": "Preserve /isle-royale-map/ canonical URL and deployed build contract",
       "status": "clear",
       "evidence": [
-        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49287316357"
+        "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992499",
+        "https://github.com/izworskic/isle-royale-outdoors/pull/45"
       ]
     }
   ],
@@ -259,5 +276,18 @@
     "noTestWeakening": true,
     "unknownIsNotPassing": true,
     "hardP0Order": true
+  },
+  "remediation": {
+    "pr": "https://github.com/izworskic/isle-royale-outdoors/pull/45",
+    "implementationHead": "a3dd6871a621309cea537498da2990af338667af",
+    "mergedMain": "8fe17d4fe19d61cce7cb02321c800b6cba012a0e",
+    "evidence": {
+      "browser": "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992457",
+      "liveCartography": "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992456",
+      "unitAndBuild": "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992499",
+      "phase6": "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992477",
+      "phase7": "https://github.com/izworskic/isle-royale-outdoors/actions/runs/49435992455"
+    },
+    "note": "All listed evidence runs are successful at the exact implementation head. This is acceptance coverage, not a subjective 95-point UX rating or a production-verified deployment."
   }
 }
