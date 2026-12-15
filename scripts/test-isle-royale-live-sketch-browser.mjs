@@ -53,8 +53,8 @@ async function assertFullMap(page,width,stage){
   await page.waitForFunction(()=>{
    const title=document.querySelector('#full-map .campground-info-title');
    if(!title||document.querySelector('.leaflet-pan-anim')||getComputedStyle(title.closest('.leaflet-popup')).opacity!=='1')return false;
-   const rect=title.getBoundingClientRect(),badge=document.querySelector('#imagery-evidence summary').getBoundingClientRect();
-   return (rect.top>=badge.bottom||rect.left>=badge.right)&&title.contains(document.elementFromPoint(rect.left+4,rect.top+5));
+    const rect=title.getBoundingClientRect();
+    return title.contains(document.elementFromPoint(rect.left+4,rect.top+5));
   },null,{timeout:5000});
  }
  await page.screenshot({path:out+'/full-map-'+stage+'-'+width+'.png'});
@@ -168,25 +168,12 @@ async function assertPersistentMobileNavigation(page,width){
 }
 async function assertMapOverlays(page,width){
  await page.locator('#map').scrollIntoViewIfNeeded();
- const before=await page.locator('#map').evaluate(el=>el.getBoundingClientRect().top);
- await page.locator('#imagery-evidence summary').click();
- assert.match(await page.locator('#imagery-evidence').innerText(),/73\.03073% opaque/);
- assert.match(await page.locator('#imagery-evidence').innerText(),/do not verify imagery or landings/);
- const after=await page.locator('#map').evaluate(el=>el.getBoundingClientRect().top);
- assert.ok(Math.abs(after-before)<1,'imagery disclosure must not shift the map');
+ assert.equal(await page.locator('#imagery-evidence').count(),0,'the historical imagery audit notice must be removed from the map');
+ assert.equal(await page.locator('text=Aerial imagery partial').count(),0,'no old aerial audit badge remains');
  const legend=page.locator('.legend'),legendBox=await legend.boundingBox(),mapBox=await page.locator('#map').boundingBox();
  assert.ok(await legend.isVisible(),'map legend stays available after scrolling to the companion map');
  assert.ok(legendBox&&mapBox&&legendBox.y+legendBox.height<=mapBox.y+2,'legend stays above the map');
- const zoomBox=await page.locator('.leaflet-control-zoom').boundingBox(),imageryBox=await page.locator('#imagery-evidence summary').boundingBox();
- assert.ok(zoomBox&&imageryBox&&!(zoomBox.x<imageryBox.x+imageryBox.width&&zoomBox.x+zoomBox.width>imageryBox.x&&zoomBox.y<imageryBox.y+imageryBox.height&&zoomBox.y+zoomBox.height>imageryBox.y),'zoom controls avoid imagery disclosure');
- const contrast=await page.locator('#imagery-evidence summary').evaluate(el=>{
-  const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
-  const lum=s=>{const c=rgb(s).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2];};
-  const fg=lum(getComputedStyle(el).color),bg=lum(getComputedStyle(el).backgroundColor);
-  return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
- });
- assert.ok(contrast>=4.5,'imagery disclosure contrast must be at least 4.5:1');
- await page.locator('#imagery-evidence summary').click();
+ assert.ok(await page.locator('.leaflet-control-zoom').isVisible(),'map zoom controls remain visible');
 }
 async function assertDesktopMapWorkspace(page,width){
  if(width!==1440)return;

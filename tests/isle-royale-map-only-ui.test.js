@@ -16,9 +16,11 @@ test('trip details are the default; the original map remains available to expand
   assert.match(html,/id="controls-toggle" aria-expanded="true" aria-controls="workspace">Expand full map/);
   assert.match(js,/layoutQuery\.get\(\x27controls\x27\)===\x27map\x27\?\x27map-first\x27:\x27full\x27/);
   assert.match(js,/button\.textContent=full\?\x27Expand full map\x27:\x27Back to trip details\x27/);
- for(const id of ['map','route-hint','imagery-evidence','basemap-state','controls-toggle','tap-route-bar','tap-route-title','tap-route-note','tap-route-next','tap-route-finish','tap-route-undo']){
+ for(const id of ['map','route-hint','basemap-state','controls-toggle','tap-route-bar','tap-route-title','tap-route-note','tap-route-next','tap-route-finish','tap-route-undo']){
   assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1,'exactly one '+id);
  }
+ assert.doesNotMatch(html,/id="imagery-evidence"|73\.03073% opaque|Aerial imagery partial/,'historical audit must not appear in the map UI');
+ assert.doesNotMatch(js,/imagery-evidence/,'map geometry must not depend on removed notice');
  assert.ok(html.indexOf('id="map"')<html.indexOf('id="tap-route-bar"'));
  assert.ok(html.indexOf('id="tap-route-bar"')<html.indexOf('<aside class="sidebar"'));
  assert.match(js,/layoutQuery\.get\('controls'\)==='map'/);

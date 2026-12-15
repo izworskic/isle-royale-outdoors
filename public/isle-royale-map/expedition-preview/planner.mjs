@@ -270,9 +270,9 @@ function selectPortageEnd(port,point,other){
  }
  selectedPortage=null;say('Portage selection cleared. Select the entrance and opposite end of the same carry.');render();
 }
-// Keep place names below the imagery disclosure, even after Leaflet pans.
+// Keep map popups clear of the map heading and fixed controls.
 function placePopup(maxHeight){
- const top=$('imagery-evidence').querySelector('summary').offsetHeight+16;
+ const top=24;
  return L.popup({maxWidth:280,minWidth:210,autoPan:true,autoPanPaddingTopLeft:[12,top],
   autoPanPaddingBottomRight:[12,12],maxHeight:Math.max(60,Math.min(maxHeight,map.getSize().y-top-65))});
 }
@@ -642,10 +642,10 @@ function updateMobilePlanner(phase,{hasPlaces=false}={}){
  };
 }
 const placeName=point=>(point.name??network?.places.get(point.id)?.name??network?.waters.get(point.waterId)?.name??'Water waypoint').replace(/ \(candidate\)$/,'');
-// Leave space for the imagery disclosure, route hint, scale and attribution.
+// Leave space for the route hint, scale and attribution.
 function fitTripPoints(points){
  const mobile=matchMedia('(max-width:800px)').matches;
- const top=mobile?Math.max(52,$('route-hint').offsetHeight+14,$('imagery-evidence').querySelector('summary').offsetHeight+14):32;
+ const top=mobile?Math.max(52,$('route-hint').offsetHeight+14):32;
  map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[32,top],paddingBottomRight:[32,36],maxZoom:15,animate:false});
 }
 function sizeMobileAtlas(){
